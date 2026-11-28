@@ -191,7 +191,7 @@
                                 <button class="rover-history-action-button" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i><span>Lọc ngày</span></button>
                             </form>
                         </div>
-                        <div id="rover-activity-status" class="rover-activity-status" role="status" aria-live="polite">Chọn khoảng ngày để xem hoạt động.</div>
+                        <div id="rover-activity-status" class="rover-activity-status" aria-live="polite">Chọn khoảng ngày để xem hoạt động.</div>
                         <div class="rover-activity-grid">
                             <section class="rover-activity-days" aria-labelledby="rover-activity-days-title">
                                 <div class="rover-activity-section-heading">
@@ -217,11 +217,11 @@
                                             <input id="rover-activity-receiver-filter" type="search" class="form-control" placeholder="Nhập số máy / receiver" aria-controls="rover-activity-machines">
                                             <label for="rover-activity-account-filter">Lọc theo tài khoản</label>
                                             <div class="rover-activity-account-picker">
-                                                <input id="rover-activity-account-filter" type="search" class="form-control" placeholder="Nhập hoặc chọn tài khoản Rover" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="rover-activity-account-options" autocomplete="off">
-                                                <div id="rover-activity-account-options" class="rover-activity-account-options" role="listbox" aria-label="Danh sách Rover account" hidden></div>
+                                                <input id="rover-activity-account-filter" type="search" class="form-control" placeholder="Nhập hoặc chọn tài khoản Rover" list="rover-activity-account-options" autocomplete="off">
+                                                <datalist id="rover-activity-account-options"></datalist>
                                             </div>
                                         </div>
-                                        <div id="rover-activity-machines" class="rover-activity-machines" role="group" aria-label="Máy đo theo tài khoản và receiver"></div>
+                                        <fieldset id="rover-activity-machines" class="rover-activity-machines" aria-label="Máy đo theo tài khoản và receiver"></fieldset>
                                     </div>
                                     <div class="rover-activity-track-panel">
                                         <div class="rover-activity-track-heading">
@@ -230,9 +230,9 @@
                                                 <span id="rover-activity-track-meta">Các điểm vị trí hợp lệ sẽ được nối theo thứ tự ghi nhận.</span>
                                             </div>
                                         </div>
-                                        <div id="rover-activity-sessions" class="rover-activity-sessions" role="group" aria-label="Lọc điểm theo phiên"></div>
+                                        <fieldset id="rover-activity-sessions" class="rover-activity-sessions" aria-label="Lọc điểm theo phiên"></fieldset>
                                         <div id="rover-activity-google-links" class="rover-activity-google-links" aria-label="Chỉ đường Google Maps theo phiên" hidden></div>
-                                        <div id="rover-activity-map" class="rover-activity-map" role="region" aria-label="Bản đồ tuyến điểm vị trí theo receiver"></div>
+                                        <section id="rover-activity-map" class="rover-activity-map" aria-label="Bản đồ tuyến điểm vị trí theo receiver"></section>
                                         <div id="rover-activity-points" class="rover-activity-points" aria-label="Danh sách điểm vị trí"></div>
                                     </div>
                                 </div>
@@ -389,9 +389,9 @@
                                 
                                 <div class="mb-4">
                                     <span id="station-checklist-label" class="form-label small text-muted fw-bold mb-2">Chọn Trạm Phát (Check để cấp quyền)</span>
-                                    <div class="border rounded p-2 bg-dark-subtle scroll-panel scroll-panel-sm" id="station-checklist" role="group" aria-labelledby="station-checklist-label">
+                                    <fieldset class="border rounded p-2 bg-dark-subtle scroll-panel scroll-panel-sm" id="station-checklist" aria-labelledby="station-checklist-label">
                                         <div class="text-muted small text-center">Đang tải danh sách...</div>
-                                    </div>
+                                    </fieldset>
                                 </div>
 
                                 <div class="mb-4">
@@ -402,7 +402,7 @@
                                     </div>
                                 </div>
 
-                                <div id="admin-live-mountpoints-box" role="group" aria-labelledby="admin-live-mountpoints-box-label" class="premium-card-inner p-3 d-none">
+                                <fieldset id="admin-live-mountpoints-box" aria-labelledby="admin-live-mountpoints-box-label" class="premium-card-inner p-3 d-none">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <span id="admin-live-mountpoints-box-label" class="form-label small text-muted fw-bold mb-0">Live Mountpoints (Admin)</span>
                                         <button type="button" class="btn btn-xs btn-link text-info p-0" id="reload-live-mountpoints-btn">
@@ -425,7 +425,7 @@
                                     <button type="button" class="btn btn-sm btn-outline-info w-100" id="apply-live-mountpoints-btn">
                                         <i class="bi bi-plus-circle me-1"></i> Add to Allowed
                                     </button>
-                                </div>
+                                </fieldset>
                             </div>
                         </div>
 
@@ -554,9 +554,9 @@
                                 
                                 <div class="mb-4">
                                     <span id="edit-station-checklist-label" class="form-label small text-muted fw-bold mb-2">Chọn các Trạm được phép</span>
-                                    <div class="border rounded p-2 bg-dark-subtle scroll-panel scroll-panel-sm" id="edit-station-checklist" role="group" aria-labelledby="edit-station-checklist-label">
+                                    <fieldset class="border rounded p-2 bg-dark-subtle scroll-panel scroll-panel-sm" id="edit-station-checklist" aria-labelledby="edit-station-checklist-label">
                                         <div class="text-muted small text-center">Đang tải...</div>
-                                    </div>
+                                    </fieldset>
                                 </div>
 
                                 <div class="mb-4">
@@ -567,7 +567,7 @@
                                     </div>
                                 </div>
 
-                                <div id="edit-admin-live-mountpoints-box" role="group" aria-labelledby="edit-admin-live-mountpoints-box-label" class="premium-card-inner p-3 d-none">
+                                <fieldset id="edit-admin-live-mountpoints-box" aria-labelledby="edit-admin-live-mountpoints-box-label" class="premium-card-inner p-3 d-none">
                                     <span id="edit-admin-live-mountpoints-box-label" class="form-label small text-muted fw-bold mb-2 d-block">Live Mountpoints (Admin)</span>
                                     <div class="row g-2 mb-2">
                                         <div class="col-7">
@@ -590,7 +590,7 @@
                                             <i class="bi bi-arrow-clockwise"></i>
                                         </button>
                                     </div>
-                                </div>
+                                </fieldset>
                             </div>
                         </div>
 
@@ -709,9 +709,9 @@
 
                     <div class="mb-4">
                         <span id="delete-server-list-label" class="form-label small text-muted fw-bold">Chọn các Caster Servers muốn GỠ BỎ tài khoản:</span>
-                        <div id="delete-server-list" role="group" aria-labelledby="delete-server-list-label" class="p-2 border rounded bg-dark-subtle">
+                        <fieldset id="delete-server-list" aria-labelledby="delete-server-list-label" class="p-2 border rounded bg-dark-subtle">
                             <!-- JS will populate -->
-                        </div>
+                        </fieldset>
                     </div>
 
                     <div class="d-grid gap-2">

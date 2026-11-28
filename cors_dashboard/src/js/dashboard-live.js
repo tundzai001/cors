@@ -954,7 +954,7 @@ function UnicoreReceptionOverview({device, live, data}) {
         {values.length ? <div className="row g-2">
             <div className="col-6"><div className="border rounded p-2 h-100"><strong className="fs-4 d-block font-monospace">{median.toFixed(1)}</strong><span className="small text-muted">C/N₀ trung vị · dB-Hz</span></div></div>
             <div className="col-6"><div className="border rounded p-2 h-100"><strong className="fs-4 d-block font-monospace">{values.length}</strong><span className="small text-muted">Vệ tinh có C/N₀ · RTCM</span></div></div>
-        </div> : <p className="small text-muted mb-0" role="status">{live ? 'Chưa nhận được C/N₀ từ luồng RTCM.' : 'Thiết bị ngoại tuyến; chưa có mẫu C/N₀ mới.'}</p>}
+        </div> : <p className="small text-muted mb-0" aria-live="polite">{live ? 'Chưa nhận được C/N₀ từ luồng RTCM.' : 'Thiết bị ngoại tuyến; chưa có mẫu C/N₀ mới.'}</p>}
         {values.length > 0 && <p className="small text-muted mt-2 mb-0">RTCM không cho biết vệ tinh nào đang được chip dùng để tính vị trí.</p>}
     </section>;
 }
@@ -990,7 +990,7 @@ function ReceptionOverview({device, live, data}) {
         <div className="row g-2 mb-3">
             {[[format(latest?.median),'C/N₀ trung vị · dB-Hz'],[latest?.tracking ?? '—','Chip đang bám · NAV-SAT'],[latest?.used ?? '—','Chip báo đang dùng · NAV-SAT'],[comparison ? comparison.lost : '—','Không còn bám so với mẫu trước']].map(([value,label])=><div className="col-6 col-xl-3" key={label}><div className="border rounded p-2 h-100"><strong className="fs-4 d-block font-monospace">{value}</strong><span className="small text-muted">{label}</span></div></div>)}
         </div>
-        <p className={`small mb-2 ${drop ? 'text-warning' : 'text-muted'}`} role="status">{getReceptionStatus(latest, paused, comparison, drop, format)}</p>
+        <p className={`small mb-2 ${drop ? 'text-warning' : 'text-muted'}`} aria-live="polite">{getReceptionStatus(latest, paused, comparison, drop, format)}</p>
         {samples.length > 1 && <>
             <svg viewBox="0 0 640 150" role="img" aria-label="Diễn biến C/N₀ trung vị, thang 0 đến 60 dB-Hz; khoảng trống là thiếu mẫu" style={{width:'100%',maxHeight:200}}>
                 {[0,20,40,60].map(value=><g key={value}><line x1="30" x2="630" y1={130-value*2} y2={130-value*2} stroke="currentColor" opacity="0.12"/><text x="0" y={134-value*2} fill="currentColor" fontSize="11">{value}</text></g>)}
@@ -1015,11 +1015,11 @@ function ReceptionOverview({device, live, data}) {
                 <div className="col-sm-6"><div className="border rounded p-2 h-100"><strong className="d-block">Giải mã luồng RTCM</strong><span className="small">{decoded.length} vệ tinh có C/N₀ trong 7 giây gần nhất</span><div className="small text-muted">Không suy ra vệ tinh chip đang dùng từ RTCM.</div></div></div>
             </div>
             <p className="small text-muted">Hai nguồn cập nhật độc lập. Dấu — là chưa có dữ liệu ở nguồn tương ứng, không kết luận mất vệ tinh.</p>
-            <div className="table-responsive" tabIndex={0} role="region" aria-label="Danh sách vệ tinh theo nguồn" style={{maxHeight:360,overflow:"auto"}}><table className="table table-sm small" style={{minWidth:460}}><caption className="visually-hidden">C/N₀ và trạng thái lấy riêng từng nguồn; chưa đồng bộ epoch</caption><thead><tr><th>Vệ tinh</th><th>NAV-SAT · dB-Hz</th><th>Chip đang dùng</th><th>RTCM · dB-Hz</th></tr></thead><tbody>{keys.map(key=>{
+            <section className="table-responsive" tabIndex={0} aria-label="Danh sách vệ tinh theo nguồn" style={{maxHeight:360,overflow:"auto"}}><table className="table table-sm small" style={{minWidth:460}}><caption className="visually-hidden">C/N₀ và trạng thái lấy riêng từng nguồn; chưa đồng bộ epoch</caption><thead><tr><th>Vệ tinh</th><th>NAV-SAT · dB-Hz</th><th>Chip đang dùng</th><th>RTCM · dB-Hz</th></tr></thead><tbody>{keys.map(key=>{
                 const chip=chipRows.find(sat=>getSatelliteKey(sat)===key), rtcm=decoded.find(sat=>getSatelliteKey(sat)===key);
                 const sat=chip || rtcm;
                 return <tr key={key}><th scope="row" className="text-nowrap">{systems.find(([system])=>system===getSatelliteSystem(sat))?.[1] || getSatelliteSystem(sat)} {getNormalizedPrn(sat)}</th><td>{chip ? chip.snr : '—'}</td><td>{getSatelliteUsage(chip)}</td><td>{rtcm ? rtcm.snr : '—'}</td></tr>;
-            })}</tbody></table></div>
+            })}</tbody></table></section>
         </details>
         <p className="small text-muted mb-0">NAV-SAT chưa tách C/N₀ từng băng. Vệ tinh không còn bám có thể do khuất trời; C/N₀ giảm chưa xác nhận có nhiễu.</p>
         {samples.length > 0 && <details className="mt-2"><summary className="small py-2" style={{minHeight:44}}>Xem số liệu chất lượng thu</summary><div className="table-responsive"><table className="table table-sm small"><thead><tr><th>Thời điểm</th><th>C/N₀ · dB-Hz</th><th>Chip đang bám</th><th>Chip đang dùng</th></tr></thead><tbody>{samples.slice(-20).reverse().map(sample=><tr key={sample.at}><td>{new Date(sample.at*1000).toLocaleTimeString('vi-VN')}</td><td>{format(sample.median)}</td><td>{sample.tracking}</td><td>{sample.used}</td></tr>)}</tbody></table></div></details>}
@@ -1058,10 +1058,10 @@ const RfMonitorBlockDetails = memo(function RfMonitorBlockDetails({blocks}) {
     return (
         <>
         {blocks.length > 0 && <details className="mb-3"><summary className="small py-2" style={{minHeight:44}}>Biến động từng khối RF trong 10 phút</summary>
-            <div className="table-responsive" tabIndex={0} role="region" aria-label="Biến động từng khối RF"><table className="table table-sm small" style={{minWidth:520}}>
+            <section className="table-responsive" tabIndex={0} aria-label="Biến động từng khối RF"><table className="table table-sm small" style={{minWidth:520}}>
                 <thead><tr><th>Khối</th><th>Cảnh báo / mẫu</th><th>Mức mạnh</th><th>Nhiễu nền</th><th>AGC</th><th>jamInd</th></tr></thead>
                 <tbody>{blocks.map(row=><tr key={row[0]}><td className="text-nowrap">RF {row[0]} (ID {row[1]})</td><td>{row[3]+row[4]} / {row[2]}</td><td>{row[4]}</td><td>{row[5]}–{row[6]}</td><td>{row[7]}–{row[8]}</td><td>{row[9]}–{row[10]}</td></tr>)}</tbody>
-            </table></div>
+            </table></section>
             <p className="small text-muted mb-0">Thấp nhất–cao nhất trong các lần đọc. Giá trị thô, không phải dBm hay ngưỡng kết luận nguồn nhiễu. Khối giữ theo thứ tự chip trả về.</p>
         </details>}
         </>
@@ -1086,8 +1086,8 @@ const RfMonitorSampleDetails = memo(function RfMonitorSampleDetails({model, repo
             <div className="d-flex justify-content-between small text-muted mb-2"><span>{model.fixed ? 'Bắt đầu' : '−10 phút'}</span><span>{model.fixed ? '+5 phút' : '−5 phút'}</span><span>{model.fixed ? '+10 phút' : 'Hiện tại'}</span></div>
             <p className="small text-muted mb-2">Mỗi dấu là một lần đọc. Khoảng trống: không có mẫu. Vòng ngoài: C/N₀ giảm.</p>
             <details><summary className="small py-2" style={{minHeight:44}}>Xem mẫu và cách tính</summary>
-                <div className="table-responsive" tabIndex={0} role="region" aria-label="Biến động C/N₀ từng mẫu; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:600}}><caption className="visually-hidden">Các mẫu RF đã thu trong cửa sổ</caption><thead><tr><th>Thời điểm</th><th>RF</th><th>ΔC/N₀ trung vị</th><th>Thấp / cao nhất</th><th>Vệ tinh thay đổi</th></tr></thead>
-                    <tbody>{samples.map(([offset,level,delta,matched,changed,minimum,maximum],index)=><tr key={index}><td className="font-monospace text-nowrap">{clock(offset)}</td><td>{levels[level]}</td><td>{formatRfDelta(delta)}</td><td className="text-nowrap">{minimum == null ? '—' : `${minimum} / ${maximum} dB-Hz`}</td><td>{delta === null || matched == null ? '—' : `${changed} / ${matched}`}</td></tr>)}</tbody></table></div>
+                <section className="table-responsive" tabIndex={0} aria-label="Biến động C/N₀ từng mẫu; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:600}}><caption className="visually-hidden">Các mẫu RF đã thu trong cửa sổ</caption><thead><tr><th>Thời điểm</th><th>RF</th><th>ΔC/N₀ trung vị</th><th>Thấp / cao nhất</th><th>Vệ tinh thay đổi</th></tr></thead>
+                    <tbody>{samples.map(([offset,level,delta,matched,changed,minimum,maximum],index)=><tr key={index}><td className="font-monospace text-nowrap">{clock(offset)}</td><td>{levels[level]}</td><td>{formatRfDelta(delta)}</td><td className="text-nowrap">{minimum == null ? '—' : `${minimum} / ${maximum} dB-Hz`}</td><td>{delta === null || matched == null ? '—' : `${changed} / ${matched}`}</td></tr>)}</tbody></table></section>
                 <p className="small text-muted d-sm-none mb-1">Vuốt ngang để xem đủ các cột.</p>
                 <p className="small text-muted mb-0">C/N₀ giảm: trung vị giảm từ 3 dB-Hz trên ít nhất 4 vệ tinh trùng nhau giữa hai lần đọc. {report?.quality_comparisons || 0} cặp mẫu đủ dữ liệu đối chiếu.</p>
                 <p className="small text-muted mb-0">Trung vị bằng 0 vẫn có thể có vệ tinh tăng hoặc giảm. Cùng thời điểm dữ liệu hoặc thiếu mẫu: không tính Δ.</p>
@@ -1103,10 +1103,10 @@ const RfMonitorHistoryDetails = memo(function RfMonitorHistoryDetails({history, 
             {history.length ? <>
                 <p className="small text-muted">Lưu tại Pi, giữ qua lần khởi động lại. Báo cáo mới nhất: {hour(report.history_24h.last_sample_at)}.</p>
                 <p className="small">{history.reduce((sum,row)=>sum+row[1],0)} mẫu đã lưu · {history.reduce((sum,row)=>sum+row[2],0)} mẫu cảnh báo</p>
-                <div className="table-responsive" tabIndex={0} role="region" aria-label="Lịch sử RF theo giờ; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:480}}><caption className="visually-hidden">Tổng hợp RF theo giờ trong 24 giờ gần nhất</caption>
+                <section className="table-responsive" tabIndex={0} aria-label="Lịch sử RF theo giờ; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:480}}><caption className="visually-hidden">Tổng hợp RF theo giờ trong 24 giờ gần nhất</caption>
                     <thead><tr><th>Giờ bắt đầu</th><th>Mẫu</th><th>Cảnh báo</th><th>Mức mạnh</th><th>Kèm C/N₀ giảm</th></tr></thead>
                     <tbody>{history.map(row=><tr key={row[0]}><td className="text-nowrap">{hour(row[0])}</td><td>{row[1]}</td><td>{row[2]} / {row[1]}<div className="progress mt-1" style={{height:4}}><div className="progress-bar bg-warning" style={{width:`${row[1] ? row[2]/row[1]*100 : 0}%`}} /></div></td><td>{row[3]}</td><td>{row[5] ? row[4] : '—'}</td></tr>)}</tbody>
-                </table></div>
+                </table></section>
                 <p className="small text-muted mb-0">Đếm theo mẫu đã thu, không phải thời lượng nhiễu liên tục. Không có mẫu thì không suy ra trạng thái RF.</p>
             </> : <p className="small text-muted mb-0">Chưa có lịch sử đã lưu.</p>}
         </>
@@ -1127,15 +1127,17 @@ function RfMonitorOverview({model}) {
     return <div className="border rounded-3 p-3 mb-3" aria-label="Cửa sổ theo dõi RF">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <div><h6 className="mb-1">Theo dõi RF</h6><span className="small text-muted">{model.fixed ? 'Tự động từng đợt 10 phút' : '10 phút gần nhất'} · Tại Pi{report?.source === 'ubx_sec_sig' ? ' · SEC-SIG' : ''}</span></div>
-            <span className={`badge text-bg-${model.tone}`} style={{whiteSpace:'normal',textAlign:'left'}} role="status">{model.title}</span>
+            <span className={`badge text-bg-${model.tone}`} style={{whiteSpace:'normal',textAlign:'left'}} aria-live="polite">{model.title}</span>
         </div>
         <div className="d-flex flex-wrap justify-content-between gap-2 small mb-2">
             <span>{getRfWindowDescription(model, report, elapsed, hour)}</span>
             <span className="font-monospace">{duration(elapsed)} / 10:00</span>
         </div>
-        <div className="progress mb-2" style={{height:6}} role="progressbar" aria-label="Độ dài cửa sổ đã theo dõi" aria-valuenow={Math.floor(elapsed)} aria-valuemin={0} aria-valuemax={600} aria-valuetext={`${duration(elapsed)} trên 10 phút`}>
+        <div className="progress mb-2" style={{height:6}}>
             <div className="progress-bar bg-info" style={{width:`${elapsed/6}%`,transition:'none'}} />
         </div>
+        <progress className="visually-hidden" value={Math.floor(elapsed)} max={600} aria-label="Độ dài cửa sổ đã theo dõi"
+            aria-valuetext={`${duration(elapsed)} trên 10 phút`} />
         <p className="small text-muted mb-3">{age === null ? 'Chưa nhận mẫu' : `Mẫu mới nhất: ${Math.floor(age)} giây trước`}</p>
         <div className="row g-2 mb-3">
             {[[report?.sample_count,'Mẫu đã thu'],[report?.warning_samples,'Mẫu cảnh báo'],[report?.episodes,'Đợt cảnh báo'],[report?.quality_comparisons ? report.coincident_cno_drops : null,'Kèm C/N₀ giảm']].map(([value,label]) => <div className="col-6 col-lg-3" key={label}>
@@ -1144,14 +1146,14 @@ function RfMonitorOverview({model}) {
         </div>
         {model.fixed && <p className="small text-muted mb-3">{elapsed >= 600 ? 'Đang chờ mẫu đầu tiên của đợt mới.' : `Còn ${duration(600-elapsed)} đến đợt tiếp theo.`} Kết quả được tính vào lịch sử 24 giờ.</p>}
         {report?.source === 'ubx_sec_sig' && <p className="small mb-3">Nhiễu: {report.jamming_samples ?? 0} mẫu · Giả mạo tín hiệu: {report.spoofing_samples ?? 0} mẫu</p>}
-        {report?.sample_count >= 3 && <div className="small border-start border-3 ps-3 mb-3" role="status" aria-atomic="true">
+        {report?.sample_count >= 3 && <div className="small border-start border-3 ps-3 mb-3" aria-live="polite" aria-atomic="true">
             <strong className="d-block">{getRfSampleSummary(report)}</strong>
             <span className="text-muted">{getRfQualitySummary(report)} Chưa xác định nguồn phát hoặc sai số tọa độ.</span>
         </div>}
         <RfMonitorBlockDetails blocks={blocks} />
         <RfMonitorSampleDetails model={model} report={report} age={age} samples={samples} levels={levels} colors={colors} duration={duration} clock={clock} />
         <details className="mt-3 border-top pt-2"><summary className="py-2" style={{minHeight:44}}>Lịch sử 24 giờ</summary>
-            {report?.history_error && <p className="small text-warning" role="status">Không lưu được lịch sử tại Pi. Các mẫu trực tiếp vẫn được hiển thị.</p>}
+            {report?.history_error && <p className="small text-warning" aria-live="polite">Không lưu được lịch sử tại Pi. Các mẫu trực tiếp vẫn được hiển thị.</p>}
             <RfMonitorHistoryDetails history={history} report={report} hour={hour} />
         </details>
     </div>;
@@ -1163,7 +1165,7 @@ function ReceiverVersionSummary({receiver}) {
             <dt className="col-sm-4 fw-normal text-muted" style={{overflowWrap:'anywhere'}}>{row.label}</dt>
             <dd className="col-sm-8 font-monospace mb-0" data-no-translate style={{overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{row.value}</dd>
         </React.Fragment>)}
-    </dl> : <p className="text-muted mb-2" role="status">Chưa nhận được MON-VER mới. Các trường chỉ hiện khi chip trả lời.</p>;
+    </dl> : <p className="text-muted mb-2" aria-live="polite">Chưa nhận được MON-VER mới. Các trường chỉ hiện khi chip trả lời.</p>;
 }
 
 function ReceiverInterferenceSummary({device, receiver, interferenceConfig}) {
@@ -1175,7 +1177,7 @@ function ReceiverInterferenceSummary({device, receiver, interferenceConfig}) {
     return <>
         <div>Cấu hình đã lưu: <strong>{getInterferenceDesiredLabel(interferenceConfig.desired)}</strong></div>
         <div>Chip đọc lại: <strong>{getInterferenceReadbackLabel(receiver?.itfm_enabled)}</strong> · {receiver ? `Đọc ${Math.floor(receiver.age_seconds)} giây trước` : 'Chờ phản hồi từ chip'}</div>
-        <div className={interferenceConfig.tone} role="status">{interferenceConfig.label}</div>
+        <div className={interferenceConfig.tone} aria-live="polite">{interferenceConfig.label}</div>
     </>;
 }
 
@@ -1208,7 +1210,7 @@ const SecuritySignalPanel = memo(function SecuritySignalPanel({security, securit
                     <p className="small text-muted mb-2">Đọc {Math.floor(security.age_seconds)} giây trước. Cờ cảnh báo do chip trả về.</p>
                     <div className="d-flex flex-wrap gap-2">{security.frequencies.map(row=><span key={row.khz} className={`badge ${row.jammed ? 'bg-warning text-dark' : 'bg-secondary'}`} style={{whiteSpace:'normal'}}>{(row.khz/1000).toFixed(3)} MHz · {row.jammed ? 'Bị nhiễu' : 'Không báo nhiễu'}</span>)}</div>
                     {!security.frequencies.length && <p className="small text-muted mb-0">Chip chưa trả tần số đủ dữ liệu đánh giá.</p>}
-                </> : <p className="small mb-0" role="status">{security?.error ? <>Chưa đọc được SEC-SIG: <span data-no-translate>{security.error}</span></> : 'Đang chờ phản hồi SEC-SIG mới từ Pi.'}</p>}
+                </> : <p className="small mb-0" aria-live="polite">{security?.error ? <>Chưa đọc được SEC-SIG: <span data-no-translate>{security.error}</span></> : 'Đang chờ phản hồi SEC-SIG mới từ Pi.'}</p>}
                 <details className="mt-2"><summary className="py-2" style={{minHeight:44}}>Nhật ký sự kiện trên chip · SEC-SIGLOG</summary>
                     {renderSecurityLogEvents(securityLog)}
                     <p className="small text-muted mb-0">Tối đa 16 sự kiện gần nhất; nhật ký chip xóa khi khởi động lại. Lịch sử thu mẫu tại Pi được giữ riêng trong 24 giờ.</p>
@@ -1317,7 +1319,7 @@ function Esp32ReceiverSummary({receiver}) {
                     <dt className="col-sm-4 fw-normal text-muted" style={{overflowWrap:'anywhere'}}>{row.label}</dt>
                     <dd className="col-sm-8 font-monospace mb-0" data-no-translate style={{overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{row.value}</dd>
                 </React.Fragment>)}
-            </dl> : <p className="text-muted mb-0" role="status">Chưa nhận được MON-VER mới từ chip.</p>}
+            </dl> : <p className="text-muted mb-0" aria-live="polite">Chưa nhận được MON-VER mới từ chip.</p>}
         </div>
     </section>;
 }
@@ -1332,10 +1334,10 @@ function RfDiagnosticsStatus({readError, unicore, rf, spectrum}) {
 
 function RfDiagnosticsReadings({unicore, um, hasData, rf, spectrum, receiver, reference, stateNames, onClearReference}) {
     return <details className="mt-2 rf-details"><summary className="mb-2">Xem chỉ số và phổ chi tiết</summary>
-        {!hasData && <p className="text-muted mb-2" role="status">Chưa có dữ liệu RF mới. Cần agent hỗ trợ và chip trả lời; dữ liệu quá 45 giây không được dùng để kết luận.</p>}
+        {!hasData && <p className="text-muted mb-2" aria-live="polite">Chưa có dữ liệu RF mới. Cần agent hỗ trợ và chip trả lời; dữ liệu quá 45 giây không được dùng để kết luận.</p>}
         <UnicoreRfDetails unicore={unicore} um={um} reference={reference} />
         <UbxRfDetails rf={rf} receiver={receiver} stateNames={stateNames} />
-        {reference && <p className="small mb-2" role="status">Mốc so sánh: {new Date(reference.captured_at).toLocaleString()}.
+        {reference && <p className="small mb-2" aria-live="polite">Mốc so sánh: {new Date(reference.captured_at).toLocaleString()}.
             <button className="btn btn-sm btn-link" onClick={onClearReference}>Xóa mốc</button></p>}
         {!unicore && !spectrum && <p className="small text-muted mb-2">Chưa có phổ GNSS mới.</p>}
         <RfSpectrumDetails spectrum={spectrum} receiver={receiver} reference={reference} />
@@ -1388,7 +1390,7 @@ function RfDiagnostics({device, live, data}) {
                 </div>
             </div>
             <ReceiverDiagnosticSummary device={device} receiver={receiver} interferenceConfig={interferenceConfig} />
-            <div className={`alert alert-${assessment.tone} mb-2`} role="status">
+            <div className={`alert alert-${assessment.tone} mb-2`} aria-live="polite">
                 <strong className="d-block mb-1">{assessment.title}</strong>
                 <p className="mb-1">{assessment.reason}</p>
                 <p className="mb-0"><strong>Bước tiếp theo: </strong>{assessment.next}</p>
@@ -1896,7 +1898,7 @@ function DashboardMetricsSummary({metrics, fixInfo, isReadonly4g, quality, accur
             <div className="stat-item"><div className="stat-icon">📡</div><div className="stat-content"><div className="stat-label">HDOP / PDOP</div><div id="db-dop" className="stat-value">— / —</div><div id="db-dop-source" className="small text-muted">Đang đọc DOP</div><div id="db-dop-raw" className="small text-muted"></div></div></div>
             <div className="stat-item"><div className="stat-icon">📍</div><div className="stat-content"><div className="stat-label">Position</div><div className="stat-value stat-small"><span id="db-lat">—</span> / <span id="db-lon">—</span></div><div id="db-position-source" className="small text-muted"></div></div></div>
         </div>
-        <div className="alert alert-info mt-3" role="status">
+        <div className="alert alert-info mt-3" aria-live="polite">
             {quality ? <div>Nguồn: {getGnssQualitySourceLabel(quality.source)}{' · '}Đọc cách đây {Math.floor(quality.age_seconds)} giây.{quality.hacc_m === null && ' Chip chưa báo độ chính xác hợp lệ.'}</div>
                 : <div>Chưa có số liệu độ chính xác còn hiệu lực từ chip.</div>}
             <div className="small mt-1">{accuracy.fixedBase
@@ -1952,7 +1954,7 @@ function DashboardSatellitePanels({device, liveDataAvailable, safeNmeaData, satS
         && ['Ublox', 'Unicorecomm'].includes(device.detected_chip_type);
     return <>
         {device.detected_chip_type === 'Unicorecomm' && Object.keys(safeNmeaData.satellites || {}).length === 0 &&
-            <div className="alert alert-info small" role="status">Đang chờ dữ liệu vệ tinh từ decoder RTCM. Có danh sách bản tin chưa đồng nghĩa đã đủ dữ liệu vị trí quỹ đạo để vẽ biểu đồ.</div>}
+            <div className="alert alert-info small" aria-live="polite">Đang chờ dữ liệu vệ tinh từ decoder RTCM. Có danh sách bản tin chưa đồng nghĩa đã đủ dữ liệu vị trí quỹ đạo để vẽ biểu đồ.</div>}
         {needsRfDiagnostics && <RfDiagnostics key={`${device.serial}:${device.detected_chip_type}`} device={device} live={liveDataAvailable} data={safeNmeaData} />}
         <div className="sky-grid">
             <DashboardSkyplotPanel device={device} satStats={satStats} bgCanvasRef={bgCanvasRef} satCanvasRef={satCanvasRef} />

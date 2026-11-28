@@ -200,7 +200,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 elBar.style.width = `${val}%`;
                 elBar.className = `progress-bar ${getColor(val)}`;
                 elVal.textContent = `${val}%`;
-                elBar.setAttribute('aria-valuenow', String(val));
+                const progress = document.getElementById(`${idBar}-progress`);
+                if (progress) progress.value = val;
                 elVal.classList.toggle('ops-text-danger', val > 90);
                 elVal.classList.toggle('ops-text-ok', val <= 90);
             }

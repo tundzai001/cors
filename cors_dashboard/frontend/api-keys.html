@@ -27,7 +27,7 @@
             <div><div class="ak-eyebrow">TÍCH HỢP &amp; TRUY CẬP</div><h1>API Keys</h1><p>Quản lý kết nối, dữ liệu và quyền truy cập trạm từ một nơi.</p></div>
             <button id="create-key" class="btn btn-primary" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> Tạo API key</button>
         </header>
-        <div id="page-status" class="alert alert-info" role="status">Đang tải dữ liệu…</div>
+        <div id="page-status" class="alert alert-info" aria-live="polite">Đang tải dữ liệu…</div>
         <section class="ak-metrics" aria-label="Tổng quan API key">
             <div><span>Tổng số key</span><strong id="count-total">—</strong><i class="bi bi-key" aria-hidden="true"></i></div>
             <div><span>Đang hoạt động</span><strong id="count-active">—</strong><i class="bi bi-check-circle" aria-hidden="true"></i></div>
@@ -51,7 +51,7 @@
                     <div class="ak-section-title"><span>02</span><h3>Phạm vi trạm</h3><small id="station-count">0 trạm được chọn</small></div>
                     <label class="ak-all"><input id="all-stations" type="checkbox" class="form-check-input"><span>Tất cả trạm<small>Bao gồm các trạm được thêm sau này</small></span></label>
                     <label class="ak-search ak-station-search"><i class="bi bi-search" aria-hidden="true"></i><input id="station-search" type="search" placeholder="Tìm tên hoặc serial trạm…" aria-label="Tìm trạm"></label>
-                    <div id="station-list" class="ak-stations" role="group" aria-label="Chọn trạm"></div><p id="station-empty" class="d-none ak-no-results">Không tìm thấy trạm phù hợp.</p>
+                    <fieldset id="station-list" class="ak-stations" aria-label="Chọn trạm"></fieldset><p id="station-empty" class="d-none ak-no-results">Không tìm thấy trạm phù hợp.</p>
                 </section>
                 <section class="ak-editor-permissions">
                     <div class="ak-section-title"><span>03</span><h3>Dữ liệu &amp; quyền</h3></div><p class="ak-muted">Chọn dữ liệu ứng dụng cần đọc. Mã trạm (serial) luôn được trả về. Các trường bên dưới có giải thích cụ thể.</p>
@@ -69,7 +69,7 @@
             <h3>1. Gửi yêu cầu đọc dữ liệu</h3>
             <p>Gọi từ server của ứng dụng. Thay YOUR_API_KEY bằng key đã sao chép.</p>
             <pre id="guide-request" data-no-translate></pre>
-            <button id="copy-request" type="button" class="btn btn-outline-secondary">Sao chép mẫu cURL</button><span id="guide-copy-status" class="ak-muted ms-2" role="status"></span>
+            <button id="copy-request" type="button" class="btn btn-outline-secondary">Sao chép mẫu cURL</button><span id="guide-copy-status" class="ak-muted ms-2" aria-live="polite"></span>
             <h3>2. JSON trả về</h3>
             <p>Đây là dữ liệu minh họa theo quyền của key, không phải dữ liệu trạm thật. API trả một mảng trạm; trường chưa có dữ liệu có thể là null hoặc không xuất hiện. Không có trạm trong phạm vi thì trả [].</p>
             <pre id="guide-json" data-no-translate></pre>

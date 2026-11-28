@@ -477,7 +477,7 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
                     </button>
                 </div>
                 {canViewMobile && (
-                    <div className="dashboard-station-types" role="group" aria-label="Loại trạm">
+                    <fieldset className="dashboard-station-types" aria-label="Loại trạm">
                         {[["fixed", "Trạm cố định"], ["mobile", "Base 4G"]].map(([key, label]) => (
                             <button key={key} type="button"
                                 className={`dashboard-station-type ${stationType === key ? 'active' : ''}`}
@@ -486,7 +486,7 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
                                 <span>{label}</span><strong>{typeCounts[key]}</strong>
                             </button>
                         ))}
-                    </div>
+                    </fieldset>
                 )}
                 <div className="input-group input-group-sm">
                     <span className="input-group-text bg-dark border-secondary text-secondary">
@@ -509,7 +509,7 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
                         </button>
                     )}
                 </div>
-                {filtersOpen && <div className="dashboard-status-chips dashboard-filter-menu" id="dashboard-station-filters" role="group" aria-label="Lọc trạm theo trạng thái">
+                {filtersOpen && <fieldset className="dashboard-status-chips dashboard-filter-menu" id="dashboard-station-filters" aria-label="Lọc trạm theo trạng thái">
                     {filterOptions.map(([key, label]) => (
                         <button
                             key={key}
@@ -522,13 +522,13 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
                             <strong>{counts[key] || 0}</strong>
                         </button>
                     ))}
-                </div>}
+                </fieldset>}
             </div>
 
             {/* List */}
             <div className="device-list-scroll flex-grow-1 overflow-auto custom-scrollbar p-2">
                 {displayedDevices.length === 0 ? (
-                    <div className="text-center mt-4 text-muted" role="status">
+                    <div className="text-center mt-4 text-muted" aria-live="polite">
                         <i className="bi bi-search opacity-50" aria-hidden="true"></i>
                         <p className="mt-2 small">{getEmptyStationMessage(localSearchTerm, statusFilter, stationType)}</p>
                     </div>

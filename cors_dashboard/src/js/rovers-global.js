@@ -45,7 +45,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     let roverActivityMachines = [];
     let roverActivitySelectedDate = '';
     let roverActivitySelectedMachineKey = '';
-    let roverActivityAccountOptionIndex = -1;
     let roverActivityMap = null;
     let roverActivityDailyRequest = 0;
     let roverActivityDayRequest = 0;
@@ -368,7 +367,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             allRovers = await res.json();
             const accountInput = document.getElementById('rover-activity-account-filter');
             const accountOptions = document.getElementById('rover-activity-account-options');
-            if (accountInput && accountOptions && document.activeElement === accountInput && !accountOptions.hidden) {
+            if (accountInput && accountOptions && document.activeElement === accountInput) {
                 renderRoverActivityAccountOptions();
             }
             if (render) renderTable();
@@ -1348,7 +1347,7 @@ function createRoverRowElement(r) {
         clearRoverActivityTrack();
         setRoverActivityStatus('Đang tính số máy theo tài khoản và receiver…');
         const container = document.getElementById('rover-activity-days-list');
-        if (container) container.innerHTML = '<div class="rover-activity-empty" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải số máy…</span></div>';
+        if (container) container.innerHTML = '<div class="rover-activity-empty" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải số máy…</span></div>';
         try {
             const query = new URLSearchParams({ date_from: dateFrom, date_to: dateTo });
             const response = await apiFetchRaw(`/api/rovers/activity/daily?${query}`, { headers: API_HEADERS });
@@ -1371,7 +1370,7 @@ function createRoverRowElement(r) {
     function setRoverActivityDayLoading(dateValue, machinesContainer, subtitle, countEl) {
         if (subtitle) subtitle.textContent = `Ngày ${dateValue} · đang tải danh sách máy…`;
         if (countEl) countEl.textContent = '… máy';
-        if (machinesContainer) machinesContainer.innerHTML = '<div class="rover-activity-empty" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải máy đo…</span></div>';
+        if (machinesContainer) machinesContainer.innerHTML = '<div class="rover-activity-empty" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải máy đo…</span></div>';
     }
 
     function showRoverActivityDayEmpty(dateValue, machinesContainer) {
@@ -1463,58 +1462,17 @@ function createRoverRowElement(r) {
         return [...accounts.values()].sort((left, right) => left.localeCompare(right, locale, { sensitivity: 'base' }));
     }
 
-    function closeRoverActivityAccountOptions() {
+    function renderRoverActivityAccountOptions() {
         const input = document.getElementById('rover-activity-account-filter');
         const options = document.getElementById('rover-activity-account-options');
         if (!input || !options) return;
-        options.hidden = true;
-        input.setAttribute('aria-expanded', 'false');
-        input.removeAttribute('aria-activedescendant');
-        options.querySelectorAll('.is-active').forEach(option => option.classList.remove('is-active'));
-        roverActivityAccountOptionIndex = -1;
-    }
-
-    function renderRoverActivityAccountOptions({ showAll = false } = {}) {
-        const input = document.getElementById('rover-activity-account-filter');
-        const options = document.getElementById('rover-activity-account-options');
-        if (!input || !options) return;
-        const accounts = roverActivityAccountNames();
-        const query = showAll ? '' : normalizeUsername(input.value);
-        const matches = accounts.filter(username => normalizeUsername(username).includes(query));
-        const accountOptions = matches.length
-            ? matches.map((username, index) => {
-                const selected = normalizeUsername(username) === normalizeUsername(input.value);
-                return `<button type="button" id="rover-activity-account-option-${index}" class="rover-activity-account-option ${selected ? 'is-selected' : ''}" role="option" aria-selected="${selected}" tabindex="-1" data-rover-activity-account="${escapeHtml(username)}">${escapeHtml(username)}</button>`;
-            }).join('') : '';
-        if (accountOptions) options.innerHTML = accountOptions;
-        else {
-            const emptyMessage = accounts.length ? 'Không tìm thấy tài khoản khớp.' : 'Chưa có tài khoản Rover để chọn.';
-            options.innerHTML = `<div class="rover-activity-account-options-empty" role="option" aria-disabled="true">${emptyMessage}</div>`;
-        }
-        options.hidden = false;
-        input.setAttribute('aria-expanded', 'true');
-        input.removeAttribute('aria-activedescendant');
-        roverActivityAccountOptionIndex = -1;
-    }
-
-    function selectRoverActivityAccount(username) {
-        const input = document.getElementById('rover-activity-account-filter');
-        if (!input) return;
-        input.value = username;
-        closeRoverActivityAccountOptions();
-        filterRoverActivityMachines();
-    }
-
-    function setRoverActivityAccountOptionActive(index) {
-        const input = document.getElementById('rover-activity-account-filter');
-        const options = document.getElementById('rover-activity-account-options');
-        const choices = [...(options?.querySelectorAll('[data-rover-activity-account]') || [])];
-        if (!input || !options || !choices.length) return;
-        roverActivityAccountOptionIndex = (index + choices.length) % choices.length;
-        choices.forEach((choice, choiceIndex) => choice.classList.toggle('is-active', choiceIndex === roverActivityAccountOptionIndex));
-        const activeChoice = choices[roverActivityAccountOptionIndex];
-        input.setAttribute('aria-activedescendant', activeChoice.id);
-        activeChoice.scrollIntoView({ block: 'nearest' });
+        const query = normalizeUsername(input.value);
+        const matches = roverActivityAccountNames().filter(username => normalizeUsername(username).includes(query));
+        options.replaceChildren(...matches.map(username => {
+            const option = document.createElement('option');
+            option.value = username;
+            return option;
+        }));
     }
 
     function filterRoverActivityMachines() {
@@ -1594,9 +1552,9 @@ function createRoverRowElement(r) {
         const pointList = document.getElementById('rover-activity-points');
         if (map) {
             map.classList.remove('is-empty');
-            map.innerHTML = '<div class="rover-activity-empty" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang vẽ tuyến vị trí…</span></div>';
+            map.innerHTML = '<div class="rover-activity-empty" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang vẽ tuyến vị trí…</span></div>';
         }
-        if (pointList) pointList.innerHTML = '<div class="rover-activity-empty" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải điểm vị trí…</span></div>';
+        if (pointList) pointList.innerHTML = '<div class="rover-activity-empty" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải điểm vị trí…</span></div>';
         const query = new URLSearchParams({ date: roverActivitySelectedDate, receiver_id: receiverId, username });
         try {
             const response = await apiFetchRaw(`/api/rovers/activity/track?${query}`, { headers: API_HEADERS });
@@ -1782,29 +1740,6 @@ function createRoverRowElement(r) {
         selectSession(initialSessionKey);
     }
 
-    function handleRoverActivityAccountKeydown(event, accountOptions) {
-        if (event.key === 'Escape') {
-            closeRoverActivityAccountOptions();
-            return;
-        }
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            if (accountOptions?.hidden) renderRoverActivityAccountOptions({ showAll: true });
-            const direction = event.key === 'ArrowDown' ? 1 : -1;
-            const count = accountOptions?.querySelectorAll('[data-rover-activity-account]').length || 0;
-            if (!count) return;
-            event.preventDefault();
-            let nextIndex = roverActivityAccountOptionIndex + direction;
-            if (roverActivityAccountOptionIndex < 0) nextIndex = direction > 0 ? 0 : count - 1;
-            setRoverActivityAccountOptionActive(nextIndex);
-            return;
-        }
-        if (event.key !== 'Enter' || !accountOptions || accountOptions.hidden) return;
-        const choice = accountOptions.querySelectorAll('[data-rover-activity-account]')[roverActivityAccountOptionIndex];
-        if (!choice) return;
-        event.preventDefault();
-        selectRoverActivityAccount(choice.dataset.roverActivityAccount);
-    }
-
     function setupRoverActivity() {
         const fromInput = document.getElementById('rover-activity-date-from');
         const toInput = document.getElementById('rover-activity-date-to');
@@ -1821,20 +1756,10 @@ function createRoverRowElement(r) {
         });
         document.getElementById('rover-activity-receiver-filter')?.addEventListener('input', filterRoverActivityMachines);
         const accountInput = document.getElementById('rover-activity-account-filter');
-        const accountOptions = document.getElementById('rover-activity-account-options');
-        accountInput?.addEventListener('focus', () => renderRoverActivityAccountOptions({ showAll: true }));
+        accountInput?.addEventListener('focus', renderRoverActivityAccountOptions);
         accountInput?.addEventListener('input', () => {
             filterRoverActivityMachines();
             renderRoverActivityAccountOptions();
-        });
-        accountInput?.addEventListener('blur', () => setTimeout(closeRoverActivityAccountOptions, 120));
-        accountInput?.addEventListener('keydown', event => handleRoverActivityAccountKeydown(event, accountOptions));
-        accountOptions?.addEventListener('mousedown', event => {
-            if (event.target.closest('[data-rover-activity-account]')) event.preventDefault();
-        });
-        accountOptions?.addEventListener('click', event => {
-            const choice = event.target.closest('[data-rover-activity-account]');
-            if (choice) selectRoverActivityAccount(choice.dataset.roverActivityAccount);
         });
         document.getElementById('tab-rover-activity')?.addEventListener('shown.bs.tab', () => {
             if (!roverActivityDaily.length) refreshRoverActivity().catch(error => console.error('refreshRoverActivity failed:', error));
@@ -2035,7 +1960,7 @@ function createRoverRowElement(r) {
     function renderRoverHistorySessionMapHtml(session, points, routeHtml) {
         if (!points.length) return '';
         return `<div class="rover-history-session-map" hidden>
-                <div class="rover-history-session-map-canvas" role="region" aria-label="Bản đồ nối toàn bộ điểm vị trí trong phiên ${escapeHtml(session.id)}"></div>
+                <section class="rover-history-session-map-canvas" aria-label="Bản đồ nối toàn bộ điểm vị trí trong phiên ${escapeHtml(session.id)}"></section>
                 <div class="rover-history-session-map-directions"><span>Đường xanh nối các điểm vị trí theo thứ tự đo. Điểm gần nhau có thể chồng; bấm + để phóng to.</span></div>
                 ${routeHtml ? `<div class="rover-history-session-map-directions"><span>Chỉ đường Google Maps:</span>${routeHtml}</div>` : ''}
             </div>`;
@@ -2330,7 +2255,7 @@ function createRoverRowElement(r) {
             clearRoverHistorySessionMaps();
             body.scrollTop = 0;
             body.setAttribute('aria-busy', 'true');
-            body.innerHTML = '<div class="rover-history-empty" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải lịch sử…</span></div>';
+            body.innerHTML = '<div class="rover-history-empty" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải lịch sử…</span></div>';
         }
         if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(modalEl).show();
         try {
@@ -3405,7 +3330,7 @@ function createRoverRowElement(r) {
                         <button type="button" class="btn btn-outline-info btn-sm px-3" id="sync-mountpoints-btn">
                             <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Đồng bộ caster
                         </button>
-                        <span class="text-muted small" role="status">${data.last_synced_at ? `Cập nhật: ${escapeHtml(new Date(data.last_synced_at * 1000).toLocaleString('vi-VN'))}` : 'Chưa có dữ liệu đồng bộ'}</span>
+                        <span class="text-muted small" aria-live="polite">${data.last_synced_at ? `Cập nhật: ${escapeHtml(new Date(data.last_synced_at * 1000).toLocaleString('vi-VN'))}` : 'Chưa có dữ liệu đồng bộ'}</span>
                     </div>
                     <div class="search-input-wrapper" style="max-width: 400px;">
                         <i class="bi bi-search"></i>

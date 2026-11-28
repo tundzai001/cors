@@ -85,7 +85,7 @@
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="cors-check-refresh"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Làm mới</button>
                     </div>
                 </div>
-                <div class="small text-muted mt-3" id="cors-check-note" role="status" aria-live="polite">Đang tải cài đặt kiểm tra CORS Cục…</div>
+                <div class="small text-muted mt-3" id="cors-check-note" aria-live="polite">Đang tải cài đặt kiểm tra CORS Cục…</div>
                 <div class="small text-danger mt-2 d-none" id="cors-check-error" role="alert"></div>
             </div>
         </section>
@@ -197,7 +197,7 @@
                         <button id="generate-group-otp" class="btn btn-warning w-100"><i class="bi bi-shield-lock-fill me-2"></i>Tạo OTP group 30 giây</button>
                     </div>
                 </div>
-                <div id="group-public-guide" class="alert alert-info mt-3 mb-0" role="status">
+                <div id="group-public-guide" class="alert alert-info mt-3 mb-0" aria-live="polite">
                     <strong>CORS Cục · không cần /register, /sign hay OTP</strong>
                     <p class="mb-2 mt-2">Hỏi tự nhiên: <strong>“tình trạng Cục”</strong>, <strong>“Cục sập chưa”</strong>, <strong>“CORS Cục đang thế nào”</strong>. Bot tự nhận dạng, không bắt gõ lệnh. Trong nhóm, chọn bot từ danh sách <strong>@</strong> nếu Zalo chỉ chuyển tin có nhắc tên bot.</p>
                     <p class="small mb-2">Sau lần gọi đầu, nhóm xuất hiện trong danh sách bên dưới. Mở Cấu hình để bật tự báo khi Cục đổi trạng thái hoặc dừng gửi riêng nhóm.</p>
@@ -205,7 +205,7 @@
                 </div>
                 <div id="group-otp-stations-wrap" class="mt-3 d-none">
                     <span class="form-label fw-bold" id="group-otp-stations-label">Chọn Base cho nhóm tra cứu</span>
-                    <div id="group-otp-station-checklist" role="group" aria-labelledby="group-otp-stations-label" class="zalo-group-station-grid"></div>
+                    <fieldset id="group-otp-station-checklist" aria-labelledby="group-otp-stations-label" class="zalo-group-station-grid"></fieldset>
                 </div>
                 <div id="group-otp-result" class="zalo-group-otp-result d-none mt-4">
                     <div>
@@ -275,7 +275,7 @@
                             <div class="form-check form-switch"><input id="edit-cors-notify" class="form-check-input" type="checkbox"><label class="form-check-label fw-semibold" for="edit-cors-notify">Tự báo khi Cục đổi Online / Báo lỗi</label></div>
                             <p class="small text-muted mb-0 mt-2">Kiểm tra mỗi 30 giây. Chỉ gửi khi trạng thái đổi; luôn trả lời khi gọi /cors.</p>
                         </section>
-                        <div id="delivery-preview" class="zalo-delivery-preview mb-4" role="status" aria-atomic="true"></div>
+                        <div id="delivery-preview" class="zalo-delivery-preview mb-4" aria-live="polite" aria-atomic="true"></div>
                         <div class="row g-3 mb-4">
                             <div class="col-md-5"><label class="form-label" for="edit-display-name">Tên hiển thị</label><input id="edit-display-name" class="form-control ops-input" maxlength="255"></div>
                             <div id="binding-type-field" class="col-md-4"><label class="form-label" for="edit-binding-type">Loại quyền</label><select id="edit-binding-type" class="form-select ops-input"><option value="cors_public" hidden>Public · chỉ hỏi CORS Cục</option><option value="private">Theo tài khoản dashboard</option><option value="group_admin">Group quản trị</option><option value="group_public">Group chỉ tra cứu</option></select></div>

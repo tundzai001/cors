@@ -110,7 +110,7 @@ window.ActivityFeed = React.memo(function ActivityFeed({ maxItems = 10 }) {
                         padding: '40px 20px', 
                         color: '#868e96' 
                     }}>
-                        <div className="spinner-border spinner-border-sm" role="status">
+                        <div className="spinner-border spinner-border-sm" aria-live="polite">
                             <span className="visually-hidden">Loading...</span>
                         </div>
                         <p className="mt-2 small">Loading history...</p>
@@ -247,7 +247,7 @@ window.ActivityHeatmap = React.memo(function ActivityHeatmap({
                 padding: '20px',
                 textAlign: 'center'
             }}>
-                <div className="spinner-border spinner-border-sm text-primary" role="status">
+                <div className="spinner-border spinner-border-sm text-primary" aria-live="polite">
                     <span className="visually-hidden">Loading...</span>
                 </div>
                 <p className="mt-2 small text-muted">Loading heatmap...</p>
