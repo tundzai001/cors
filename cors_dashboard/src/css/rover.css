@@ -579,9 +579,13 @@ body.cors-manager-page .dashboard-bg {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html:root *, html:root *::before, html:root *::after {
-        animation: none !important;
-        scroll-behavior: auto !important;
+    .back-link {
+        transition: none !important;
+    }
+    .btn-premium-primary {
+        transition: none !important;
+    }
+    .stat-card {
         transition: none !important;
     }
 }

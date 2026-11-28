@@ -1532,10 +1532,93 @@ html.lenis, html.lenis body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html:root *, html:root *::before, html:root *::after {
+    .btn-login-nav {
+        transition: none !important;
+    }
+    .btn-enterprise {
+        transition: none !important;
+    }
+    .landing-stat-card {
+        transition: none !important;
+    }
+    .landing-feature-card-OLD {
+        transition: none !important;
+    }
+    .station-dir-item {
+        transition: none !important;
+    }
+    .hiw-step-content {
+        transition: none !important;
+    }
+    .tech-marquee-item {
+        transition: none !important;
+    }
+    .cta-contact-link {
+        transition: none !important;
+    }
+    .cta-box::before {
         animation: none !important;
-        scroll-behavior: auto !important;
+    }
+    .blog-card,
+.blog-side-card {
+        transition: none !important;
+    }
+    .network-map-slot::before,
+.network-map-slot::after {
+        animation: none !important;
+    }
+    .network-map-slot::after {
+        animation: none !important;
+    }
+    .map-scan-ring {
+        animation: none !important;
+    }
+    .flying-satellite {
+        animation: none !important;
+    }
+    .scroll-indicator-line {
+        animation: none !important;
+    }
+    .livedata-bar {
+        animation: none !important;
+    }
+    .tech-marquee-track {
+        animation: none !important;
+    }
+    .flag-ripple {
+        animation: none !important;
+    }
+    .landing-grid {
+        animation: none !important;
+    }
+    .landing-orb-1 {
+        animation: none !important;
+    }
+    .landing-orb-2 {
+        animation: none !important;
+    }
+    .landing-orb-3 {
+        animation: none !important;
+    }
+    .landing-particle {
+        animation: none !important;
+    }
+    .orbit-ring-1 {
+        animation: none !important;
+    }
+    .orbit-ring-2 {
+        animation: none !important;
+    }
+    .hero-section::after {
+        animation: none !important;
+    }
+    .landing-stat-card::after {
+        transition: none !important;
+    }
+    .login-error {
+        animation: none !important;
+    }
+    .glass-card {
         transition: none !important;
     }
 }
-

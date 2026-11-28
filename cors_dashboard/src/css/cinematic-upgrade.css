@@ -683,9 +683,43 @@ html.reduced-motion .enterprise-homepage *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html:root *, html:root *::before, html:root *::after {
-        animation: none !important;
-        scroll-behavior: auto !important;
+    .why-choose-card {
         transition: none !important;
+    }
+    .data-pulse-ring {
+        animation: none !important;
+    }
+    .station-heartbeat {
+        animation: none !important;
+    }
+    .noise-overlay {
+        animation: none !important;
+    }
+    .aurora-band-1 {
+        animation: none !important;
+    }
+    .aurora-band-2 {
+        animation: none !important;
+    }
+    .aurora-band-3 {
+        animation: none !important;
+    }
+    .glitch-hud-scanline {
+        animation: none !important;
+    }
+    .feature-card-scan-continuous {
+        animation: none !important;
+    }
+    .hero-three-fallback-ring {
+        animation: none !important;
+    }
+    .why-choose-card::before {
+        transition: none !important;
+    }
+    .map-radar-sweep {
+        animation: none !important;
+    }
+    .btn-enterprise::after {
+        animation: none !important;
     }
 }

@@ -1240,10 +1240,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html:root *, html:root *::before, html:root *::after {
-        animation: none !important;
-        scroll-behavior: auto !important;
+    .globe-detail-card .tracked-sat-chip {
+        transition: none !important;
+    }
+    .gnss-sat-bubble {
+        transition: none !important;
+    }
+    .gnss-ipp-diamond {
+        transition: none !important;
+    }
+    .sovereignty-tag {
         transition: none !important;
     }
 }
-
