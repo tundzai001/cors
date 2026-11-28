@@ -3022,9 +3022,55 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html:root *, html:root *::before, html:root *::after {
-        animation: none !important;
-        scroll-behavior: auto !important;
+    .device-card {
         transition: none !important;
+    }
+    .device-card .btn-delete {
+        transition: none !important;
+    }
+    .stat-item {
+        transition: none !important;
+    }
+    #publicMapModal .public-map-close {
+        transition: none !important;
+    }
+    .spinner-border {
+        animation: none !important;
+    }
+    .signals-scroll {
+        scroll-behavior: auto !important;
+    }
+    #connection-status.spinner-border {
+        animation: none !important;
+    }
+    .btn-system-toggle {
+        transition: none !important;
+    }
+    .btn-system-toggle i {
+        animation: none !important;
+    }
+    .info-section {
+        animation: none !important;
+    }
+    .btn::before {
+        transition: none !important;
+    }
+    .animate-spin {
+        animation: none !important;
+    }
+    .animate-float {
+        animation: none !important;
+    }
+    .hover-lift {
+        transition: none !important;
+    }
+    .toast {
+        animation: none !important;
+    }
+    html {
+        scroll-behavior: auto !important;
+    }
+    .badge.badge-active {
+        animation: none !important;
     }
 }
