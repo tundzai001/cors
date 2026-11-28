@@ -66,7 +66,7 @@ function CorsManualConnectionFields(props) {
                 <button type="button" className="btn btn-outline-info w-100" onClick={handleLoadCorsMountpoints}
                     disabled={isLoadingCorsSources || isSubmitting}>
                     {isLoadingCorsSources
-                        ? <><span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang kết nối Base...</>
+                        ? <><span className="spinner-border spinner-border-sm me-2"  aria-hidden="true"></span>Đang kết nối Base...</>
                         : <><i className="bi bi-search me-2" aria-hidden="true"></i>Bước 1: Kết nối Base & Lấy danh sách Mountpoint</>}
                 </button>
             </div>
@@ -123,8 +123,8 @@ function AutoCorsConfigFields(props) {
         disabled, isAutoSetupActive, autoFixedResult, ...manualConnectionProps
     } = props;
     return <div className="row g-3 auto-cors-config">
-        {!supportsAutoBaseReview && <div className="col-12"><div className="alert alert-warning small mb-0" role="status">Cần cập nhật agent ESP32 để hỗ trợ đầy đủ luồng Auto Base.</div></div>}
-        {!supportsAutoBaseNearest && <div className="col-12"><div className="alert alert-warning small mb-0" role="status">Agent này chưa hỗ trợ tự chuyển Rover và chọn trạm CORS gần nhất.</div></div>}
+        {!supportsAutoBaseReview && <div className="col-12"><div className="alert alert-warning small mb-0" aria-live="polite">Cần cập nhật agent ESP32 để hỗ trợ đầy đủ luồng Auto Base.</div></div>}
+        {!supportsAutoBaseNearest && <div className="col-12"><div className="alert alert-warning small mb-0" aria-live="polite">Agent này chưa hỗ trợ tự chuyển Rover và chọn trạm CORS gần nhất.</div></div>}
         <div className="col-12">
             <label htmlFor={`cors-source-mode-${device.serial}`} className="form-label fw-bold">Nguồn cải chính</label>
             <select id={`cors-source-mode-${device.serial}`} className="form-select" value={corsSourceMode}
@@ -134,7 +134,7 @@ function AutoCorsConfigFields(props) {
             </select>
         </div>
         <div className="col-12"><div className="auto-cors-config__panel p-3 rounded border border-info-subtle bg-dark-subtle">
-            {corsSourceMode === 'manual' ? <CorsManualConnectionFields device={device} {...manualConnectionProps} /> : <div className="alert alert-info small mb-0" role="status">
+            {corsSourceMode === 'manual' ? <CorsManualConnectionFields device={device} {...manualConnectionProps} /> : <div className="alert alert-info small mb-0" aria-live="polite">
                 <div className="fw-bold mb-1">ESP32 sẽ vào Rover trước</div>
                 <div>Thiết bị gửi vị trí GNSS lên backend. Backend chọn trạm CORS gần nhất trong danh sách base bạn có quyền dùng, rồi gửi kết nối cải chính xuống ESP32. Khi đủ RTK_FIXED và mẫu hợp lệ, thiết bị tự áp dụng tọa độ Base.</div>
             </div>}
@@ -142,7 +142,7 @@ function AutoCorsConfigFields(props) {
         <AutoCorsProjectionFields device={device} projectionMeridian={props.projectionMeridian}
             setProjectionMeridian={props.setProjectionMeridian} projectionScale={props.projectionScale}
             setProjectionScale={props.setProjectionScale} disabled={disabled} isAutoSetupStatus={props.isAutoSetupStatus} />
-        <div className="col-12 small text-info" role="status">LLH trung bình → VN-2000 NEh → LLH địa phương. Dùng tham số RTCM 1021/1023 và phép chiếu RTCM 1025 hoặc theo tỉnh.</div>
+        <div className="col-12 small text-info" aria-live="polite">LLH trung bình → VN-2000 NEh → LLH địa phương. Dùng tham số RTCM 1021/1023 và phép chiếu RTCM 1025 hoặc theo tỉnh.</div>
         <div className="col-12"><div className={`alert ${autoFixedResult ? 'alert-success' : 'alert-info'} small mb-2`}>
             <i className="bi bi-robot me-2"></i><span>{getAutoBaseIntroText(corsSourceMode, autoFixedResult)}</span>
         </div></div>

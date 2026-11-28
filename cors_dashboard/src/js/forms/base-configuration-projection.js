@@ -153,7 +153,7 @@ function Vn2000DecodeDetails({ report, decoded, hasDecoded, processorLabel }) {
             </dl>
             <p className="text-break mb-2">L₀ = LoNO × 1.1e−8 độ; k₀ = (SNO × 0.00001 + 993000) × 0.000001.</p>
             {decoded.frame_hex && <><div>Khung RTCM 1025 gốc (hex){decoded.frame_truncated ? ' · chỉ lưu 32 byte đầu' : ''}:</div><code className="d-block text-break" data-no-translate>{decoded.frame_hex}</code></>}
-        </> : <p className="text-warning mb-0" role="status">Báo cáo cũ chưa lưu trường thô và khung 1025 gốc. Cần lấy lại Auto Base bằng firmware/agent mới để đối chiếu; chưa thể xác nhận decoder chỉ từ nhãn múi chiếu.</p>}
+        </> : <p className="text-warning mb-0" aria-live="polite">Báo cáo cũ chưa lưu trường thô và khung 1025 gốc. Cần lấy lại Auto Base bằng firmware/agent mới để đối chiếu; chưa thể xác nhận decoder chỉ từ nhãn múi chiếu.</p>}
     </details>;
 }
 
@@ -204,7 +204,7 @@ const Vn2000Result = ({ report, onReviewChange }) => {
     return <section className="border rounded p-3 mb-3" aria-label="Kết quả VN-2000 NEh" aria-busy={calculating}>
         <h3 className="h6 mb-2">VN-2000 — NEh · {projectionLabel(displayed)}</h3>
         <Vn2000CoordinateSummary hasNeh={hasNeh} neh={neh} />
-        <div className="small text-muted" role="status" aria-live="polite">Kinh tuyến trục: {displayMeridian(displayed.central_meridian_deg, displayed)}° · k₀: {displayProjectionScale(displayed)}.{preview?.sourceKey === sourceKey && (onReviewChange ? ' Đã tính lại NEh và LLH.' : ' Đã đổi múi N/E.')}</div>
+        <div className="small text-muted" aria-live="polite">Kinh tuyến trục: {displayMeridian(displayed.central_meridian_deg, displayed)}° · k₀: {displayProjectionScale(displayed)}.{preview?.sourceKey === sourceKey && (onReviewChange ? ' Đã tính lại NEh và LLH.' : ' Đã đổi múi N/E.')}</div>
         {hasNeh && <Vn2000ProjectionControls
             onReviewChange={onReviewChange} scale={scale} setScale={setScale} calculating={calculating}
             meridian={meridian} setMeridian={setMeridian} canRecalculate={canRecalculate} reproject={reproject}

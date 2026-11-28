@@ -315,7 +315,7 @@ const CasterSourcesModal = memo(function CasterSourcesModal() {
                             <>
                                 {/* Domain Filter Tabs */}
                                 <div className="mb-3">
-                                    <div className="btn-group w-100" role="group">
+                                    <fieldset className="btn-group w-100" aria-label="Lọc theo domain">
                                         <input type="radio" className="btn-check" name="domain" id="domain-all"
                                             value="all" checked={selectedDomain === "all"}
                                             onChange={() => setSelectedDomain("all")} />
@@ -333,7 +333,7 @@ const CasterSourcesModal = memo(function CasterSourcesModal() {
                                                 </label>
                                             </span>
                                         ))}
-                                    </div>
+                                    </fieldset>
                                 </div>
 
                                 {/* Sources Table */}
@@ -1171,7 +1171,7 @@ const AllStationsMap = memo(function AllStationsMap({ devices, currentUser }) {
                             title="Lấy vị trí của bạn và tìm trạm gần nhất"
                         >
                             {findingNearest ? (
-                                <><span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Đang tìm...</>
+                                <><span className="spinner-border spinner-border-sm me-2"  aria-hidden="true"></span>Đang tìm...</>
                             ) : (
                                 <><i className="bi bi-geo-alt-fill me-2"></i>Tìm trạm gần nhất</>
                             )}

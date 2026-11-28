@@ -58,14 +58,14 @@ function AutoBaseReviewPanel(props) {
     } = props;
     if (!autoFixedResult || !autoProgress.averaged_coord) return null;
     return <>
-        <div className="col-12" role="status" aria-live="polite">
+        <div className="col-12" aria-live="polite">
             <div className="border rounded p-3">
                 <h3 className="h6">Kết quả Auto Base</h3>
                 <p className="small mb-2">{getAutoBaseReviewText(autoProgress)}</p>
                 <div className="small text-break mb-2">Base cấp cải chính: {conversionReport.source?.station_name || conversionReport.source?.host || 'Chưa có dữ liệu'}
                     {conversionReport.source?.mountpoint ? ` / ${conversionReport.source.mountpoint}` : ''}</div>
                 {conversionReport.source?.distance_m != null && <div className="small text-muted mb-2">Cách thiết bị khoảng {(Number(conversionReport.source.distance_m) / 1000).toFixed(1)} km.</div>}
-                <div className="small mb-2" role="status">Tỉnh/thành: {provinceLabel}
+                <div className="small mb-2" aria-live="polite">Tỉnh/thành: {provinceLabel}
                     {conversionReport.location?.state === 'projection_selection_required' && ' · Có nhiều vùng kinh tuyến trục cũ'}</div>
                 <AutoBaseCoordinateComparisonTable conversionReport={conversionReport} reviewReport={reviewReport}
                     autoProgress={autoProgress} reviewCoords={reviewCoords} currentReview={currentReview}
@@ -101,7 +101,7 @@ function FixedLlaCoordinateFields(props) {
         <div id={pasteHelpId} className="col-12 small text-info">
             Dùng “Sao chép cho GNSS” trong <a href="/coordinates" target="_blank" rel="noopener">công cụ chuyển tọa độ</a>, rồi dán vào một trong ba ô bên dưới để tự điền đủ tọa độ.
         </div>
-        {coordinatePasteNotice && <div className={`col-12 small ${coordinatePasteNotice.error ? 'text-danger' : 'text-success'}`} role="status" aria-live="polite">{coordinatePasteNotice.message}</div>}
+        {coordinatePasteNotice && <div className={`col-12 small ${coordinatePasteNotice.error ? 'text-danger' : 'text-success'}`} aria-live="polite">{coordinatePasteNotice.message}</div>}
         <div className="col-md-6">
             <label htmlFor={`base-latitude-${device.serial}`} className="form-label">Vĩ độ (WGS 84)</label>
             <input id={`base-latitude-${device.serial}`} type="text" inputMode="decimal" className="form-control"

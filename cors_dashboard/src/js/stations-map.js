@@ -445,7 +445,7 @@
                         onChange={event => toggleRtcmCheck(event.target.checked)} aria-describedby="cors-cuc-rtcm-help" />
                     <label className="form-check-label" htmlFor="cors-cuc-rtcm-check">Kiểm tra dữ liệu RTCM Cục</label>
                 </div>
-                <div className="form-text" id="cors-cuc-rtcm-help" role="status" aria-live="polite">
+                <div className="form-text" id="cors-cuc-rtcm-help" aria-live="polite">
                     {rtcmCheckStatusText(rtcmSaving, vngeonetHealth?.rtcm_check_enabled)}
                 </div>
                 {rtcmSaveError && <div className="small text-danger mt-1" role="alert">{rtcmSaveError}</div>}
@@ -541,7 +541,7 @@
                 <span>{ionosphereInfo?.observation_time_vn || 'Đang tải dữ liệu NOAA...'}</span>
             </div>
             <div className="iono-hud-mode-row">
-                <div className="btn-group btn-group-sm w-100" role="group">
+                <fieldset className="btn-group btn-group-sm w-100" aria-label="Chế độ ionosphere">
                     <button type="button" className={`btn ${mode === 'tec' ? 'btn-primary' : 'btn-outline-secondary'}`}
                         onClick={() => { setMode('tec'); window.IonosphereOverlay?.setMode('tec'); }}>
                         Ionosphere VTEC
@@ -550,7 +550,7 @@
                         onClick={() => { setMode('anomaly'); window.IonosphereOverlay?.setMode('anomaly'); }}>
                         TEC Anomaly
                     </button>
-                </div>
+                </fieldset>
             </div>
             <div className="iono-hud-gradient-wrap">
                 <div className={`iono-hud-gradient-bar ${mode === 'anomaly' ? 'anomaly-bar' : 'tec-bar'}`}></div>
@@ -919,7 +919,7 @@
                         <div className="station-map-legend-row"><span className="station-map-dot locked"></span>Locked</div>
                         <div className="station-map-legend-row"><span className="station-map-dot online" style={{borderRadius: 0}}></span>Base 4G · Online</div>
                         <div className="station-map-legend-row"><span className="station-map-dot rover"></span>Rover ({visibleRovers.length})</div>
-                        {vngeonetHealth?.map_status_enabled === true && <div className="station-map-network" role="status" aria-atomic="true">
+                        {vngeonetHealth?.map_status_enabled === true && <div className="station-map-network" aria-live="polite" aria-atomic="true">
                             <div className="station-map-legend-row fw-bold"><span className="station-map-dot reference"></span>CORS Cục · VNGEONET</div>
                             <div style={{color: referenceMeta.color}}>Hệ thống Cục: {referenceMeta.label}</div>
                             <div className="text-muted" >Kiểm tra {vngeonetHealth?.checked_at ? new Date(vngeonetHealth.checked_at * 1000).toLocaleTimeString('vi-VN') : '…'}</div>

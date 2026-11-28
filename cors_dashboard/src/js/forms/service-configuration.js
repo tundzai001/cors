@@ -206,7 +206,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
         const showCasterError = enabled && !pending && !offline && !telemetry.connected && !sleeping && Boolean(casterError);
         const showNoData = enabled && !blocked && !pending && !offline && telemetry.connected && telemetry.bps <= 0;
         return (
-            <span className="d-inline-flex flex-wrap align-items-center gap-2 ms-2 small" role="status" aria-live="polite">
+            <span className="d-inline-flex flex-wrap align-items-center gap-2 ms-2 small" aria-live="polite">
                 <span className={`badge text-bg-${enabled ? 'primary' : 'secondary'}`}>
                     <i className={`bi ${enabled ? 'bi-toggle-on' : 'bi-toggle-off'} me-1`} aria-hidden="true"></i>
                     {enabled ? 'Đã bật' : 'Đã tắt'}
@@ -221,7 +221,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                     </span>
                 )}
                 {showCasterError && (
-                    <span className="text-danger text-break w-100" role="status">Caster: {casterError}</span>
+                    <span className="text-danger text-break w-100" aria-live="polite">Caster: {casterError}</span>
                 )}
                 {showNoData && (
                     <span className="text-warning text-break w-100">{noDataReason}</span>
@@ -299,7 +299,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                 Cấu hình các dịch vụ đầu ra (NTRIP Caster, RTCM, ...). Các thay đổi sẽ được áp dụng sau khi dịch vụ trên Pi được khởi động lại.
                 {' '}Để trống mật khẩu để giữ mật khẩu đã lưu; chỉ nhập khi muốn thay đổi.
             </div>
-            {hostsLocked && isAdmin && <div className="alert alert-warning small" role="status">
+            {hostsLocked && isAdmin && <div className="alert alert-warning small" aria-live="polite">
                 <i className="bi bi-shield-lock me-2" aria-hidden="true"></i>Admin quản lý khoá server.
                 {[1, 2].map(sid => <span key={sid} className="d-block mt-1">Server {sid}: {getServerLockStatusText(blockedServer(sid), lockApplied)}</span>)}
             </div>}
@@ -832,7 +832,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
 
                                 <div className="mb-3">
                                     <span className="form-label d-block">NTRIP Version</span>
-                                    <div className="btn-group" role="group" aria-label="RTCM NTRIP Version">
+                                    <fieldset className="btn-group" aria-label="RTCM NTRIP Version">
                                         <input
                                             type="radio"
                                             className="btn-check"
@@ -853,7 +853,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                                             onChange={handleChange}
                                         />
                                         <label className="btn btn-outline-secondary" htmlFor="rtcmntripversion1_v2">NTRIP v2</label>
-                                    </div>
+                                    </fieldset>
                                 </div>
 
                                 {/* Connection Details */}

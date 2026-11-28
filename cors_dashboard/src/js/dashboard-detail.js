@@ -259,8 +259,8 @@ const RoverManagementPanel = memo(function RoverManagementPanel({ device }) {
             {/* DANH SÁCH TÀI KHOẢN */}
             <h5 className="mt-4 mb-3">Danh sách Rover đã tạo</h5>
             {isLoading && (
-                <div className="text-center py-3">
-                    <div className="spinner-border text-primary" role="status"></div>
+                <div className="text-center py-3" aria-live="polite">
+                    <div className="spinner-border text-primary"></div>
                     <p className="mt-2 text-muted">Đang đồng bộ danh sách...</p>
                 </div>
             )}
@@ -460,9 +460,11 @@ const EspStoragePanel = memo(function EspStoragePanel({ device }) {
                 <div className="fw-semibold">{partition.id === 'nvs' ? 'Bộ nhớ cấu hình kết nối' : 'Bộ nhớ dữ liệu trạm'}</div>
                 {partition.available ? <>
                     <div className="d-flex justify-content-between gap-2 mt-1"><span>{formatBytes(partition.size_bytes)}</span><span>{partition.used_entries} / {partition.total_entries} ô đã dùng</span></div>
-                    <div className="progress mt-2" role="progressbar" aria-label="Ô NVS đã dùng" aria-valuenow={partition.used_entries} aria-valuemin={0} aria-valuemax={partition.total_entries} style={{ height: 6 }}>
+                    <div className="progress mt-2" style={{ height: 6 }}>
                         <div className="progress-bar" style={{ width: `${Math.min(100, partition.total_entries ? partition.used_entries / partition.total_entries * 100 : 0)}%` }} />
                     </div>
+                    <progress className="visually-hidden" value={partition.used_entries} max={partition.total_entries} aria-label="Ô NVS đã dùng"
+                        aria-valuetext={`${partition.used_entries} trên ${partition.total_entries}`} />
                     <div className="text-muted mt-1">Còn {partition.free_entries} ô lưu trữ.</div>
                 </> : <p className="text-muted mb-0">Chưa đọc được bộ nhớ này.</p>}
             </div>)}
@@ -485,13 +487,13 @@ const EspStoragePanel = memo(function EspStoragePanel({ device }) {
                 <button type="button" className="btn btn-outline-secondary" style={{ minHeight: 44 }} onClick={() => setInventoryOpen(false)} aria-label="Đóng bảng NVS">Đóng</button>
             </div>
             <div className="p-3" aria-busy={!!pending}>
-                {pending && <p role="status" className="text-info">Đang đọc NVS từ ESP32…</p>}
+                {pending && <p aria-live="polite" className="text-info">Đang đọc NVS từ ESP32…</p>}
                 {failed && <p role="alert" className="text-danger">{notice}</p>}
                 {inventory && <>
                     <p className="small text-muted">{inventory.total} {inventory.fields_expanded ? 'trường đã lưu' : 'mục'} · Hiển thị {inventory.entries.length ? inventory.offset + 1 : 0}–{inventory.offset + inventory.entries.length} · {inventory.fields_expanded ? 'Wi-Fi và cấu hình trạm hiển thị trước. JSON được tách thành từng trường.' : 'Dung lượng là dữ liệu giá trị, chưa gồm phần quản lý NVS.'}</p>
                     {inventory.unavailable_partitions?.length > 0 && <p className="text-warning small">Một vùng nhớ chưa đọc được; bảng hiện các vùng khả dụng.</p>}
                     <p className="small text-muted d-md-none">Vuốt ngang để xem đủ các cột.</p>
-                    <div className="table-responsive" tabIndex={0} role="region" aria-label="Danh sách mục NVS">
+                    <section className="table-responsive" tabIndex={0} aria-label="Danh sách mục NVS">
                         <table className="table table-dark table-striped table-hover align-middle mb-0 esp-nvs-table">
                             <caption className="visually-hidden">Dữ liệu NVS đã đọc từ thiết bị, giá trị bí mật được che</caption>
                             <thead><tr><th scope="col">Vùng lưu</th><th scope="col">Nhóm / Mục</th><th scope="col">Kiểu</th><th scope="col">Dung lượng</th><th scope="col">Giá trị</th></tr></thead>
@@ -502,7 +504,7 @@ const EspStoragePanel = memo(function EspStoragePanel({ device }) {
                                 <td className="esp-nvs-value">{getNvsEntryValue(entry)}{entry.truncated && <span className="small text-muted d-block">Chỉ hiển thị 96 ký tự đầu.</span>}</td>
                             </tr>)}</tbody>
                         </table>
-                    </div>
+                    </section>
                     {!inventory.entries.length && <p className="text-muted mt-3">Không có mục ở trang này. Bấm kiểm tra lại để đọc từ đầu.</p>}
                 </>}
             </div>
@@ -1114,7 +1116,7 @@ function OfflineStationPanel({offlineInfo}) {
 }
 
 function OfflineDashboardDetails({offlineInfo}) {
-    return <div className="card bg-dark border-danger" role="status">
+    return <div className="card bg-dark border-danger" aria-live="polite">
         <div className="card-body d-flex align-items-center gap-3 p-4">
             <div className="rounded-circle bg-danger bg-opacity-10 text-danger d-flex align-items-center justify-content-center flex-shrink-0" style={{width:56,height:56}}>
                 <i className="bi bi-wifi-off fs-3" aria-hidden="true"></i>
@@ -1282,12 +1284,12 @@ function DetailsPanelHeader(props) {
 function DetailsPanelNotices({device, staleOffline, tokenConfirmed, rawStatusKey, activeTab, isReadonly4g}) {
     const configStatus = device.system_info?.config_status;
     let configStatusIcon = <i className="bi bi-info-circle-fill me-2 fs-5"></i>;
-    if (configStatus?.state === 'executing') configStatusIcon = <div className="spinner-border spinner-border-sm me-2" role="status"></div>;
+    if (configStatus?.state === 'executing') configStatusIcon = <div className="spinner-border spinner-border-sm me-2"></div>;
     else if (configStatus?.state === 'error') configStatusIcon = <i className="bi bi-x-circle-fill me-2 fs-5"></i>;
     return <>
         {/^esp_/i.test(String(device.serial || '').trim()) && <EspSetupProgress device={device} offline={staleOffline} tokenConfirmed={tokenConfirmed} />}
         {configStatus && !['done', 'success', 'idle'].includes(configStatus.state) && (
-            <div className={'alert ' + (configStatus.state === 'error' ? 'alert-danger' : 'alert-info') + ' mb-3'}>
+            <div className={'alert ' + (configStatus.state === 'error' ? 'alert-danger' : 'alert-info') + ' mb-3'} aria-live="polite">
                 <div className="d-flex align-items-center">
                     {configStatusIcon}
                     <div>
@@ -1298,13 +1300,13 @@ function DetailsPanelNotices({device, staleOffline, tokenConfirmed, rawStatusKey
             </div>
         )}
         {rawStatusKey === 'offline' && !(activeTab === 'dashboard' && staleOffline) && (
-            <div className="alert alert-warning py-2 px-3 small mb-3" role="status">
+            <div className="alert alert-warning py-2 px-3 small mb-3" aria-live="polite">
                 <i className="bi bi-broadcast-pin me-2"></i>
                 GNSS/RTCM hiện không có dữ liệu trực tiếp. Độ chính xác chỉ được xác nhận lại khi trạm kết nối trở lại.
             </div>
         )}
         {isReadonly4g && device.system_info?.decoder_status === 'missing_rover_credentials' && (
-            <div className="alert alert-warning small" role="status">
+            <div className="alert alert-warning small" aria-live="polite">
                 Chưa có tài khoản Rover hợp lệ trùng mountpoint. Kiểm tra tài khoản trong trang Rover.
             </div>
         )}
@@ -1603,7 +1605,7 @@ const DetailsPanel = memo(function DetailsPanel({
         return (
             <div className="card dashboard-detail-card bg-dark-tertiary h-100">
                 <div className="card-body text-center d-flex flex-column justify-content-center align-items-center">
-                    <div className="spinner-border text-danger" style={{ width: '3rem', height: '3rem' }} role="status">
+                    <div className="spinner-border text-danger" style={{ width: '3rem', height: '3rem' }} aria-live="polite">
                         <span className="visually-hidden">Loading...</span>
                     </div>
                     <h3 className="mt-4 text-danger">Đang Khởi động lại</h3>

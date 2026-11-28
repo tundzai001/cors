@@ -20,7 +20,7 @@ function BaseStartupNotice({ baseStartup, receiverOffline }) {
     if (!baseStartup.state) return null;
     const waiting = !receiverOffline && ['pending', 'awaiting_receiver'].includes(baseStartup.state);
     return <div className={`alert ${baseStartup.state === 'error' ? 'alert-danger' : 'alert-info'} small py-2 mb-3`}
-        role="status" aria-atomic="true" aria-busy={waiting}>
+       aria-live="polite" aria-atomic="true" aria-busy={waiting}>
         {waiting && <span className="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>}
         {getBaseStartupMessage(baseStartup, receiverOffline)}
     </div>;
@@ -50,7 +50,7 @@ function ReceiverCoordinatesPanel({
                 disabled={!canUseReceiverCoordinates || disabled || isSubmitting}
                 onClick={handleUseReceiverCoordinates}>Điền vào Fixed LLA</button>
         </div>
-        {receiverCopyNotice && <div className="small text-info mt-2" role="status" aria-live="polite">{receiverCopyNotice}</div>}
+        {receiverCopyNotice && <div className="small text-info mt-2" aria-live="polite">{receiverCopyNotice}</div>}
     </div>;
 }
 
@@ -90,7 +90,7 @@ function ReceiverReadbackOk(props) {
     const showComparison = receiverReadbackIsFresh && !receiverModeMismatch
         && receiverReadback.mode_kind === 'base' && savedMethod === 'FIXED_LLA';
     return <>
-        <div className="small" role="status" aria-live="polite">
+        <div className="small" aria-live="polite">
             {receiverLabel} báo <code>{receiverReadback.mode_raw}</code>
             {receiverModeMismatch && <span className="badge bg-danger ms-2">LỆCH MODE</span>}
             {receiverReadbackIsFresh && !receiverModeMismatch && expectedReceiverMode && <span className="badge bg-success ms-2">MODE KHỚP</span>}
@@ -101,7 +101,7 @@ function ReceiverReadbackOk(props) {
         {receiverModeMismatch && <div className="alert alert-danger small py-2 mt-2 mb-0" role="alert">
             Web đang lưu {savedMethodLabel}, nhưng {receiverLabel} báo {receiverReadback.mode_raw}. Hai mode không khớp.
         </div>}
-        {showComparison && <div className={`small mt-2 ${comparison.className}`} role="status" aria-live="polite">{comparison.text}</div>}
+        {showComparison && <div className={`small mt-2 ${comparison.className}`} aria-live="polite">{comparison.text}</div>}
         {receiverReadbackIsFresh
             ? <div className="small text-muted mt-1">Đọc cách đây {Number(receiverReadback.age_seconds) || 0} giây.</div>
             : <div className="small text-warning mt-1">Kết quả đã cũ hoặc thiết bị offline; đang chờ bản cập nhật mới.</div>}
@@ -110,11 +110,11 @@ function ReceiverReadbackOk(props) {
 
 function ReceiverReadbackStatus(props) {
     const { supportsReceiverReadback, receiverReadback, receiverLabel } = props;
-    if (!supportsReceiverReadback) return <div className="small text-muted" role="status">Đang chờ nhận diện receiver GNSS.</div>;
-    if (receiverReadback.state === 'error') return <div className="small text-danger" role="status" aria-live="polite">
+    if (!supportsReceiverReadback) return <div className="small text-muted" aria-live="polite">Đang chờ nhận diện receiver GNSS.</div>;
+    if (receiverReadback.state === 'error') return <div className="small text-danger" aria-live="polite">
         Không đọc được mode từ {receiverLabel}: {receiverReadback.error || 'Không có phản hồi.'}
     </div>;
-    if (receiverReadback.state !== 'ok') return <div className="small text-muted" role="status">Đang chờ thiết bị tự cập nhật mode và tọa độ.</div>;
+    if (receiverReadback.state !== 'ok') return <div className="small text-muted" aria-live="polite">Đang chờ thiết bị tự cập nhật mode và tọa độ.</div>;
     return <ReceiverReadbackOk {...props} />;
 }
 
@@ -161,7 +161,7 @@ function SurveyStatusPanel({
     const monitoring = surveyStatus.state && surveyStatus.state !== 'not_monitoring';
     return <div className="border-top border-secondary pt-2 mt-3">
         <div className="fw-bold small">Theo dõi Survey-In</div>
-        <div className={`small mt-1 ${surveyState === 'base_ready' ? 'text-success' : 'text-warning'}`} role="status" aria-atomic="true">
+        <div className={`small mt-1 ${surveyState === 'base_ready' ? 'text-success' : 'text-warning'}`} aria-live="polite" aria-atomic="true">
             {getSurveyStatusMessage(surveyState, surveyStatus, receiverLabel)}
         </div>
         {monitoring && <>
@@ -200,7 +200,7 @@ function BaseReceiverStatusCard(props) {
             {['Ublox', 'Unicorecomm'].includes(device.detected_chip_type)
                 && <GnssConfigVerification device={device} disabled={disabled || isSubmitting || isReadingReceiver} />}
             {pendingReadbackRevision !== null
-                && <div className="small text-info mt-1" role="status" aria-live="polite">Đang chờ firmware trả kết quả đọc mới...</div>}
+                && <div className="small text-info mt-1" aria-live="polite">Đang chờ firmware trả kết quả đọc mới...</div>}
             <SurveyStatusPanel supportsReceiverReadback={supportsReceiverReadback} savedMethod={savedMethod}
                 surveyStatus={surveyStatus} surveyState={surveyState} surveyStartedAt={surveyStartedAt}
                 surveyElapsedSeconds={surveyElapsedSeconds} receiverLabel={receiverLabel} />

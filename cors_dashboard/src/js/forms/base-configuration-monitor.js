@@ -23,8 +23,8 @@ function AutoBaseMonitorHeader({
     if (ggaAge < 10) ggaAgeClass = 'bg-warning text-dark';
     if (ggaAge < 3) ggaAgeClass = 'bg-success';
     return <div className="card-header bg-info bg-opacity-10 border-info d-flex flex-wrap justify-content-between align-items-center py-2 gap-2">
-        <div className="d-flex align-items-center gap-2">
-            {isAutoSetupStatus && <span className="spinner-grow spinner-grow-sm text-info" role="status"></span>}
+        <div className="d-flex align-items-center gap-2" aria-live="polite">
+            {isAutoSetupStatus && <span className="spinner-grow spinner-grow-sm text-info"></span>}
             <strong className="text-info small text-uppercase"><i className="bi bi-broadcast me-1"></i>{statusText}</strong>
         </div>
         <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -100,7 +100,7 @@ function AutoBaseMonitor(props) {
     return <div className="mb-3"><div className="card border-info bg-dark shadow-sm">
         <AutoBaseMonitorHeader device={device} isAutoSetupStatus={isAutoSetupStatus} isAutoSetupActive={isAutoSetupActive} {...headerProps} />
         <div className="card-body p-3">
-            {autoResultText && <div className={`alert ${autoFixedResult ? 'alert-success' : 'alert-warning'} py-2`} role="status" aria-atomic="true">{autoResultText}</div>}
+            {autoResultText && <div className={`alert ${autoFixedResult ? 'alert-success' : 'alert-warning'} py-2`} aria-live="polite" aria-atomic="true">{autoResultText}</div>}
             <AutoBaseSampleProgress autoSamplesTarget={autoSamplesTarget} autoSamplesCollected={autoSamplesCollected} autoProgressPercent={props.autoProgressPercent} />
             <AutoBaseRawGga rawGgaSentence={rawGgaSentence} />
             <AutoBaseMonitorMetrics rtcmBytesReceived={rtcmBytesReceived} rtcmPktsReceived={rtcmPktsReceived}

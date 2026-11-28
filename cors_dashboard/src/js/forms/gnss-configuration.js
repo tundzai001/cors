@@ -38,7 +38,7 @@ const GnssReadbackDetails = ({ details }) => {
         .filter(name => !enabledOnly || expectedLogs.includes(name) || logs.some(log => log.port === selected && log.name === name && log.period > 0));
     return <div className="mt-3">
         <h6>Cấu hình chip trả về</h6>
-        <div className="table-responsive border rounded mb-3" tabIndex={0} role="region" aria-label="Mode và tọa độ; cuộn ngang để xem đủ các cột">
+        <section className="table-responsive border rounded mb-3" tabIndex={0} aria-label="Mode và tọa độ; cuộn ngang để xem đủ các cột">
             <table className="table table-sm align-middle mb-0 small" style={{ minWidth: 520 }}>
                 <caption className="visually-hidden">Mode và tọa độ đọc từ chip, so với cấu hình yêu cầu</caption>
                 <thead><tr><th scope="col">Thông số</th><th scope="col">Chip trả về</th><th scope="col">Yêu cầu</th></tr></thead>
@@ -48,7 +48,7 @@ const GnssReadbackDetails = ({ details }) => {
                     <td className="font-monospace text-nowrap">{expected == null ? 'Không đặt' : show(expected)}</td>
                 </tr>)}</tbody>
             </table>
-        </div>
+        </section>
         <h6>Cổng và bản tin đầu ra</h6>
         <p className="small text-muted">Đang xem {selected}. Cổng đối chiếu: {details.compare_ports?.join(', ') || 'Chưa chọn'}.</p>
         <div className="table-responsive border rounded">
@@ -256,7 +256,7 @@ export const GnssConfigVerification = ({ device, disabled }) => {
             {pending ? 'Đang xác minh…' : 'Xác minh cấu hình'}
         </button>
         <div className="small text-muted mt-2">{verificationAdvice(supported, fixed)}</div>
-        <div role="status" aria-live="polite" aria-atomic="true">
+        <div aria-live="polite" aria-atomic="true">
             {pending && <div className="small text-info mt-2">Đang chờ chip trả cấu hình…</div>}
             {notice && <div className="small text-warning mt-2">{notice}</div>}
             {result && <>
