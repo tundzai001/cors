@@ -83,6 +83,7 @@
     </script>
 
     <script>
+      {
         // Instant Auth Check with Public Route Exceptions
         const publicRoutes = ['/', '/station/', '/network-status', '/coverage', '/blog', '/api/docs'];
         const currentPath = window.location.pathname;
@@ -93,6 +94,7 @@
         if (!isPublicRoute && !localStorage.getItem('access_token') && !sessionStorage.getItem('access_token')) {
             window.location.href = '/';
         }
+      }
     </script>
 
     <!-- Google Fonts -->
