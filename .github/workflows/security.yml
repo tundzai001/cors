@@ -69,7 +69,9 @@ jobs:
       - name: Run frontend security regression tests
         run: node --test cors_dashboard/tests/frontend/*.test.js
       - name: Run agent protocol compatibility tests
-        run: python -m unittest discover -s geodetic/tests -p test_protocol_compatibility.py
+        run: |
+          python -m unittest discover -s geodetic/tests -p test_protocol_compatibility.py
+          python -m unittest discover -s geodetic/tests -p test_mqtt_credentials_probe.py
       - name: Run backend regression tests with coverage
         working-directory: cors_dashboard/backend
         env:
