@@ -1,6 +1,12 @@
 // rovers-global.js
 
 {
+    function safeRoverCsvCell(value) {
+        let text = String(value ?? '');
+        if (/^[\s\x00-\x08\x0e-\x1f]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = `'${text}`;
+        return `"${text.replaceAll('"', '""')}"`;
+    }
+
     function formatDuration(seconds) {
         if (!seconds || seconds <= 0) return '0s';
 
@@ -2338,12 +2344,6 @@ function createRoverRowElement(r) {
         if (!response.ok) throw new Error(data.detail || `Sync failed: ${response.status}`);
         window.CorsUI.showToast('success', `Synced ${data.count || 0} rover status record(s)`);
         await refreshDataInPlace();
-    }
-
-    function safeRoverCsvCell(value) {
-        let text = String(value ?? '');
-        if (/^[\s\u0000-\u001f]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = `'${text}`;
-        return `"${text.replaceAll('"', '""')}"`;
     }
 
     function exportSelectedRovers() {
