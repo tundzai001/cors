@@ -316,7 +316,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
             {/* 🔥 Thông báo chế độ xem */}
             {disabled && (
                 <div className="alert alert-warning py-2 mb-3">
-                    <i className="bi bi-eye-fill me-2"></i>
+                    <i className="bi bi-eye-fill me-2"></i>{' '}
                     Chế độ xem: Không thể chỉnh sửa cấu hình dịch vụ.
                 </div>
             )}
@@ -335,7 +335,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                                 data-bs-toggle="collapse"
                                 data-bs-target="#collapseLteCommand"
                             >
-                                <i className="bi bi-terminal me-2 text-warning"></i>
+                                <i className="bi bi-terminal me-2 text-warning"></i>{' '}
                                 LTE Command SOURCE
                             </button>
                         </h2>
@@ -343,7 +343,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                             <div className="accordion-body">
                                 <fieldset disabled>
                                     <div className="alert alert-warning small mb-3">
-                                        <i className="bi bi-lightning-charge-fill me-2"></i>
+                                        <i className="bi bi-lightning-charge-fill me-2"></i>{' '}
                                         Đây là SOURCE riêng để gửi lệnh cấu hình tọa độ/chip LTE. Giá trị này được khóa cứng theo cấu hình hệ thống,
                                         chỉ hiển thị để kiểm tra và không thể sửa từ màn Service Config.
                                     </div>
@@ -412,7 +412,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                             <fieldset disabled={disabled || (!isAdmin && blockedServer(1))}>
                                 {isLteStation && (
                                     <div className="alert alert-info small mb-3">
-                                        <i className="bi bi-box-arrow-up-right me-2"></i>
+                                        <i className="bi bi-box-arrow-up-right me-2"></i>{' '}
                                         Với LTE, Server 1 chỉ là đường Python bridge forward RTCM nhận từ MQTT ra caster.
                                         Các trường Host/Port/Password/Mountpoint ở đây sẽ được lưu đồng thời thành target_host,
                                         target_port, target_pass và target_mp. Nó không gửi lệnh vào chip.
@@ -478,7 +478,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                                     </div>
                                     {isLteStation && (
                                         <div className="alert alert-info small mt-2 mb-0">
-                                            <i className="bi bi-reception-4 me-1"></i>
+                                            <i className="bi bi-reception-4 me-1"></i>{' '}
                                             Với LTE, NTRIP version chỉ điều khiển cách bridge Python forward RTCM MQTT lên caster Server 1. Cấu hình tọa độ/chip vẫn đi qua LTE Command SOURCE.
                                         </div>
                                     )}
@@ -513,7 +513,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                                     <div className="col-md-6">
                                         <label htmlFor="username1" className="form-label">
                                             Username
-                                            <small className="text-muted ms-1">(NTRIP Source Account)</small>
+                                            {' '}<small className="text-muted ms-1">(NTRIP Source Account)</small>
                                         </label>
                                         <input id="username1"
                                             type="text"
@@ -622,7 +622,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                                     </div>
                                     {isLteStation && (
                                         <div className="alert alert-info small mt-2 mb-0">
-                                            <i className="bi bi-reception-4 me-1"></i>
+                                            <i className="bi bi-reception-4 me-1"></i>{' '}
                                             Với LTE, NTRIP version chỉ điều khiển cách bridge Python forward RTCM MQTT lên caster Server 2. Cấu hình tọa độ/chip vẫn đi qua LTE Command SOURCE.
                                         </div>
                                     )}
@@ -661,7 +661,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                                     <div className="col-md-6">
                                         <label htmlFor="username2" className="form-label">
                                             Username
-                                            <small className="text-muted ms-1">(NTRIP Source Account)</small>
+                                            {' '}<small className="text-muted ms-1">(NTRIP Source Account)</small>
                                         </label>
                                         <input id="username2"
                                             type="text"
@@ -804,7 +804,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                         <div className="accordion-body">
                             {isLteStation && (
                                 <div className="alert alert-info small mb-3">
-                                    <i className="bi bi-info-circle-fill me-2"></i>
+                                    <i className="bi bi-info-circle-fill me-2"></i>{' '}
                                     LTE không dùng mục này để set NMEA/GSV hoặc bật vệ tinh. Bridge tự giữ luồng MQTT -&gt; SOURCE,
                                     còn cấu hình chip LTE dùng profile RTCM-only cố định (MSM4 + MSM7) trên COM2. Các trường RTCM Client bên dưới sẽ bị bỏ qua.
                                 </div>
@@ -918,12 +918,12 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
                 <button type="submit" className="btn btn-success mt-4 w-100 btn-lg" disabled={isSubmitting}>
                     {isSubmitting ? (
                         <>
-                            <span className="spinner-border spinner-border-sm me-2"></span>
+                            <span className="spinner-border spinner-border-sm me-2"></span>{' '}
                             Đang lưu...
                         </>
                     ) : (
                         <>
-                            <i className="bi bi-save-fill me-2"></i>
+                            <i className="bi bi-save-fill me-2"></i>{' '}
                             Lưu và Áp dụng Cấu hình
                         </>
                     )}

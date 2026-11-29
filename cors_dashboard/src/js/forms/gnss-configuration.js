@@ -246,7 +246,7 @@ export const GnssConfigVerification = ({ device, disabled }) => {
     return <section className="border-top border-secondary mt-3 pt-3" aria-label="Xác minh cấu hình" aria-busy={!!pending}>
         {selectComparisonPort && <label className="d-inline-flex align-items-center gap-2 me-2 mb-2 small">
             Cổng đối chiếu
-            <select className="form-select form-select-sm w-auto" style={{ minHeight: 44 }} value={comparisonPort} disabled={!!pending}
+            {' '}<select className="form-select form-select-sm w-auto" style={{ minHeight: 44 }} value={comparisonPort} disabled={!!pending}
                 onChange={event => { setComparisonPort(event.target.value); setResult(null); setNotice(''); }}>
                 {['COM1', 'COM2', 'COM3'].map(port => <option key={port} value={port}>{port}</option>)}
             </select>

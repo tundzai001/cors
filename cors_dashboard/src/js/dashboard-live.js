@@ -1456,7 +1456,7 @@ const RtcmAntennaPanel = memo(function RtcmAntennaPanel({ device, liveDataAvaila
                 <div className="card-body p-3">
                     {(rtcmMessageTypes.length === 0) ? (
                         <div className="text-muted small text-center my-3">
-                            <i className="bi bi-hourglass-split me-2"></i>
+                            <i className="bi bi-hourglass-split me-2"></i>{' '}
                             Đang chờ dữ liệu giải mã RTCM từ trạm...
                         </div>
                     ) : (() => {
@@ -1594,7 +1594,7 @@ const RtcmAntennaPanel = memo(function RtcmAntennaPanel({ device, liveDataAvaila
 
                                     {liveDataAvailable && !hasMsm && (
                                         <li className="text-danger mb-1 fw-semibold">
-                                            <i className="bi bi-exclamation-triangle-fill me-1"></i>
+                                            <i className="bi bi-exclamation-triangle-fill me-1"></i>{' '}
                                             Lỗi Giải mã RTCM: Không nhận được bất kỳ trị đo vệ tinh nào (gói MSM). Rover không thể FIX RTK!
                                         </li>
                                     )}
@@ -1610,7 +1610,7 @@ const RtcmAntennaPanel = memo(function RtcmAntennaPanel({ device, liveDataAvaila
                                     {liveDataAvailable && hasSignalData && <>
                                     {sats === 0 && !hasAgentAssessment && (
                                         <li className="text-danger mb-1 fw-semibold">
-                                            <i className="bi bi-exclamation-triangle-fill me-1"></i>
+                                            <i className="bi bi-exclamation-triangle-fill me-1"></i>{' '}
                                             Lỗi Tín hiệu: Không nhận được vệ tinh nào (0 Sats). Kiểm tra kết nối ăng-ten.
                                         </li>
                                     )}

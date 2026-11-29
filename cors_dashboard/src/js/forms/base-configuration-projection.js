@@ -120,7 +120,7 @@ function Vn2000ProjectionControls({
                 </select>
             </label>
             <label className="small">Kinh tuyến trục L₀ (°)
-                <input type="number" min="100" max="112" step="any" className="form-control mt-1" style={{minHeight:44,maxWidth:220}}
+                {' '}<input type="number" min="100" max="112" step="any" className="form-control mt-1" style={{minHeight:44,maxWidth:220}}
                     value={meridian} disabled={calculating} onChange={event => changeProjection(setMeridian, event.target.value)} />
             </label>
             <button type="button" className="btn btn-outline-info" style={{minHeight:44}}

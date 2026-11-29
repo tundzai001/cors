@@ -603,7 +603,7 @@
             </div>
             {offline
                 ? <div className="text-danger small fw-semibold">
-                    <i className="bi bi-exclamation-triangle-fill me-1"></i>
+                    <i className="bi bi-exclamation-triangle-fill me-1"></i>{' '}
                     Trạm ngoại tuyến — Ngưng phát tia & IPP
                 </div>
                 : <div className="text-info small">

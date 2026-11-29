@@ -266,7 +266,7 @@ const RoverManagementPanel = memo(function RoverManagementPanel({ device }) {
             )}
             {!isLoading && rovers.length === 0 && (
                 <div className="text-center p-4 bg-dark rounded text-muted border border-secondary">
-                    <i className="bi bi-people display-6 d-block mb-3 opacity-50"></i>
+                    <i className="bi bi-people display-6 d-block mb-3 opacity-50"></i>{' '}
                     Chưa có tài khoản Rover nào được tạo cho trạm này.
                 </div>
             )}
@@ -1092,7 +1092,7 @@ function chooseDetailsTab(context) {
 
 function missingDetailsPanel(name) {
     return <div className="alert alert-warning small mb-0">
-        <i className="bi bi-exclamation-triangle-fill me-2"></i>
+        <i className="bi bi-exclamation-triangle-fill me-2"></i>{' '}
         Dashboard module <strong>{name}</strong> chưa sẵn sàng. Vui lòng refresh lại trang.
     </div>;
 }
@@ -1301,7 +1301,7 @@ function DetailsPanelNotices({device, staleOffline, tokenConfirmed, rawStatusKey
         )}
         {rawStatusKey === 'offline' && !(activeTab === 'dashboard' && staleOffline) && (
             <div className="alert alert-warning py-2 px-3 small mb-3" aria-live="polite">
-                <i className="bi bi-broadcast-pin me-2"></i>
+                <i className="bi bi-broadcast-pin me-2"></i>{' '}
                 GNSS/RTCM hiện không có dữ liệu trực tiếp. Độ chính xác chỉ được xác nhận lại khi trạm kết nối trở lại.
             </div>
         )}
@@ -1373,7 +1373,7 @@ function DetailsPanelFooter({device, canEdit, isAdmin, isDeviceLocked, onLock}) 
         {isAdmin ? <div id="admin-actions-section">
             <div className="d-flex align-items-center justify-content-between">
                 <span className="text-muted small">
-                    <i className="bi bi-shield-lock-fill me-2 text-danger"></i>
+                    <i className="bi bi-shield-lock-fill me-2 text-danger"></i>{' '}
                     Admin Control (Chỉ Admin)
                 </span>
                 <div style={{width: '60%'}}>
@@ -1383,7 +1383,7 @@ function DetailsPanelFooter({device, canEdit, isAdmin, isDeviceLocked, onLock}) 
                 </div>
             </div>
         </div> : <div className="text-center text-muted small">
-            <i className="bi bi-info-circle me-1"></i>
+            <i className="bi bi-info-circle me-1"></i>{' '}
             Bạn có quyền quản lý trạm này.
         </div>}
     </div>;

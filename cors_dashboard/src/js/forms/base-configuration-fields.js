@@ -87,7 +87,7 @@ function CorsManualConnectionFields(props) {
                     : 'Bấm nút Bước 1 để tải danh sách mountpoint.'}</div>
             </div>
             <div className="col-12 mt-2"><div className="form-text text-muted mt-2">
-                <i className="bi bi-info-circle me-1"></i>
+                <i className="bi bi-info-circle me-1"></i>{' '}
                 Quy trình: Chuyển chip sang Rover &rarr; Gửi NMEA GGA lên Caster &rarr; Nhận RTCM &rarr; Đạt RTK Fix &rarr; Lấy tọa độ trung bình &rarr; Xem kết quả &rarr; Xác nhận áp dụng Fixed LLA.
             </div></div>
         </div>
