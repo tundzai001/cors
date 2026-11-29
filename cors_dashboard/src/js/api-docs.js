@@ -85,8 +85,8 @@ const ApiDocs = () => {
                         <p className="text-muted mb-0">Quyền và thời hạn được kiểm tra ở backend trên mỗi request. Chỉnh quyền không cần đổi token.</p>
                     </div>
 
-                    {endpoints.map((ep, idx) => (
-                        <div key={idx} className="api-endpoint mb-4 p-0 overflow-hidden">
+                    {endpoints.map(ep => (
+                        <div key={`${ep.method}-${ep.path}`} className="api-endpoint mb-4 p-0 overflow-hidden">
                             <div className="p-4 border-bottom border-secondary border-opacity-10 d-flex align-items-start justify-content-between api-endpoint-head">
                                 <div className="d-flex align-items-center">
                                     <span className={`badge ${ep.method === 'GET' ? 'bg-success' : 'bg-primary'} me-3`}>{ep.method}</span>
@@ -106,8 +106,8 @@ const ApiDocs = () => {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {ep.params.map((p, pidx) => (
-                                                <tr key={pidx}>
+                                            {ep.params.map(p => (
+                                                <tr key={p.name}>
                                                     <td><code>{p.name}</code></td>
                                                     <td>{p.type}</td>
                                                     <td>{p.desc}</td>

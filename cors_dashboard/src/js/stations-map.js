@@ -1060,8 +1060,8 @@
                     if (!response.ok) throw new Error('Reference network unavailable');
                     const health = await response.json();
                     if (active) setVngeonetHealth(health);
-                } catch (_) {
-                    // Show an unknown state when the health endpoint cannot be reached.
+                } catch (error) {
+                    console.debug('Reference network health is unavailable:', error?.message);
                     if (active) setVngeonetHealth({status: 'unknown', reason: 'Mất cập nhật trạng thái Cục'});
                 } finally { clearTimeout(timeout); pending = false; }
             }

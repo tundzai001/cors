@@ -361,7 +361,7 @@ async def auto_deprovision_esp_rover_account(device_serial: str, username: str) 
             await auth_db.commit()
             logger.info(f"[ESP ROVER] Removed {len(rovers)} RoverAccount rows for '{username}' from DB")
 
-    for key in list(_synced_esp_rover_passwords):
+    for key in tuple(_synced_esp_rover_passwords):
         if key[:2] == (device_serial, username):
             _synced_esp_rover_passwords.pop(key, None)
     return True

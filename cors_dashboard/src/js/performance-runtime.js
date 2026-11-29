@@ -10,8 +10,8 @@
             const lose = gl.getExtension('WEBGL_lose_context');
             if (lose) lose.loseContext();
             return true;
-        } catch (_) {
-            // Ignore WebGL errors because this browser must use the non-3D fallback.
+        } catch (error) {
+            console.debug('WebGL context release failed; using the non-3D fallback:', error?.message);
             return false;
         }
     }

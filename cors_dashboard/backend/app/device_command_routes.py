@@ -557,7 +557,7 @@ async def delete_device_from_list(
             device_update_buffer.clear()
             device_update_buffer.extend(retained_updates)
 
-    # Thêm: Dọn dẹp in-memory MQTT cache để tránh thiết bị bị zombie hóa
+    # Dọn dẹp in-memory MQTT cache để tránh thiết bị bị zombie hóa
     for cache in [
         mqtt_handler.device_write_cache,
         mqtt_handler.device_status_cache,
@@ -569,7 +569,7 @@ async def delete_device_from_list(
         cache.pop(serial, None)
 
     # Xóa tất cả các keys liên quan đến serial (như config) trong cache đồng bộ
-    for key in list(mqtt_handler.device_sync_cache.keys()):
+    for key in tuple(mqtt_handler.device_sync_cache):
         if str(key).startswith(f"{serial}_"):
             mqtt_handler.device_sync_cache.pop(key, None)
 

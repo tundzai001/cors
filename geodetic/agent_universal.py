@@ -2551,7 +2551,7 @@ def dispatch_rtcm_data(data):
         return  # Drop RTCM data if stream is inactive
     
     with subscriber_lock:
-        for queue in list(rtcm_subscribers):
+        for queue in rtcm_subscribers:
             try:
                 queue.put_nowait(data)
             except Full:
@@ -2609,7 +2609,7 @@ def dispatch_nmea_data(data):
         pass
 
     with subscriber_lock:
-        for queue in list(nmea_subscribers):
+        for queue in nmea_subscribers:
             try:
                 queue.put_nowait(data)
             except Full:
@@ -5606,7 +5606,7 @@ class AgentManager:
     @staticmethod
     def _remove_deleted_service_servers(cfg):
         removed_servers = set(cfg.pop('removed_servers', []))
-        for key in list(cfg):
+        for key in tuple(cfg):
             match = re.fullmatch(r'server(\d+)_\w+|(?:ntrip_version|username|serverhost|port|mountpoint|password)(\d+)', key)
             server_id = int(match.group(1) or match.group(2)) if match else None
             if server_id is not None and server_id >= 3 and server_id in removed_servers:
@@ -6012,7 +6012,7 @@ class AgentManager:
                 serial_health["rtcm_inject_queue_depth"] = self.gnss_reader.rtcm_inject_queue.qsize()
             except Exception:
                 pass
-        for worker in list(self.service_workers):
+        for worker in tuple(self.service_workers):
             try:
                 serial_health["service_queue_depths"][worker.name] = worker.queue.qsize()
             except Exception:
@@ -6759,7 +6759,7 @@ async def _accept_command_envelope(command, source, command_id, data, agent, mqt
     seen_command_ids[command_id] = expires_at
     while len(seen_command_ids) > 2048:
         seen_command_ids.popitem(last=False)
-    for old_id, old_expiry in list(seen_command_ids.items()):
+    for old_id, old_expiry in tuple(seen_command_ids.items()):
         if old_expiry < now:
             seen_command_ids.pop(old_id, None)
     return True

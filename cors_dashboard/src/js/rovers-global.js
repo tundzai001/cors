@@ -268,6 +268,38 @@ function getRoverConnectionLimit(r, infos) {
         return `<span class="rover-expiry-badge badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill live-countdown" data-remaining-seconds="${remainingSeconds}" data-fetched-at="${nowSec}">${formatDuration(remainingSeconds)}</span>`;
     }
 
+    function getRoverRowStatus(r, infos, isBlocked, activeConnectionCount) {
+        const expiresHtml = formatExpiryCell(r, infos);
+        const syncHtml = infos.length
+            ? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Synced</span>'
+            : '<span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary border-opacity-25">No caster</span>';
+        const sessionHtml = activeConnectionCount
+            ? `<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">${activeConnectionCount}</span>`
+            : '<span class="text-muted small">0</span>';
+        const blockedHtml = isBlocked
+            ? '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Blocked</span>'
+            : '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">OK</span>';
+        return {expiresHtml, syncHtml, sessionHtml, blockedHtml};
+    }
+
+    function renderRoverActivitySessionLinks(routeSessions, sessionColor, googleLinks) {
+        if (!googleLinks) return;
+        googleLinks.innerHTML = routeSessions.map(({session, index}) => {
+            const routes = roverHistoryGoogleMapsRoutes(session.points);
+            return routes
+                ? `<div class="rover-activity-route-group" style="--rover-activity-route-color:${sessionColor(index)}"><strong>Phiên ${index + 1}</strong>${routes}</div>`
+                : '';
+        }).join('');
+        googleLinks.hidden = !googleLinks.childElementCount;
+    }
+
+    function renderRoverHistorySessionActionsHtml(session, state, options) {
+        const action = renderRoverHistorySessionDeleteHtml(
+            session, state.ended, options.isAdmin, options.selectedDate, options.currentPage
+        );
+        return action ? `<div class="rover-history-session-actions">${action}</div>` : '';
+    }
+
 document.addEventListener('DOMContentLoaded', async () => {
     const authenticatedUser = await window.ApiClient.requireAuthenticatedPage();
     if (!authenticatedUser) {
@@ -1272,20 +1304,6 @@ function getRoverActionHtml(r, isBlocked, mountpoints, escapedUsername) {
     return `<button class="rover-action-btn rover-history-btn" data-username="${escapedUsername}" title="Rover history"><i class="bi bi-clock-history"></i></button>${actions}`;
 }
 
-    function getRoverRowStatus(r, infos, isBlocked, activeConnectionCount) {
-    const expiresHtml = formatExpiryCell(r, infos);
-    const syncHtml = infos.length
-        ? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Synced</span>'
-        : '<span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary border-opacity-25">No caster</span>';
-        const sessionBadge = activeConnectionCount
-            ? `<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">${activeConnectionCount}</span>`
-        : '<span class="text-muted small">0</span>';
-    const blockedHtml = isBlocked
-        ? '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Blocked</span>'
-        : '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">OK</span>';
-        return {expiresHtml, syncHtml, sessionHtml: sessionBadge, blockedHtml};
-}
-
 function createRoverRowElement(r) {
     const tr = document.createElement('tr');
     const escapedUsername = escapeHtml(r.username);
@@ -1698,17 +1716,6 @@ function createRoverRowElement(r) {
         meta.textContent = `${validPoints.length} điểm vị trí · ${sessions.length} phiên · mỗi phiên một màu`;
     }
 
-    function renderRoverActivitySessionLinks(routeSessions, sessionColor, googleLinks) {
-        if (!googleLinks) return;
-        googleLinks.innerHTML = routeSessions.map(({ session, index }) => {
-            const routes = roverHistoryGoogleMapsRoutes(session.points);
-            return routes
-                ? `<div class="rover-activity-route-group" style="--rover-activity-route-color:${sessionColor(index)}"><strong>Phiên ${index + 1}</strong>${routes}</div>`
-                : '';
-        }).join('');
-        googleLinks.hidden = !googleLinks.childElementCount;
-    }
-
     function renderRoverActivitySessionPoints(points, pointList, session, sessionIndex) {
         const googlePointUrl = point => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${point.lat},${point.lon}`)}`;
         pointList.innerHTML = points.map((point, index) => `<div class="rover-activity-point-row">
@@ -2033,13 +2040,6 @@ function createRoverRowElement(r) {
     }
 
 
-
-    function renderRoverHistorySessionActionsHtml(session, state, options) {
-        const action = renderRoverHistorySessionDeleteHtml(
-            session, state.ended, options.isAdmin, options.selectedDate, options.currentPage
-        );
-        return action ? `<div class="rover-history-session-actions">${action}</div>` : '';
-    }
 
     function renderRoverHistorySessionHtml(session, options) {
         const state = getRoverHistorySessionState(session);

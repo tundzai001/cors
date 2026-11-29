@@ -352,8 +352,8 @@ const CasterSourcesModal = memo(function CasterSourcesModal() {
                                         </thead>
                                         <tbody>
                                             {displayedSources.length > 0 ? (
-                                                displayedSources.map((src, idx) => (
-                                                    <tr key={idx} className="small">
+                                                displayedSources.map(src => (
+                                                    <tr key={`${src.mountpoint}-${src.identifier}`} className="small">
                                                         <td>
                                                             <code className="text-info">{src.mountpoint}</code>
                                                             <button

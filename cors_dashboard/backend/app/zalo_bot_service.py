@@ -151,13 +151,13 @@ class ZaloBotService(
         """Remove every process-local trace of a revoked DB binding."""
         chat_id = str(chat_id)
         removed_legacy = self.chats.pop(chat_id, None) is not None
-        for key in list(self._conversation_states):
+        for key in tuple(self._conversation_states):
             if key == chat_id or key.startswith(f"{chat_id}:"):
                 self._conversation_states.pop(key, None)
-        for key in list(self._cors_regions):
+        for key in tuple(self._cors_regions):
             if key.startswith(f"{chat_id}:"):
                 self._cors_regions.pop(key, None)
-        for key in list(self._pending_admin_actions):
+        for key in tuple(self._pending_admin_actions):
             pending = self._pending_admin_actions.get(key) or {}
             if str(pending.get("chat_id") or "") == chat_id:
                 self._pending_admin_actions.pop(key, None)

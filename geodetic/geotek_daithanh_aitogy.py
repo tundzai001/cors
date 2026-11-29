@@ -3332,7 +3332,7 @@ class MqttSourceWorker(threading.Thread):
         if after_target == before_target:
             return
         with self.socket_lock:
-            for sock in list(self._target_socks.values()):
+            for sock in tuple(self._target_socks.values()):
                 try:
                     sock.shutdown(socket.SHUT_RDWR)
                 except Exception:
@@ -3488,7 +3488,7 @@ class MqttSourceWorker(threading.Thread):
 
     def _forward_rtcm_frames(self, frames):
         with self.socket_lock:
-            for server_key, sock in list(self._target_socks.items()):
+            for server_key, sock in tuple(self._target_socks.items()):
                 if not self._server_target_can_push(int(server_key[-1])):
                     continue
                 try:
@@ -3594,7 +3594,7 @@ class MqttSourceWorker(threading.Thread):
     def _disable_targets(self):
         if self.is_connected or self._target_socks:
             with self.socket_lock:
-                for sock in list(self._target_socks.values()):
+                for sock in tuple(self._target_socks.values()):
                     self._close_target_socket(sock, shutdown=True)
                 self._target_socks.clear()
                 self._target_sock = None
@@ -3686,7 +3686,7 @@ class MqttSourceWorker(threading.Thread):
             except Exception:
                 pass
         with self.socket_lock:
-            for sock in list(self._target_socks.values()):
+            for sock in tuple(self._target_socks.values()):
                 self._close_target_socket(sock)
             self._target_socks.clear()
             self._target_sock = None
@@ -4130,7 +4130,7 @@ def _remember_control_command(command_id, expires_at, now, seen_command_ids, com
         seen_command_ids[command_id] = expires_at
         while len(seen_command_ids) > 2048:
             seen_command_ids.popitem(last=False)
-        for old_id, old_expiry in list(seen_command_ids.items()):
+    for old_id, old_expiry in tuple(seen_command_ids.items()):
             if old_expiry < now:
                 seen_command_ids.pop(old_id, None)
     return True

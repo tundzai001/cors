@@ -293,7 +293,7 @@ def _normalize_rtcm_satellite(item, index, now_ms):
 
 
 def _prune_rtcm_satellite_cache(satellite_map, now_ms):
-    for key, item in list(satellite_map.items()):
+    for key, item in tuple(satellite_map.items()):
         try:
             last_seen = int(item.get("lastSeen") or 0)
         except (TypeError, ValueError, AttributeError):

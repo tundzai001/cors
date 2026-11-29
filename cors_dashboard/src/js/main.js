@@ -1559,7 +1559,7 @@ async function loadCurrentUser() {
             throw new Error('Failed to load user info');
         }
     } catch (error) {
-        // Ignore bootstrap errors after resetting invalid credentials to guest mode.
+        console.debug('User bootstrap failed; continuing with public-page behavior:', error?.message);
         if (isMainPublicRoute()) return;
         localStorage.removeItem('access_token');
         sessionStorage.removeItem('access_token');
