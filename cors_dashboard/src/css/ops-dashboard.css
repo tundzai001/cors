@@ -36,7 +36,7 @@
 
 .dashboard-status-chip {
     align-items: center;
-    background: rgba(148, 163, 184, 0.08);
+    background: #1f2937;
     border: 1px solid var(--ops-border-soft);
     border-radius: 999px;
     color: #cbd5e1;
@@ -48,7 +48,7 @@
 }
 
 .dashboard-status-chip.active {
-    background: rgba(14, 165, 233, 0.18);
+    background: #0c3550;
     border-color: rgba(56, 189, 248, 0.42);
     color: #e0f2fe;
 }

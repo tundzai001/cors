@@ -1560,6 +1560,7 @@ async function loadCurrentUser() {
             throw new Error('Failed to load user info');
         }
     } catch (error) {
+        // Failed authentication bootstrap intentionally returns the visitor to guest mode.
         if (isMainPublicRoute()) return;
         localStorage.removeItem('access_token');
         sessionStorage.removeItem('access_token');

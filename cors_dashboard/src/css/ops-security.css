@@ -111,7 +111,7 @@
 }
 
 .ops-attack-alert {
-    background: rgba(239, 68, 68, 0.13);
+    background: #450a0a;
     border: 1px solid rgba(239, 68, 68, 0.36);
     border-radius: var(--ops-radius);
     color: #fecdd3;

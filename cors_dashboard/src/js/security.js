@@ -54,7 +54,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try {
                     const err = await response.json();
                     detail = err.detail || detail;
-                } catch (_) {}
+                } catch (_) {
+                    // Keep the HTTP status fallback when an error response is not JSON.
+                }
                 throw new Error(detail);
             }
             if (response.status === 204) return null;
@@ -597,6 +599,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 });
                 showSuccess(`${settingKey} ${newValue ? 'enabled' : 'disabled'}`);
             } catch (error) {
+                console.error('Cannot change security setting:', error);
                 showError('Cannot change setting');
                 switchEl.checked = !newValue;
             } finally {
@@ -620,7 +623,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
             showSuccess(`IP ${ip} blocked`);
             loadSecurityData().catch(error => console.error('loadSecurityData failed:', error));
-        } catch (error) {}
+        } catch (error) {
+            showError(`Không thể chặn IP: ${error.message}`);
+        }
     };
     
     async function handleUnblockIp(ip) {
@@ -637,7 +642,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
             showSuccess(`IP ${ip} unblocked`);
             loadSecurityData().catch(error => console.error('loadSecurityData failed:', error));
-        } catch (error) {}
+        } catch (error) {
+            showError(`Không thể bỏ chặn IP: ${error.message}`);
+        }
     }
 
     async function handleBlockIp(e) {
@@ -659,7 +666,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             showSuccess(`IP ${ip} blacklisted`);
             ipToBlockInput.value = '';
             loadSecurityData().catch(error => console.error('loadSecurityData failed:', error));
-        } catch (error) {}
+        } catch (error) {
+            showError(`Không thể chặn IP: ${error.message}`);
+        }
     }
 
     async function handleRevokeSession(sessionId, username, localIp, deviceName) {

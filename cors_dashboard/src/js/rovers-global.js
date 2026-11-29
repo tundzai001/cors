@@ -130,6 +130,144 @@ function getRoverConnectionLimit(r, infos) {
         container.innerHTML = '<div class="text-center py-5"><div class="spinner-border spinner-border-sm text-info me-2"></div><span class="text-muted">Đang tải danh sách mountpoints...</span></div>';
     }
 
+    function getRoverRowIcons(rover, infos) {
+            return {
+                dbBadge: getRoverAccountBadge(rover),
+                showPosIcon: getRoverPositionIcon(rover, infos),
+                autoSaveFixedPointsIcon: getAutoSaveIcon(rover, true),
+                autoSaveSessionsIcon: getAutoSaveIcon(rover, false),
+            };
+    }
+
+    function getRoverServerBadges(infos, targetHosts) {
+        if (targetHosts.length) {
+            return targetHosts.map(host => {
+                const isPresent = infos.some(info => info.server === host);
+                const color = isPresent ? 'text-success' : 'text-danger fw-bold';
+                const icon = isPresent ? 'bi-server' : 'bi-exclamation-triangle';
+                return `<span class="rover-server-chip" title="${escapeHtml(host)}">
+                            <i class="bi ${icon} ${color}" aria-hidden="true"></i>
+                            <span class="rover-server-name">${escapeHtml(host)}</span>
+                        </span>`;
+            }).join('');
+        }
+        return infos.map(info => `<span class="rover-server-chip" title="${escapeHtml(info.server)}">
+            <i class="bi bi-server text-warning" aria-hidden="true"></i>
+            <span class="rover-server-name">${escapeHtml(info.server)}</span>
+        </span>`).join('');
+    }
+
+    function getRoverHistorySessionState(session) {
+        const ended = Boolean(session.ended_at);
+        return {
+            ended,
+            className: ended ? 'is-ended' : 'is-active',
+            statusLabel: ended ? 'Đã kết thúc' : 'Đang hoạt động',
+            updatedLabel: formatDateTime(ended ? session.ended_at : session.last_seen_at),
+            updateTitle: ended ? 'Kết thúc' : 'Cập nhật cuối',
+        };
+    }
+
+    function renderRoverHistorySessionMetadataHtml(session, state, fixLabel) {
+        const satellitesLabel = session.satellites == null ? 'Không rõ' : escapeHtml(session.satellites);
+        const uptimeLabel = session.uptime_seconds == null ? 'Không rõ' : escapeHtml(formatDuration(session.uptime_seconds));
+        return `<div class="rover-history-meta">
+            <div><span>Máy chủ</span><strong>${escapeHtml(session.server || 'Caster')}</strong></div>
+            <div><span>Receiver</span><strong>${escapeHtml(session.receiver_id || 'Không rõ')}</strong></div>
+            <div><span>Client</span><strong>${escapeHtml(session.client_id || 'Không rõ')}</strong></div>
+            <div><span>Bắt đầu</span><strong>${formatDateTime(session.started_at)}</strong></div>
+            <div><span>Fix gần nhất</span><strong>${escapeHtml(fixLabel)}</strong></div>
+            <div><span>Vệ tinh gần nhất</span><strong>${satellitesLabel}</strong></div>
+            <div><span>Uptime</span><strong>${uptimeLabel}</strong></div>
+            <div><span>${state.updateTitle}</span><strong>${state.updatedLabel}</strong></div>
+        </div>`;
+    }
+
+    function renderRoverHistorySessionShowMapHtml(session, points) {
+        if (!points.length) return '';
+        return `<button class="rover-history-action-button rover-history-show-route" type="button" data-session-id="${escapeHtml(session.id)}" aria-expanded="false"><i class="bi bi-map" aria-hidden="true"></i><span>Xem toàn bộ trên bản đồ</span></button>`;
+    }
+
+    function renderRoverHistorySessionMapHtml(session, points, routeHtml) {
+        if (!points.length) return '';
+        return `<div class="rover-history-session-map" hidden>
+                <section class="rover-history-session-map-canvas" aria-label="Bản đồ nối toàn bộ điểm vị trí trong phiên ${escapeHtml(session.id)}"></section>
+                <div class="rover-history-session-map-directions"><span>Đường xanh nối các điểm vị trí theo thứ tự đo. Điểm gần nhau có thể chồng; bấm + để phóng to.</span></div>
+                ${routeHtml ? `<div class="rover-history-session-map-directions"><span>Chỉ đường Google Maps:</span>${routeHtml}</div>` : ''}
+            </div>`;
+    }
+
+    function renderRoverHistorySessionDeleteHtml(session, ended, isAdmin, selectedDate, currentPage) {
+        if (!isAdmin) return '';
+        if (!ended) return '<span class="rover-history-delete-note">Phiên đang chạy chỉ xóa được sau khi kết thúc.</span>';
+        return `<button class="rover-history-action-button rover-history-delete-session" type="button" data-session-id="${session.id}" data-date="${escapeHtml(selectedDate)}" data-page="${currentPage}"><i class="bi bi-trash3" aria-hidden="true"></i><span>Xóa phiên</span></button>`;
+    }
+
+    function roverHistoryGoogleMapsRoutes(points) {
+        const coordinates = (Array.isArray(points) ? points : []).flatMap(point => {
+            if (point?.lat == null || point?.lon == null || point.lat === '' || point.lon === '') return [];
+            const latitude = Number(point.lat);
+            const longitude = Number(point.lon);
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+                || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
+                || (latitude === 0 && longitude === 0)) return [];
+            return [`${latitude.toFixed(7)},${longitude.toFixed(7)}`];
+        });
+        if (coordinates.length < 2) return '';
+
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+        const pointsPerRoute = (isMobile ? 3 : 9) + 2;
+        const segments = [];
+        for (let start = 0; start < coordinates.length - 1;) {
+            const end = Math.min(start + pointsPerRoute - 1, coordinates.length - 1);
+            const segment = coordinates.slice(start, end + 1);
+            const query = new URLSearchParams({
+                api: '1',
+                origin: segment[0],
+                destination: segment[segment.length - 1],
+                travelmode: 'driving'
+            });
+            if (segment.length > 2) query.set('waypoints', segment.slice(1, -1).join('|'));
+            segments.push({
+                href: `https://www.google.com/maps/dir/?${query.toString()}`,
+                firstPoint: start + 1,
+                lastPoint: end + 1,
+            });
+            start = end;
+        }
+
+        const links = segments.map((segment, index) => {
+            const label = segments.length === 1
+                ? `Nối ${coordinates.length} điểm trên Google Maps`
+                : `Tuyến ${index + 1}/${segments.length} · điểm ${segment.firstPoint}–${segment.lastPoint}`;
+            return `<a class="rover-history-map-link rover-history-route-link" href="${segment.href}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(label)}"><i class="bi bi-map" aria-hidden="true"></i>${escapeHtml(label)}</a>`;
+        }).join('');
+        const note = segments.length > 1
+            ? `<span class="rover-history-route-note">Các tuyến nối tiếp nhau tại điểm cuối mỗi chặng.</span>`
+            : '';
+        return `${links}${note}`;
+    }
+
+    function getRoverKey(roverOrUsername) {
+        return normalizeUsername(typeof roverOrUsername === 'string' ? roverOrUsername : roverOrUsername?.username);
+    }
+
+    function formatExpiryCell(r, infos) {
+        const live = infos.find(i => i?.status != null && Number.isFinite(Number(i.status)));
+        const nowSec = Math.floor(Date.now() / 1000);
+        let remainingSeconds = r.expires_at ? Math.floor(Number(r.expires_at) - nowSec) : null;
+        if (live) {
+            const status = Number(live.status);
+            remainingSeconds = status <= 0 || status >= 315360000
+                ? status
+                : Math.floor((Number(live.expiry_deadline) || nowSec + status) - nowSec);
+        }
+        if (remainingSeconds === null || !Number.isFinite(remainingSeconds)) return '<span class="text-muted small">--</span>';
+        if (remainingSeconds <= 0) return '<span class="rover-expiry-badge badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill">HẾT HẠN</span>';
+        if (remainingSeconds >= 315360000) return '<span class="rover-expiry-badge badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill">VĨNH VIỄN</span>';
+        return `<span class="rover-expiry-badge badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill live-countdown" data-remaining-seconds="${remainingSeconds}" data-fetched-at="${nowSec}">${formatDuration(remainingSeconds)}</span>`;
+    }
+
 document.addEventListener('DOMContentLoaded', async () => {
     const authenticatedUser = await window.ApiClient.requireAuthenticatedPage();
     if (!authenticatedUser) {
@@ -1025,9 +1163,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         return casterUsers.filter(cu => normalizeUsername(cu.username) === key);
     }
 
-    function getRoverKey(roverOrUsername) {
-        return normalizeUsername(typeof roverOrUsername === 'string' ? roverOrUsername : roverOrUsername?.username);
-    }
 
     function getSelectedRovers() {
         return latestMergedRovers.filter(r => selectedRoverKeys.has(getRoverKey(r)));
@@ -1047,52 +1182,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
-    function formatExpiryCell(r, infos) {
-        const live = infos.find(i => i?.status != null && Number.isFinite(Number(i.status)));
-        const nowSec = Math.floor(Date.now() / 1000);
-        let remainingSeconds = r.expires_at ? Math.floor(Number(r.expires_at) - nowSec) : null;
-        if (live) {
-            const status = Number(live.status);
-            remainingSeconds = status <= 0 || status >= 315360000
-                ? status
-                : Math.floor((Number(live.expiry_deadline) || nowSec + status) - nowSec);
-        }
-        if (remainingSeconds === null || !Number.isFinite(remainingSeconds)) return '<span class="text-muted small">--</span>';
-        if (remainingSeconds <= 0) return '<span class="rover-expiry-badge badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill">HẾT HẠN</span>';
-        if (remainingSeconds >= 315360000) return '<span class="rover-expiry-badge badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill">VĨNH VIỄN</span>';
-        return `<span class="rover-expiry-badge badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill live-countdown" data-remaining-seconds="${remainingSeconds}" data-fetched-at="${nowSec}">${formatDuration(remainingSeconds)}</span>`;
-    }
 
 
-function getRoverServerBadges(infos, targetHosts) {
-    if (targetHosts.length) {
-        return targetHosts.map(host => {
-            const isPresent = infos.some(info => info.server === host);
-            const color = isPresent ? 'text-success' : 'text-danger fw-bold';
-            const icon = isPresent ? 'bi-server' : 'bi-exclamation-triangle';
-            return `<span class="rover-server-chip" title="${escapeHtml(host)}">
-                        <i class="bi ${icon} ${color}" aria-hidden="true"></i>
-                        <span class="rover-server-name">${escapeHtml(host)}</span>
-                    </span>`;
-        }).join('');
-    }
-    return infos.map(info => `<span class="rover-server-chip" title="${escapeHtml(info.server)}">
-        <i class="bi bi-server text-warning" aria-hidden="true"></i>
-        <span class="rover-server-name">${escapeHtml(info.server)}</span>
-    </span>`).join('');
-}
-
-
-
-
-    function getRoverRowIcons(rover, infos) {
-        return {
-            dbBadge: getRoverAccountBadge(rover),
-            showPosIcon: getRoverPositionIcon(rover, infos),
-            autoSaveFixedPointsIcon: getAutoSaveIcon(rover, true),
-            autoSaveSessionsIcon: getAutoSaveIcon(rover, false),
-        };
-}
 
 
 function getRoverConnectionInfo(r, infos) {
@@ -1854,50 +1945,6 @@ function createRoverRowElement(r) {
         }
     }
 
-    function roverHistoryGoogleMapsRoutes(points) {
-        const coordinates = (Array.isArray(points) ? points : []).flatMap(point => {
-            if (point?.lat == null || point?.lon == null || point.lat === '' || point.lon === '') return [];
-            const latitude = Number(point.lat);
-            const longitude = Number(point.lon);
-            if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
-                || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
-                || (latitude === 0 && longitude === 0)) return [];
-            return [`${latitude.toFixed(7)},${longitude.toFixed(7)}`];
-        });
-        if (coordinates.length < 2) return '';
-
-        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-        const pointsPerRoute = (isMobile ? 3 : 9) + 2;
-        const segments = [];
-        for (let start = 0; start < coordinates.length - 1;) {
-            const end = Math.min(start + pointsPerRoute - 1, coordinates.length - 1);
-            const segment = coordinates.slice(start, end + 1);
-            const query = new URLSearchParams({
-                api: '1',
-                origin: segment[0],
-                destination: segment[segment.length - 1],
-                travelmode: 'driving'
-            });
-            if (segment.length > 2) query.set('waypoints', segment.slice(1, -1).join('|'));
-            segments.push({
-                href: `https://www.google.com/maps/dir/?${query.toString()}`,
-                firstPoint: start + 1,
-                lastPoint: end + 1,
-            });
-            start = end;
-        }
-
-        const links = segments.map((segment, index) => {
-            const label = segments.length === 1
-                ? `Nối ${coordinates.length} điểm trên Google Maps`
-                : `Tuyến ${index + 1}/${segments.length} · điểm ${segment.firstPoint}–${segment.lastPoint}`;
-            return `<a class="rover-history-map-link rover-history-route-link" href="${segment.href}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(label)}"><i class="bi bi-map" aria-hidden="true"></i>${escapeHtml(label)}</a>`;
-        }).join('');
-        const note = segments.length > 1
-            ? `<span class="rover-history-route-note">Các tuyến nối tiếp nhau tại điểm cuối mỗi chặng.</span>`
-            : '';
-        return `${links}${note}`;
-    }
 
     function roverHistoryPaginationHtml(totalPages, page, username, dateValue) {
         if (totalPages <= 1) return '';
@@ -1979,31 +2026,8 @@ function createRoverRowElement(r) {
         return `<div class="rover-history-point-list">${points.map(point => renderRoverHistoryPointHtml(point, options)).join('')}</div>`;
     }
 
-    function renderRoverHistorySessionMapHtml(session, points, routeHtml) {
-        if (!points.length) return '';
-        return `<div class="rover-history-session-map" hidden>
-                <section class="rover-history-session-map-canvas" aria-label="Bản đồ nối toàn bộ điểm vị trí trong phiên ${escapeHtml(session.id)}"></section>
-                <div class="rover-history-session-map-directions"><span>Đường xanh nối các điểm vị trí theo thứ tự đo. Điểm gần nhau có thể chồng; bấm + để phóng to.</span></div>
-                ${routeHtml ? `<div class="rover-history-session-map-directions"><span>Chỉ đường Google Maps:</span>${routeHtml}</div>` : ''}
-            </div>`;
-    }
 
-    function renderRoverHistorySessionDeleteHtml(session, ended, isAdmin, selectedDate, currentPage) {
-        if (!isAdmin) return '';
-        if (!ended) return '<span class="rover-history-delete-note">Phiên đang chạy chỉ xóa được sau khi kết thúc.</span>';
-        return `<button class="rover-history-action-button rover-history-delete-session" type="button" data-session-id="${session.id}" data-date="${escapeHtml(selectedDate)}" data-page="${currentPage}"><i class="bi bi-trash3" aria-hidden="true"></i><span>Xóa phiên</span></button>`;
-    }
 
-    function getRoverHistorySessionState(session) {
-        const ended = Boolean(session.ended_at);
-        return {
-            ended,
-            className: ended ? 'is-ended' : 'is-active',
-            statusLabel: ended ? 'Đã kết thúc' : 'Đang hoạt động',
-            updatedLabel: formatDateTime(ended ? session.ended_at : session.last_seen_at),
-            updateTitle: ended ? 'Kết thúc' : 'Cập nhật cuối',
-        };
-    }
 
 
     function getRoverHistorySessionFixLabel(session) {
@@ -2011,26 +2035,7 @@ function createRoverRowElement(r) {
         return Number.isFinite(quality) ? roverFixQualityLabel(quality) : 'Chưa có dữ liệu';
     }
 
-    function renderRoverHistorySessionMetadataHtml(session, state, fixLabel) {
-        const satellitesLabel = session.satellites == null ? 'Không rõ' : escapeHtml(session.satellites);
-        const uptimeLabel = session.uptime_seconds == null ? 'Không rõ' : escapeHtml(formatDuration(session.uptime_seconds));
-        return `<div class="rover-history-meta">
-            <div><span>Máy chủ</span><strong>${escapeHtml(session.server || 'Caster')}</strong></div>
-            <div><span>Receiver</span><strong>${escapeHtml(session.receiver_id || 'Không rõ')}</strong></div>
-            <div><span>Client</span><strong>${escapeHtml(session.client_id || 'Không rõ')}</strong></div>
-            <div><span>Bắt đầu</span><strong>${formatDateTime(session.started_at)}</strong></div>
-            <div><span>Fix gần nhất</span><strong>${escapeHtml(fixLabel)}</strong></div>
-            <div><span>Vệ tinh gần nhất</span><strong>${satellitesLabel}</strong></div>
-            <div><span>Uptime</span><strong>${uptimeLabel}</strong></div>
-            <div><span>${state.updateTitle}</span><strong>${state.updatedLabel}</strong></div>
-        </div>`;
-    }
 
-
-    function renderRoverHistorySessionShowMapHtml(session, points) {
-        if (!points.length) return '';
-        return `<button class="rover-history-action-button rover-history-show-route" type="button" data-session-id="${escapeHtml(session.id)}" aria-expanded="false"><i class="bi bi-map" aria-hidden="true"></i><span>Xem toàn bộ trên bản đồ</span></button>`;
-    }
 
     function renderRoverHistorySessionActionsHtml(session, state, options) {
         const action = renderRoverHistorySessionDeleteHtml(

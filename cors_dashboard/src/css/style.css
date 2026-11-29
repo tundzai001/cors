@@ -1320,7 +1320,7 @@ body.cors-manager-page .toast-fixed-layer { z-index: 1090; }
     align-items: center;
     gap: 6px;
     padding: 8px 12px;
-    background: rgba(255, 255, 255, 0.03);
+    background: #1c2330;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     font-weight: 600;
     color: #e9ecef;

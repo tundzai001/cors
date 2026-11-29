@@ -209,7 +209,7 @@
 
 .ops-rovers-page .rover-modal-icon {
     align-items: center;
-    background: rgba(14, 165, 233, 0.14);
+    background: #0c2a40;
     border: 1px solid rgba(14, 165, 233, 0.28);
     border-radius: 8px;
     color: #67e8f9;
@@ -266,7 +266,7 @@
 
 .ops-rovers-page #create-rover-form h6 {
     align-items: center;
-    background: rgba(14, 165, 233, 0.08);
+    background: #0b2333;
     border: 1px solid rgba(14, 165, 233, 0.16);
     border-radius: 7px;
     color: #7dd3fc !important;

@@ -98,7 +98,10 @@ function decodeReceiverSatellites(snapshot, now, age) {
                 lastSeen: (now - age) * 1000});
         }
         return {satellites, age_seconds: age};
-    } catch (_) { return null; }
+    } catch (_) {
+        // Invalid optional telemetry is treated as unavailable.
+        return null;
+    }
 }
 
 function getReceiverSatellites(device, live = true, now = Date.now() / 1000) {
@@ -233,7 +236,10 @@ function getRfDiagnostic(device, field, live = true, now = Date.now() / 1000) {
             }
         }
         return {source: snapshot.source, age_seconds: age, blocks};
-    } catch (_) { return null; }
+    } catch (_) {
+        // Invalid optional telemetry is treated as unavailable.
+        return null;
+    }
 }
 
 function getSecurityDiagnostic(device, field = 'gnss_security', live = true, now = Date.now() / 1000) {
@@ -257,7 +263,10 @@ function getSecurityDiagnostic(device, field = 'gnss_security', live = true, now
             frequencies.push({khz,jammed:Boolean(value&0x1000000)});
         }
         return {age_seconds:age,jam_enabled:Boolean(flags&1),jam_state:jam,spoof_enabled:Boolean(flags&8),spoof_state:spoof,frequencies};
-    } catch (_) { return null; }
+    } catch (_) {
+        // Invalid optional telemetry is treated as unavailable.
+        return null;
+    }
 }
 
 function getReceiverDiagnostic(device, live = true, now = Date.now() / 1000) {
@@ -281,7 +290,10 @@ function getReceiverDiagnostic(device, live = true, now = Date.now() / 1000) {
         if (!fields[0] || fields.some(value=>/[^\x20-\x7e]/.test(value))) return {...result,error:'Phản hồi MON-VER không hợp lệ.'};
         const extension = key => extensions.find(value=>value.startsWith(key+'='))?.slice(key.length+1) || null;
         return {...result,itfm_supported:!['HPG 1.50','HPG 1.51'].includes(extension('FWVER')),software:fields[0],hardware:fields[1],firmware:extension('FWVER'),protocol:extension('PROTVER'),model:extension('MOD'),extensions};
-    } catch (_) { return {...result,error:'Phản hồi MON-VER không hợp lệ.'}; }
+    } catch (_) {
+        // Keep the version panel usable when a device sends malformed MON-VER data.
+        return {...result,error:'Phản hồi MON-VER không hợp lệ.'};
+    }
 }
 
 function getReceiverVersionRows(receiver) {

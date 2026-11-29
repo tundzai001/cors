@@ -113,7 +113,7 @@ body.cors-manager-page .dashboard-bg {
 .back-link:hover {
     color: #fff;
     border-color: var(--accent-blue);
-    background: rgba(59, 130, 246, 0.1);
+    background: #1d4ed8;
     transform: translateX(-2px);
 }
 
@@ -129,7 +129,7 @@ body.cors-manager-page .dashboard-bg {
     width: 36px;
     height: 36px;
     border-radius: var(--radius-pill);
-    background: linear-gradient(135deg, var(--accent-blue), #60A5FA);
+    background: linear-gradient(135deg, #1d4ed8, #1e40af);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -465,9 +465,9 @@ body.cors-manager-page .dashboard-bg {
     font-weight: 600;
 }
 
-.status-pill.active { background: rgba(16, 185, 129, 0.1); color: #10B981; }
-.status-pill.standby { background: rgba(148, 163, 184, 0.1); color: #94A3B8; }
-.status-pill.blocked { background: rgba(239, 68, 68, 0.1); color: #EF4444; }
+.status-pill.active { background: #052e16; color: #86efac; }
+.status-pill.standby { background: #1f2937; color: #cbd5e1; }
+.status-pill.blocked { background: #450a0a; color: #fca5a5; }
 
 /* Action Menu */
 .action-btn {
@@ -485,7 +485,7 @@ body.cors-manager-page .dashboard-bg {
 }
 
 .action-btn:hover {
-    background: rgba(148, 163, 184, 0.1);
+    background: #334155;
     color: #fff;
 }
 
