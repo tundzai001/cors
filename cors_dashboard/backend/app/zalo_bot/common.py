@@ -143,8 +143,8 @@ _NLP_INTENT_PATTERNS = [
     (re.compile(r"^(?:reset|khoi\s*dong\s*lai|restart)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "stationreset"),
 
     # === Station: config / coord ===
-    (re.compile(r"^(?:sua|chinh\s*sua|thay\s*doi|configset)(?:\s+(?:cau\s*hinh|config))?(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "configset"),
-    (re.compile(r"^(?:xem|kiem\s*tra|doc|hien\s*thi)?\s*(?:cau\s*hinh|config)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "config"),
+    (re.compile(r"^(?:sua|chinh\s*sua|thay\s*doi|configset)(?:\s+(?:cau\s*hinh|config))?\s+(\S.*)$", re.I), "configset"),
+    (re.compile(r"^(?:xem|kiem\s*tra|doc|hien\s*thi)?\s*(?:cau\s*hinh|config)\s+(\S.*)$", re.I), "config"),
     (re.compile(r"^(?:dat\s+)?(?:toa\s*do|coord(?:inates?)?)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "coord"),
 
     # === Station: read ===
