@@ -327,6 +327,11 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                             <i className="bi bi-reception-4 me-1"></i>4G
                         </span>
                     )}
+                    {canDelete && (
+                        <button type="button" className="btn btn-delete dashboard-device-card__delete" onClick={handleDelete} title="Xóa trạm" aria-label={`Xóa trạm ${device.name || device.serial}`}>
+                            <i className="bi bi-trash3" aria-hidden="true"></i>
+                        </button>
+                    )}
             </div>
 
             {(metrics.s1Enabled || metrics.s2Enabled) && (
@@ -365,11 +370,6 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                 </div>
             )}
 
-            {canDelete && (
-                <button type="button" className="btn btn-delete" style={{ zIndex: 2 }} onClick={handleDelete} title="Xóa trạm">
-                    <i className="bi bi-trash3"></i>
-                </button>
-            )}
         </div>
     );
 });

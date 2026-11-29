@@ -458,6 +458,20 @@ body.dashboard-fixed-layout {
     color: #64748b;
 }
 
+.device-card.dashboard-device-card .dashboard-device-card__delete {
+    position: relative;
+    inset: auto;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin-left: 8px;
+    z-index: 2;
+}
+
+.dashboard-device-card__top > .flex-grow-1 {
+    min-width: 0;
+}
+
 .dashboard-device-card .badge {
     border-radius: 999px;
     box-shadow: none !important;
