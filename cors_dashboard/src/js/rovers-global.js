@@ -1,5 +1,135 @@
 // rovers-global.js
 
+{
+    function formatDuration(seconds) {
+        if (!seconds || seconds <= 0) return '0s';
+
+        const d = Math.floor(seconds / 86400);
+        const h = Math.floor((seconds % 86400) / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = seconds % 60;
+
+        let parts = [];
+        if (d > 0) parts.push(`${d}d`);
+        if (h > 0 || d > 0) parts.push(`${h}h`);
+        if (m > 0 || h > 0 || d > 0) parts.push(`${m}m`);
+        parts.push(`${s}s`);
+
+        return parts.join(' ');
+    }
+    function formatDateTime(value) {
+        if (!value) return 'N/A';
+        const date = new Date(value * 1000);
+        if (Number.isNaN(date.getTime())) return 'N/A';
+        return date.toLocaleString('vi-VN', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        });
+    }
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[char]);
+    }
+    function normalizeUsername(username) {
+        return String(username || '').trim().toLowerCase();
+    }
+    function isRoverExpiringSoon(r) {
+        if (r.type !== 'db' || !r.expires_at) return false;
+        const remainingDays = Math.ceil((Number(r.expires_at) - Date.now() / 1000) / 86400);
+        return remainingDays >= 0 && remainingDays <= 14;
+    }
+    function getRoverAccountBadge(rover) {
+        if (rover.type !== 'db') return '<i class="bi bi-question-diamond-fill text-warning ms-1" title="Unknown User (Not in DB)"></i>';
+        return rover.is_active
+            ? '<i class="bi bi-check-circle-fill text-success ms-1" title="Account Active"></i>'
+            : '<i class="bi bi-exclamation-circle-fill text-danger ms-1" title="Account Expired"></i>';
+    }
+    function getRoverPositionIcon(rover, infos) {
+    const hasLiveShowPos = infos.some(info => typeof info?.show_position !== 'undefined');
+    const actualShowPos = hasLiveShowPos ? infos.every(info => info?.show_position !== false) : rover.show_position;
+        return actualShowPos
+        ? '<i class="bi bi-eye-fill text-primary" title="Vị trí đang HIỆN (Live)"></i>'
+        : '<i class="bi bi-eye-slash text-muted opacity-50" title="Vị trí đang ẨN (Live)"></i>';
+    }
+    function getAutoSaveIcon(rover, fixedPoints) {
+        if (rover.type !== 'db') return '';
+        const enabled = fixedPoints ? rover.auto_save_fixed_points === true : rover.auto_save_sessions !== false;
+        const label = fixedPoints ? 'điểm vị trí' : 'phiên Rover';
+        const stateLabel = enabled ? 'bật' : 'tắt';
+        let icon;
+        if (fixedPoints) icon = enabled ? 'bi-geo-alt-fill text-success' : 'bi-geo-alt text-muted opacity-50';
+        else icon = `bi-clock-history ${enabled ? 'text-success' : 'text-muted opacity-50'}`;
+        const titleState = enabled ? 'BẬT' : 'TẮT';
+        return `<span role="img" aria-label="Tự lưu ${label} đang ${stateLabel}" title="Tự lưu ${label} đang ${titleState}"><i class="bi ${icon}" aria-hidden="true"></i></span>`;
+    }
+function getRoverConnectionLimit(r, infos) {
+    const liveMaxClients = infos.map(info => Number(info?.maxclient)).filter(value => Number.isFinite(value) && value >= 0);
+    const dbMaxConnections = Number(r.max_connections);
+    const storedMaxConnections = Number.isFinite(dbMaxConnections) && dbMaxConnections >= 0 ? dbMaxConnections : 1;
+    const maxConn = liveMaxClients.length ? liveMaxClients[0] : storedMaxConnections;
+    return maxConn === 0
+        ? '<div class="text-muted mt-1" style="font-size:0.7rem" title="Không giới hạn số lượng kết nối đồng thời"><i class="bi bi-infinity me-1 text-info"></i>Không giới hạn</div>'
+        : `<div class="text-muted mt-1" style="font-size:0.7rem" title="Số lượng kết nối đồng thời tối đa"><i class="bi bi-people me-1"></i>Tối đa: ${maxConn}</div>`;
+}
+    function localDateValue(value) {
+        const year = value.getFullYear();
+        const month = String(value.getMonth() + 1).padStart(2, '0');
+        const day = String(value.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+    function roverActivityMachineKey(machine) {
+        return String(machine?.machine_key || JSON.stringify([
+            String(machine?.username || '').trim().toLowerCase(),
+            String(machine?.receiver_id || '').trim().toLowerCase()
+        ]));
+    }
+    function roverActivityMachineLabel(machine) {
+        return `Receiver ${machine?.receiver_id || 'Không rõ'} · ${machine?.username || 'Không rõ tài khoản'}`;
+    }
+    function setRoverActivityDayLoading(dateValue, machinesContainer, subtitle, countEl) {
+        if (subtitle) subtitle.textContent = `Ngày ${dateValue} · đang tải danh sách máy…`;
+        if (countEl) countEl.textContent = '… máy';
+        if (machinesContainer) machinesContainer.innerHTML = '<div class="rover-activity-empty" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải máy đo…</span></div>';
+    }
+    function setRoverActivityMapEmpty(mapElement, message) {
+        mapElement.classList.add('is-empty');
+        mapElement.innerHTML = `<div class="rover-activity-empty"><i class="bi bi-geo" aria-hidden="true"></i><span>${message}</span></div>`;
+    }
+    function getRoverHistorySessionPoints(session) {
+        return Array.isArray(session.points) ? session.points : [];
+    }
+    function renderRoverHistorySessionAutoSaveHtml(state, autoSaveEnabled, intervalLabel) {
+        if (state.ended) return '';
+        const note = autoSaveEnabled
+            ? `Tự lưu điểm vị trí đang bật, theo chu kỳ ${intervalLabel}.`
+            : 'Tự lưu điểm vị trí đang tắt cho tài khoản này.';
+        return `<p class="rover-history-auto-save-note">${note}</p>`;
+    }
+    function matchesRoverSearch(rover, searchTerm) {
+        return rover.username.toLowerCase().includes(searchTerm)
+            || rover.base_serial?.toLowerCase().includes(searchTerm)
+            || rover.base_name?.toLowerCase().includes(searchTerm);
+    }
+    function getDeviceMountpointHosts(device) {
+        const config = device.service_config || {};
+        return [1, 2].filter(id => config[`server${id}_enabled`] && config[`mountpoint${id}`])
+            .map(id => `${config[`mountpoint${id}`]}:${String(config[`serverhost${id}`] || '').trim()}`);
+    }
+    function showMountpointLoading(container, background) {
+        if (background) return;
+        container.innerHTML = '<div class="text-center py-5"><div class="spinner-border spinner-border-sm text-info me-2"></div><span class="text-muted">Đang tải danh sách mountpoints...</span></div>';
+    }
+
 document.addEventListener('DOMContentLoaded', async () => {
     const authenticatedUser = await window.ApiClient.requireAuthenticatedPage();
     if (!authenticatedUser) {
@@ -612,10 +742,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         el('stat-blocked', casterStats.blocked_count || 0);
     }
 
-    function renderCasterTable() {
-        // Redundant - functionality merged into renderTable
-    }
-
     let blockModal = null;
     const MOUNTPOINT_EXAMPLES = "humga VP.VinhYen HY.MyHao UAV TV869 VP.TamDao VP.LapThach NA.ThanhChuong 7000 8001 Tram_HP LS.DL hhtg BRVT.CD HB.CaoPhong HN.SocSon QB.LeThuy QB.QuangNinh HD.TuMinh PQ01 PQ02 VP.SongLo SL.MocChau HP.AnThang HP.BatTrang hhks QN.DamHa TN.PhuBinh PT.DoanHung PT.TieuSon YB.LucYen ND.NamTruc HN.MinhChau ATGDT TDBD01 TDBD02 TDBD03 TDBD04".split(" ");
 
@@ -875,51 +1001,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    function formatDuration(seconds) {
-        if (!seconds || seconds <= 0) return '0s';
-        
-        const d = Math.floor(seconds / 86400);
-        const h = Math.floor((seconds % 86400) / 3600);
-        const m = Math.floor((seconds % 3600) / 60);
-        const s = seconds % 60;
 
-        let parts = [];
-        if (d > 0) parts.push(`${d}d`);
-        if (h > 0 || d > 0) parts.push(`${h}h`);
-        if (m > 0 || h > 0 || d > 0) parts.push(`${m}m`);
-        parts.push(`${s}s`);
 
-        return parts.join(' ');
-    }
 
-    function formatDateTime(value) {
-        if (!value) return 'N/A';
-        const date = new Date(value * 1000);
-        if (Number.isNaN(date.getTime())) return 'N/A';
-        return date.toLocaleString('vi-VN', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: false
-        });
-    }
-
-    function escapeHtml(value) {
-        return String(value ?? '').replace(/[&<>"']/g, char => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
-        })[char]);
-    }
-
-    function normalizeUsername(username) {
-        return String(username || '').trim().toLowerCase();
-    }
 
     function parseCasterHosts(rawValue) {
         if (Array.isArray(rawValue)) {
@@ -979,11 +1063,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         return `<span class="rover-expiry-badge badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill live-countdown" data-remaining-seconds="${remainingSeconds}" data-fetched-at="${nowSec}">${formatDuration(remainingSeconds)}</span>`;
     }
 
-    function isRoverExpiringSoon(r) {
-        if (r.type !== 'db' || !r.expires_at) return false;
-        const remainingDays = Math.ceil((Number(r.expires_at) - Date.now() / 1000) / 86400);
-        return remainingDays >= 0 && remainingDays <= 14;
-    }
 
 function getRoverServerBadges(infos, targetHosts) {
     if (targetHosts.length) {
@@ -1003,32 +1082,8 @@ function getRoverServerBadges(infos, targetHosts) {
     </span>`).join('');
 }
 
-    function getRoverAccountBadge(rover) {
-        if (rover.type !== 'db') return '<i class="bi bi-question-diamond-fill text-warning ms-1" title="Unknown User (Not in DB)"></i>';
-        return rover.is_active
-            ? '<i class="bi bi-check-circle-fill text-success ms-1" title="Account Active"></i>'
-            : '<i class="bi bi-exclamation-circle-fill text-danger ms-1" title="Account Expired"></i>';
-    }
 
-    function getRoverPositionIcon(rover, infos) {
-    const hasLiveShowPos = infos.some(info => typeof info?.show_position !== 'undefined');
-    const actualShowPos = hasLiveShowPos ? infos.every(info => info?.show_position !== false) : rover.show_position;
-        return actualShowPos
-        ? '<i class="bi bi-eye-fill text-primary" title="Vị trí đang HIỆN (Live)"></i>'
-        : '<i class="bi bi-eye-slash text-muted opacity-50" title="Vị trí đang ẨN (Live)"></i>';
-    }
 
-    function getAutoSaveIcon(rover, fixedPoints) {
-        if (rover.type !== 'db') return '';
-        const enabled = fixedPoints ? rover.auto_save_fixed_points === true : rover.auto_save_sessions !== false;
-        const label = fixedPoints ? 'điểm vị trí' : 'phiên Rover';
-        const stateLabel = enabled ? 'bật' : 'tắt';
-        let icon;
-        if (fixedPoints) icon = enabled ? 'bi-geo-alt-fill text-success' : 'bi-geo-alt text-muted opacity-50';
-        else icon = `bi-clock-history ${enabled ? 'text-success' : 'text-muted opacity-50'}`;
-        const titleState = enabled ? 'BẬT' : 'TẮT';
-        return `<span role="img" aria-label="Tự lưu ${label} đang ${stateLabel}" title="Tự lưu ${label} đang ${titleState}"><i class="bi ${icon}" aria-hidden="true"></i></span>`;
-    }
 
     function getRoverRowIcons(rover, infos) {
         return {
@@ -1039,15 +1094,6 @@ function getRoverServerBadges(infos, targetHosts) {
         };
 }
 
-function getRoverConnectionLimit(r, infos) {
-    const liveMaxClients = infos.map(info => Number(info?.maxclient)).filter(value => Number.isFinite(value) && value >= 0);
-    const dbMaxConnections = Number(r.max_connections);
-    const storedMaxConnections = Number.isFinite(dbMaxConnections) && dbMaxConnections >= 0 ? dbMaxConnections : 1;
-    const maxConn = liveMaxClients.length ? liveMaxClients[0] : storedMaxConnections;
-    return maxConn === 0
-        ? '<div class="text-muted mt-1" style="font-size:0.7rem" title="Không giới hạn số lượng kết nối đồng thời"><i class="bi bi-infinity me-1 text-info"></i>Không giới hạn</div>'
-        : `<div class="text-muted mt-1" style="font-size:0.7rem" title="Số lượng kết nối đồng thời tối đa"><i class="bi bi-people me-1"></i>Tối đa: ${maxConn}</div>`;
-}
 
 function getRoverConnectionInfo(r, infos) {
     const allActiveConns = [];
@@ -1275,12 +1321,6 @@ function createRoverRowElement(r) {
         return modal;
     }
 
-    function localDateValue(value) {
-        const year = value.getFullYear();
-        const month = String(value.getMonth() + 1).padStart(2, '0');
-        const day = String(value.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    }
 
     function activityDateLabel(value) {
         const parsed = new Date(`${value}T12:00:00`);
@@ -1295,16 +1335,7 @@ function createRoverRowElement(r) {
         status.classList.toggle('is-error', isError);
     }
 
-    function roverActivityMachineKey(machine) {
-        return String(machine?.machine_key || JSON.stringify([
-            String(machine?.username || '').trim().toLowerCase(),
-            String(machine?.receiver_id || '').trim().toLowerCase()
-        ]));
-    }
 
-    function roverActivityMachineLabel(machine) {
-        return `Receiver ${machine?.receiver_id || 'Không rõ'} · ${machine?.username || 'Không rõ tài khoản'}`;
-    }
 
     function renderRoverActivityDays() {
         const container = document.getElementById('rover-activity-days-list');
@@ -1367,11 +1398,6 @@ function createRoverRowElement(r) {
         }
     }
 
-    function setRoverActivityDayLoading(dateValue, machinesContainer, subtitle, countEl) {
-        if (subtitle) subtitle.textContent = `Ngày ${dateValue} · đang tải danh sách máy…`;
-        if (countEl) countEl.textContent = '… máy';
-        if (machinesContainer) machinesContainer.innerHTML = '<div class="rover-activity-empty" aria-live="polite"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Đang tải máy đo…</span></div>';
-    }
 
     function showRoverActivityDayEmpty(dateValue, machinesContainer) {
         roverActivitySelectedMachineKey = '';
@@ -1607,10 +1633,6 @@ function createRoverRowElement(r) {
         </div>`).join('');
     }
 
-    function setRoverActivityMapEmpty(mapElement, message) {
-        mapElement.classList.add('is-empty');
-        mapElement.innerHTML = `<div class="rover-activity-empty"><i class="bi bi-geo" aria-hidden="true"></i><span>${message}</span></div>`;
-    }
 
     function addRoverActivityMapPoint(leaflet, coordinate, point, index, route, selectedSession, mapCoordinates) {
         const isStart = index === 0;
@@ -1983,9 +2005,6 @@ function createRoverRowElement(r) {
         };
     }
 
-    function getRoverHistorySessionPoints(session) {
-        return Array.isArray(session.points) ? session.points : [];
-    }
 
     function getRoverHistorySessionFixLabel(session) {
         const quality = session.current_fix_quality == null ? Number.NaN : Number(session.current_fix_quality);
@@ -2007,13 +2026,6 @@ function createRoverRowElement(r) {
         </div>`;
     }
 
-    function renderRoverHistorySessionAutoSaveHtml(state, autoSaveEnabled, intervalLabel) {
-        if (state.ended) return '';
-        const note = autoSaveEnabled
-            ? `Tự lưu điểm vị trí đang bật, theo chu kỳ ${intervalLabel}.`
-            : 'Tự lưu điểm vị trí đang tắt cho tài khoản này.';
-        return `<p class="rover-history-auto-save-note">${note}</p>`;
-    }
 
     function renderRoverHistorySessionShowMapHtml(session, points) {
         if (!points.length) return '';
@@ -2378,11 +2390,6 @@ function createRoverRowElement(r) {
         return merged;
     }
 
-    function matchesRoverSearch(rover, searchTerm) {
-        return rover.username.toLowerCase().includes(searchTerm)
-            || rover.base_serial?.toLowerCase().includes(searchTerm)
-            || rover.base_name?.toLowerCase().includes(searchTerm);
-    }
 
     function matchesRoverStation(rover, stationFilter) {
         if (!stationFilter) return true;
@@ -2555,11 +2562,6 @@ function createRoverRowElement(r) {
         });
     }
 
-    function getDeviceMountpointHosts(device) {
-        const config = device.service_config || {};
-        return [1, 2].filter(id => config[`server${id}_enabled`] && config[`mountpoint${id}`])
-            .map(id => `${config[`mountpoint${id}`]}:${String(config[`serverhost${id}`] || '').trim()}`);
-    }
 
     function renderEditStationChecklist(rover) {
         const container = document.getElementById('edit-station-checklist');
@@ -3134,10 +3136,6 @@ function createRoverRowElement(r) {
                 }
             });
         }
-    
-        function bindRoverAdminTabControls() {
-        // ✅ ADMIN ONLY: Tab Mountpoints
-        }
 
         bindRoverLiveMountpointControls();
 
@@ -3171,8 +3169,6 @@ function createRoverRowElement(r) {
             showToast('Đã đồng bộ dữ liệu hệ thống', 'info');
         });
     }
-
-    bindRoverAdminTabControls();
 
     // ✅ Load and render blocklist relationships
     async function renderBlocklistMapping() {
@@ -3289,10 +3285,6 @@ function createRoverRowElement(r) {
             || document.getElementById('sync-mountpoints-btn')?.disabled);
     }
 
-    function showMountpointLoading(container, background) {
-        if (background) return;
-        container.innerHTML = '<div class="text-center py-5"><div class="spinner-border spinner-border-sm text-info me-2"></div><span class="text-muted">Đang tải danh sách mountpoints...</span></div>';
-    }
 
     // ✅ Load and render mountpoints into tab
     async function loadAndRenderMountpoints({ background = false } = {}) {
@@ -3713,3 +3705,4 @@ function createRoverRowElement(r) {
         }
     });
 });
+}

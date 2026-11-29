@@ -42,6 +42,16 @@ const STATUS_CLASS_MAP = {
 function isDeviceStaleOffline(device, nowMs = Date.now()) {
     return window.CorsDashboardShared.isDeviceStaleOffline(device, nowMs);
 }
+    function getNvsEntryValue(entry) {
+        if (entry.error) return entry.error;
+        if (entry.redacted) {
+            if (entry.bytes === 0) return '(trống)';
+            return 'Đã lưu · Nội dung được che';
+        }
+        if (entry.value === '') return '(trống)';
+        return entry.value ?? 'Đã lưu';
+    }
+
 const RoverManagementPanel = memo(function RoverManagementPanel({ device }) {
     const [rovers, setRovers] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -431,15 +441,6 @@ const EspStoragePanel = memo(function EspStoragePanel({ device }) {
         serverhost2: 'Máy chủ S2', port2: 'Cổng S2', mountpoint2: 'Mountpoint S2',
         username2: 'Tài khoản S2', password2: 'Mật khẩu S2',
     };
-    function getNvsEntryValue(entry) {
-        if (entry.error) return entry.error;
-        if (entry.redacted) {
-            if (entry.bytes === 0) return '(trống)';
-            return 'Đã lưu · Nội dung được che';
-        }
-        if (entry.value === '') return '(trống)';
-        return entry.value ?? 'Đã lưu';
-    }
     return <section className="info-section mt-3" aria-label="Bộ nhớ ESP32" aria-busy={!!pending}>
         <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
             <h6 className="mb-0">Bộ nhớ ESP32</h6>

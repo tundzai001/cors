@@ -8,6 +8,17 @@ function escapeHtml(value) {
     })[char]);
 }
 
+{
+    function formatRelativeTime(timestamp) {
+        if (!timestamp) return '—';
+        const diff = Math.max(0, Math.floor(Date.now() / 1000 - timestamp));
+        if (diff < 15) return '<span class="text-success fw-bold"><i class="bi bi-circle-fill me-1" style="font-size:0.5rem;"></i>Vừa xong</span>';
+        if (diff < 60) return `<span class="text-success">${diff}s trước</span>`;
+        if (diff < 3600) return `${Math.floor(diff / 60)} phút trước`;
+        if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
+        return `${Math.floor(diff / 86400)} ngày trước`;
+    }
+
 document.addEventListener('DOMContentLoaded', async () => {
     const currentUser = await window.ApiClient.requireAuthenticatedPage();
     if (!currentUser) {
@@ -400,15 +411,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         }).join('');
     }
 
-    function formatRelativeTime(timestamp) {
-        if (!timestamp) return '—';
-        const diff = Math.max(0, Math.floor(Date.now() / 1000 - timestamp));
-        if (diff < 15) return '<span class="text-success fw-bold"><i class="bi bi-circle-fill me-1" style="font-size:0.5rem;"></i>Vừa xong</span>';
-        if (diff < 60) return `<span class="text-success">${diff}s trước</span>`;
-        if (diff < 3600) return `${Math.floor(diff / 60)} phút trước`;
-        if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`;
-        return `${Math.floor(diff / 86400)} ngày trước`;
-    }
 
     function renderActiveSessions(sessions, error = null, history = false) {
         const tbody = document.getElementById('active-sessions-table-body');
@@ -1027,3 +1029,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     init().catch(error => console.error('init failed:', error));
 });
+}

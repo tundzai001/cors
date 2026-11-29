@@ -1,3 +1,9 @@
+{
+    function localDatetime(epoch) {
+        const date = new Date(epoch * 1000);
+        return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+
 document.addEventListener('DOMContentLoaded', async () => {
     const status = document.getElementById('page-status');
     const form = document.getElementById('key-form');
@@ -171,10 +177,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         return input;
     }
 
-    function localDatetime(epoch) {
-        const date = new Date(epoch * 1000);
-        return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    }
 
     const keyState = key => {
         if (key.revoked_at) return 'revoked';
@@ -467,3 +469,4 @@ document.addEventListener('DOMContentLoaded', async () => {
         status.classList.add('d-none');
     } catch (error) { showStatus(error.message, 'danger'); }
 });
+}
