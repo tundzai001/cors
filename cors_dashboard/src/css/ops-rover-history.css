@@ -401,8 +401,7 @@
 .rover-history-delete-session:hover:not(:disabled),
 .rover-history-delete-session:focus-visible { background: #881337; border-color: rgba(251, 113, 133, 0.5); color: #ffe4e6; }
 .rover-history-delete-session:focus-visible { outline-color: #fb7185; }
-.rover-history-delete-note { color: #8497ad; font-size: 0.75rem; line-height: 1.4; margin: 5px 0 0; }
-.rover-history-delete-note { align-self: center; margin: 0; }
+.rover-history-delete-note { color: #8497ad; font-size: 0.75rem; line-height: 1.4; align-self: center; margin: 0; }
 
 .rover-history-event {
     background: rgba(15, 23, 42, 0.48);

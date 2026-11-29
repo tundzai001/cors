@@ -327,11 +327,10 @@
    ============================================================================== */
 
 body.dashboard-fixed-layout {
-    background: #0b1120;
-}
-
-body.dashboard-fixed-layout > main.container-fluid {
-    padding: 0.875rem;
+    background:
+        radial-gradient(circle at 12% 8%, rgba(20, 184, 166, 0.10), transparent 28%),
+        radial-gradient(circle at 88% 0%, rgba(59, 130, 246, 0.10), transparent 26%),
+        #080d16;
 }
 
 .dashboard-layout {
@@ -416,12 +415,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     background: #111c2f;
     box-shadow: none;
     transform: none;
-}
-
-.dashboard-device-card.active {
-    border-color: rgba(56, 189, 248, 0.58);
-    background: #102033;
-    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.18);
 }
 
 .dashboard-device-card .status-bar {
@@ -557,11 +550,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0;
-}
-
-.dashboard-tabs .nav-link:hover {
-    color: #e5e7eb;
-    background: #334155;
 }
 
 .dashboard-tabs .nav-link.active {
@@ -712,11 +700,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     box-shadow: none;
 }
 
-.dashboard-detail-card:hover {
-    transform: none;
-    box-shadow: none;
-}
-
 .dashboard-list-toolbar,
 .dashboard-detail-header,
 .dashboard-detail-footer {
@@ -730,17 +713,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     border-radius: 8px;
     box-shadow: none;
     transform: none;
-}
-
-.dashboard-device-card {
-    margin-bottom: 0.5rem;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    background: #0f172a;
-}
-
-.dashboard-device-card:hover {
-    border-color: rgba(56, 189, 248, 0.32);
-    background: #111c2f;
 }
 
 .dashboard-device-card.active {
@@ -760,14 +732,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     box-shadow: none !important;
 }
 
-.dashboard-tabs {
-    gap: 0.25rem;
-    padding: 0.25rem;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 8px;
-    background: #0f172a;
-}
-
 .dashboard-tabs .nav-link,
 .dashboard-tabs .nav-link:hover,
 .dashboard-tabs .nav-link.active {
@@ -776,30 +740,14 @@ body.dashboard-fixed-layout > main.container-fluid {
     box-shadow: none;
 }
 
-.dashboard-tabs .nav-link {
-    color: #94a3b8;
-}
-
 .dashboard-tabs .nav-link:hover {
     color: #e5e7eb;
     background: #334155;
 }
 
-.dashboard-tabs .nav-link.active {
-    color: #e0f2fe;
-    background: #075985;
-}
-
 /* ==============================================================================
    Dashboard UI v2 - Visible Ops Redesign
    ============================================================================== */
-
-body.dashboard-fixed-layout {
-    background:
-        radial-gradient(circle at 12% 8%, rgba(20, 184, 166, 0.10), transparent 28%),
-        radial-gradient(circle at 88% 0%, rgba(59, 130, 246, 0.10), transparent 26%),
-        #080d16;
-}
 
 body.dashboard-fixed-layout > main.container-fluid {
     padding: 10px;
