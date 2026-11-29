@@ -109,12 +109,12 @@ const LicenseForm = memo(function LicenseForm({ device, currentUser = {}, onDepl
             <button type="submit" className="btn btn-primary w-100 py-3 mt-2 fw-bold" disabled={isDeploying || disabled}>
                 {isDeploying ? (
                     <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
+                        <span className="spinner-border spinner-border-sm me-2"></span>{' '}
                         Đang cấp phát tự động...
                     </>
                 ) : (
                     <>
-                        <i className="bi bi-magic me-2"></i>
+                        <i className="bi bi-magic me-2"></i>{' '}
                         Tự động cấp & gửi Token
                     </>
                 )}
@@ -128,15 +128,15 @@ const LicenseForm = memo(function LicenseForm({ device, currentUser = {}, onDepl
                     onClick={handleToggleBypass}
                 >
                     {isUpdatingBypass && <>
-                        <span className="spinner-border spinner-border-sm me-2"></span>
+                        <span className="spinner-border spinner-border-sm me-2"></span>{' '}
                         Đang cập nhật bypass...
                     </>}
                     {!isUpdatingBypass && licenseBypass && <>
-                        <i className="bi bi-shield-check me-2"></i>
+                        <i className="bi bi-shield-check me-2"></i>{' '}
                         Tắt bypass license
                     </>}
                     {!isUpdatingBypass && !licenseBypass && <>
-                        <i className="bi bi-shield-exclamation me-2"></i>
+                        <i className="bi bi-shield-exclamation me-2"></i>{' '}
                         Bỏ qua license cho trạm này
                     </>}
                 </button>
@@ -175,7 +175,7 @@ const ProvisionForm = memo(function ProvisionForm({ device, currentUser = {}, on
     return (
         <div className="p-4 border rounded border-primary bg-dark-subtle">
             <h5 className="text-primary">
-                <i className="bi bi-1-circle-fill me-2"></i>
+                <i className="bi bi-1-circle-fill me-2"></i>{' '}
                 Bước 1: Kích hoạt trạm
             </h5>
             <p className="small text-muted">
@@ -185,7 +185,7 @@ const ProvisionForm = memo(function ProvisionForm({ device, currentUser = {}, on
             {/* Thông báo chế độ xem */}
             {disabled && (
                 <div className="alert alert-info">
-                    <i className="bi bi-eye-fill me-2"></i>
+                    <i className="bi bi-eye-fill me-2"></i>{' '}
                     Chế độ xem: Bạn không có quyền kích hoạt trạm này.
                 </div>
             )}
@@ -210,12 +210,12 @@ const ProvisionForm = memo(function ProvisionForm({ device, currentUser = {}, on
                         <button type="submit" className="btn btn-primary w-100 btn-lg" disabled={isSubmitting}>
                             {isSubmitting ? (
                                 <>
-                                    <span className="spinner-border spinner-border-sm me-2"></span>
+                                    <span className="spinner-border spinner-border-sm me-2"></span>{' '}
                                     Đang kích hoạt...
                                 </>
                             ) : (
                                 <>
-                                    <i className="bi bi-check-circle-fill me-2"></i>
+                                    <i className="bi bi-check-circle-fill me-2"></i>{' '}
                                     Lưu tên và Kích hoạt
                                 </>
                             )}

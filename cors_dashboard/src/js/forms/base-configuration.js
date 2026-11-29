@@ -368,13 +368,13 @@ const BaseConfigForm = memo(function BaseConfigForm({ device, currentUser = {}, 
     return (
         <form onSubmit={handleSubmit}>
             <div className="alert alert-info small">
-                <i className="bi bi-info-circle me-2"></i>
+                <i className="bi bi-info-circle me-2"></i>{' '}
                 Đây là bước cấu hình tọa độ gốc cho trạm phát. Các thay đổi sẽ reset chip GNSS.
             </div>
 
             {disabled && (
                 <div className="alert alert-warning py-2 mb-3">
-                    <i className="bi bi-eye-fill me-2"></i>
+                    <i className="bi bi-eye-fill me-2"></i>{' '}
                     Chế độ xem: Không thể chỉnh sửa cấu hình GNSS.
                 </div>
             )}
@@ -429,7 +429,7 @@ const BaseConfigForm = memo(function BaseConfigForm({ device, currentUser = {}, 
 
             {method !== 'AUTO_CORS' && isAutoSetupActive && (
                 <div className="alert alert-warning small py-2 mb-3">
-                    <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                    <i className="bi bi-exclamation-triangle-fill me-2"></i>{' '}
                     Trạm đang trong tiến trình Auto Base (Rover). Bạn có thể bấm <strong>"Dừng Auto Base"</strong> ở trên hoặc điền tọa độ và bấm <strong>"Áp dụng cấu hình BASE"</strong> bên dưới để dừng Auto Base và lưu tọa độ cố định.
                 </div>
             )}

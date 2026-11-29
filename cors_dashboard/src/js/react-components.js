@@ -1150,7 +1150,7 @@ const AllStationsMap = memo(function AllStationsMap({ devices, currentUser }) {
                             whiteSpace: 'nowrap'
                         }}
                     >
-                        <i className={`bi ${isFilterOpen ? 'bi-x-circle-fill text-warning' : 'bi-funnel-fill'} me-2`}></i>
+                        <i className={`bi ${isFilterOpen ? 'bi-x-circle-fill text-warning' : 'bi-funnel-fill'} me-2`}></i>{' '}
                         Bộ lọc
                     </button>
 

@@ -128,7 +128,7 @@ window.ActivityFeed = React.memo(function ActivityFeed({ maxItems = 10 }) {
                             display: 'block', 
                             marginBottom: '8px', 
                             opacity: 0.3 
-                        }}></i>
+                        }}></i>{' '}
                         No recent activity
                     </div>
                 )}
