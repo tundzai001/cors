@@ -13,7 +13,7 @@ import secrets
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENT = ROOT / 'geodetic/agent_universal.py'
@@ -29,6 +29,20 @@ def load_functions(path, names, scope):
 
 
 class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    def test_license_write_preserves_old_key_when_replace_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            license_path = Path(directory) / 'license.key'
+            license_path.write_text('old-key')
+            scope = load_functions(AGENT, {'_write_license_key'},
+                                   dict(os=os, tempfile=tempfile, LICENSE_PATH=license_path))
+            with patch.object(os, 'replace', side_effect=OSError('disk failure')):
+                with self.assertRaises(OSError):
+                    scope['_write_license_key']('new-key')
+            self.assertEqual(license_path.read_text(), 'old-key')
+            self.assertEqual(list(Path(directory).iterdir()), [license_path])
+            scope['_write_license_key']('new-key')
+            self.assertEqual(license_path.read_text(), 'new-key')
+
     def test_old_and_new_licenses_match_backend_and_agent(self):
         spec = importlib.util.spec_from_file_location('license_manager', ROOT / 'cors_dashboard/backend/app/license_manager.py')
         backend = importlib.util.module_from_spec(spec)
@@ -86,7 +100,9 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((envelope['issued_at'], envelope['expires_at']), (1000, 1300))
         # Run the real agent's ingress validation up to payload validation.
         record = Mock()
-        agent_scope = load_functions(AGENT, {'process_command', '_process_command'}, dict(
+        agent_scope = load_functions(AGENT, {'process_command', '_process_command',
+                                           '_extract_command_payload', '_accept_command_envelope',
+                                           '_validate_received_command'}, dict(
             asyncio=asyncio, command_execution_lock=asyncio.Lock(),
             AgentManager=object, GNSSReader=object, mqtt=SimpleNamespace(Client=object),
             time=SimpleNamespace(time=lambda: 1000), re=re, logging=logging,

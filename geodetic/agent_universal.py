@@ -18,6 +18,7 @@ import re
 import socket
 import select
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -6721,9 +6722,17 @@ async def process_command(source: str, data: dict, agent: AgentManager, gnss_rea
         await _process_command(source, data, agent, gnss_reader, mqtt_client)
 
 def _write_license_key(license_key: str) -> None:
-    fd = os.open(LICENSE_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as license_file:
-        license_file.write(license_key)
+    directory = os.path.dirname(os.path.abspath(LICENSE_PATH))
+    fd, temporary_path = tempfile.mkstemp(prefix=".license-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as license_file:
+            license_file.write(license_key)
+            license_file.flush()
+            os.fsync(license_file.fileno())
+        os.replace(temporary_path, LICENSE_PATH)
+    finally:
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
 
 
 async def _extract_command_payload(data, source, agent, mqtt_client):
