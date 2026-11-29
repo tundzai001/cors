@@ -611,8 +611,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const div = document.createElement('div');
                     div.className = 'form-check form-check-inline mb-0';
                     div.innerHTML = `
-                        <input class="form-check-input caster-target-check" type="checkbox" value="${host}" id="target-${host}" ${isDefault ? 'checked' : ''}>
-                        <label class="form-check-label text-white small" for="target-${host}">${host}</label>
+                        <input class="form-check-input caster-target-check" type="checkbox" value="${escapeHtml(host)}" id="target-${escapeHtml(host)}" ${isDefault ? 'checked' : ''}>
+                        <label class="form-check-label text-white small" for="target-${escapeHtml(host)}">${escapeHtml(host)}</label>
                     `;
                     createContainer.appendChild(div);
                 });
@@ -635,8 +635,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     const div = document.createElement('div');
                     div.className = 'form-check form-check-inline mb-0';
                     div.innerHTML = `
-                        <input class="form-check-input edit-caster-target-check" type="checkbox" value="${host}" id="edit-target-${host}">
-                        <label class="form-check-label text-white small" for="edit-target-${host}">${host}</label>
+                        <input class="form-check-input edit-caster-target-check" type="checkbox" value="${escapeHtml(host)}" id="edit-target-${escapeHtml(host)}">
+                        <label class="form-check-label text-white small" for="edit-target-${escapeHtml(host)}">${escapeHtml(host)}</label>
                     `;
                     editContainer.appendChild(div);
                 });
@@ -769,17 +769,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (hostFilter) {
             const prev = hostFilter.value || 'all';
             hostFilter.innerHTML = '<option value="all">Tất cả host</option>'
-                + uniqueHosts.map(h => `<option value="${h}">${h}</option>`).join('');
+                + uniqueHosts.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
             if (uniqueHosts.includes(prev)) hostFilter.value = prev;
         }
 
         box.classList.remove('d-none');
         list.innerHTML = sources.map((src, idx) => `
-            <div class="form-check mb-1 live-mp-item" data-host="${src.host || ''}" data-search="${String(src.mountpoint || '').toLowerCase()} ${String(src.identifier || '').toLowerCase()} ${String(src.host || '').toLowerCase()}">
-                <input class="form-check-input live-mp-check" type="checkbox" id="${prefix}live-mp-${idx}" value="${src.mountpoint || ''}" data-host="${src.host || ''}">
+            <div class="form-check mb-1 live-mp-item" data-host="${escapeHtml(src.host || '')}" data-search="${escapeHtml(String(src.mountpoint || '').toLowerCase())} ${escapeHtml(String(src.identifier || '').toLowerCase())} ${escapeHtml(String(src.host || '').toLowerCase())}">
+                <input class="form-check-input live-mp-check" type="checkbox" id="${prefix}live-mp-${idx}" value="${escapeHtml(src.mountpoint || '')}" data-host="${escapeHtml(src.host || '')}">
                 <label class="form-check-label small text-white" for="${prefix}live-mp-${idx}">
-                    <code class="text-info">${src.mountpoint || ''}</code>
-                    <span class="text-muted ms-1">(${src.identifier || src.host || ''})</span>
+                    <code class="text-info">${escapeHtml(src.mountpoint || '')}</code>
+                    <span class="text-muted ms-1">(${escapeHtml(src.identifier || src.host || '')})</span>
                 </label>
             </div>
         `).join('');
@@ -817,11 +817,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         list.innerHTML = extraMps.map((mp, idx) => {
             const host = mpToHost[mp] || '';
             return `
-                <div class="form-check mb-1 live-mp-item" data-host="${host}" data-search="${mp.toLowerCase()}">
-                    <input class="form-check-input live-mp-check" type="checkbox" id="${prefix}extra-mp-${idx}" value="${mp}" data-host="${host}">
+                <div class="form-check mb-1 live-mp-item" data-host="${escapeHtml(host)}" data-search="${escapeHtml(mp.toLowerCase())}">
+                    <input class="form-check-input live-mp-check" type="checkbox" id="${prefix}extra-mp-${idx}" value="${escapeHtml(mp)}" data-host="${escapeHtml(host)}">
                     <label class="form-check-label small text-white" for="${prefix}extra-mp-${idx}">
-                        <code class="text-info">${mp}</code>
-                        ${host ? `<span class="text-muted ms-1 small">(${host})</span>` : ''}
+                        <code class="text-info">${escapeHtml(mp)}</code>
+                        ${host ? `<span class="text-muted ms-1 small">(${escapeHtml(host)})</span>` : ''}
                     </label>
                 </div>
             `;
@@ -941,9 +941,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const chip = document.createElement('div');
             chip.className = 'form-check form-check-inline';
             chip.innerHTML = `
-                <input class="form-check-input mp-checkbox" type="checkbox" id="mp_${mp}" value="${mp}" ${isCurrent ? 'checked' : ''}>
-                <label class="form-check-label px-2 py-1 rounded ${isCurrent ? 'bg-danger-subtle text-danger border border-danger' : 'bg-secondary-subtle border border-secondary'} small" for="mp_${mp}">
-                    ${mp}
+                <input class="form-check-input mp-checkbox" type="checkbox" id="mp_${escapeHtml(mp)}" value="${escapeHtml(mp)}" ${isCurrent ? 'checked' : ''}>
+                <label class="form-check-label px-2 py-1 rounded ${isCurrent ? 'bg-danger-subtle text-danger border border-danger' : 'bg-secondary-subtle border border-secondary'} small" for="mp_${escapeHtml(mp)}">
+                    ${escapeHtml(mp)}
                 </label>
             `;
             container.appendChild(chip);
@@ -1107,11 +1107,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                 div.className = 'form-check';
                 div.innerHTML = `
                     <input class="form-check-input station-check" type="checkbox" 
-                        value="${d.serial}" 
-                        id="check-${d.serial}"
-                        data-mps="${mpsWithHosts.join(';')}">
-                    <label class="form-check-label text-white small" for="check-${d.serial}">
-                        ${d.name} <span class="text-muted">(${mpsWithHosts.map(m => m.split(':')[0]).join(',')})</span>
+                        value="${escapeHtml(d.serial)}"
+                        id="check-${escapeHtml(d.serial)}"
+                        data-mps="${escapeHtml(mpsWithHosts.join(';'))}">
+                    <label class="form-check-label text-white small" for="check-${escapeHtml(d.serial)}">
+                        ${escapeHtml(d.name)} <span class="text-muted">(${escapeHtml(mpsWithHosts.map(m => m.split(':')[0]).join(','))})</span>
                     </label>
                 `;
                 container.appendChild(div);
