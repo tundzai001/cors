@@ -1,5 +1,5 @@
 # geotek_aitogy_working.py
-RELAY_VERSION = "V2.4.2"
+RELAY_VERSION = "V3.0.1"
 RECEIVER_PORT_PATTERN = r"(?:com(?:[1-9]|1[0-6])|uart(?:[1-9]|1[0-6])|usb)"
 COMMAND_DELAY_PREFIX = b"$DELAY_"
 NTRIP_ICY_SUCCESS = b"ICY 200"
