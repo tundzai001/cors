@@ -127,6 +127,7 @@ def _metadata_snapshot(device) -> dict:
         "timestamp": getattr(device, "timestamp", None),
         "offline_since": getattr(device, "offline_since", None),
         "device_token": str(getattr(device, "device_token", "") or "").strip(),
+        "pending_device_token": str(getattr(device, "pending_device_token", "") or "").strip(),
         "is_synced": bool(getattr(device, "is_synced", False)),
         "device_lock": system_info.get("device_lock") if isinstance(system_info, dict) else None,
         "license_bypass": bool(

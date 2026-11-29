@@ -29,11 +29,72 @@ def load_functions(path, names, scope):
 
 
 class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rotation_stages_token_without_restarting_or_stopping_services(self):
+        with tempfile.TemporaryDirectory() as directory:
+            license_path = str(Path(directory) / 'license.key')
+            Path(license_path).write_text('old-key')
+            socket = SimpleNamespace(close=AsyncMock())
+            scope = load_functions(AGENT, {'_write_secret_file', '_handle_command_rotate_device_token'},
+                                   dict(asyncio=asyncio, os=os, tempfile=tempfile, re=re,
+                                        LICENSE_PATH=license_path, BACKEND_WS_SCHEME='wss',
+                                        active_websocket_connection=socket))
+            token = 'dt_' + 'x' * 43
+            context = {'source': 'websocket', 'payload': {'license_key': token}}
+            await scope['_handle_command_rotate_device_token'](context)
+            self.assertEqual(Path(license_path).read_text(), 'old-key')
+            self.assertEqual(Path(license_path + '.pending').read_text(), token)
+            socket.close.assert_awaited_once()
+            with self.assertRaises(ValueError):
+                await scope['_handle_command_rotate_device_token']({**context, 'source': 'mqtt'})
+            self.assertEqual(Path(license_path).read_text(), 'old-key')
+
+    async def test_pending_token_is_committed_only_after_websocket_accepts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            license_path = str(Path(directory) / 'license.key')
+            token = 'dt_' + 'x' * 43
+            Path(license_path).write_text('old-key')
+            Path(license_path + '.pending').write_text(token)
+            socket = SimpleNamespace(send=AsyncMock())
+            class Connection:
+                async def __aenter__(self):
+                    return socket
+                async def __aexit__(self, *args):
+                    return False
+            async def no_messages():
+                if False:
+                    yield None
+            class Socket:
+                send = socket.send
+                def __aiter__(self):
+                    return no_messages()
+            socket = Socket()
+            scope = load_functions(AGENT, {'_write_secret_file', '_write_license_key', '_run_secondary_websocket'},
+                                   dict(asyncio=asyncio, os=os, tempfile=tempfile, json=json, logging=logging,
+                                        websockets=SimpleNamespace(connect=lambda *a, **kw: Connection()),
+                                        LICENSE_PATH=license_path, BACKEND_WS_SCHEME='wss',
+                                        _set_transport_state=Mock(), send_status=AsyncMock()))
+            await scope['_run_secondary_websocket']('safe', 'uri', None, None, None, token)
+            self.assertEqual(Path(license_path).read_text(), token)
+            self.assertFalse(Path(license_path + '.pending').exists())
+
+            Path(license_path).write_text('old-key')
+            Path(license_path + '.pending').write_text(token)
+            class FailedConnection:
+                async def __aenter__(self):
+                    raise ConnectionError('offline')
+                async def __aexit__(self, *args):
+                    return False
+            scope['websockets'].connect = lambda *a, **kw: FailedConnection()
+            with self.assertRaises(ConnectionError):
+                await scope['_run_secondary_websocket']('safe', 'uri', None, None, None, token)
+            self.assertEqual(Path(license_path).read_text(), 'old-key')
+            self.assertEqual(Path(license_path + '.pending').read_text(), token)
+
     def test_license_write_preserves_old_key_when_replace_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             license_path = Path(directory) / 'license.key'
             license_path.write_text('old-key')
-            scope = load_functions(AGENT, {'_write_license_key'},
+            scope = load_functions(AGENT, {'_write_license_key', '_write_secret_file'},
                                    dict(os=os, tempfile=tempfile, LICENSE_PATH=license_path))
             with patch.object(os, 'replace', side_effect=OSError('disk failure')):
                 with self.assertRaises(OSError):
