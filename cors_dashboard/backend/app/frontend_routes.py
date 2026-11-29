@@ -9,6 +9,11 @@ from .runtime_config import _get_env_preferring_dotenv
 router = APIRouter()
 
 
+@router.get("/favicon.ico", include_in_schema=False)
+async def serve_favicon():
+    return RedirectResponse(url="/assets/img/aitogy.png", status_code=307)
+
+
 @router.get("/api/public/map-config")
 async def get_public_map_config(response: Response):
     """Expose only a browser-safe Mapbox token; never return secret credentials."""
