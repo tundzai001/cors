@@ -55,7 +55,7 @@
             : '<i class="bi bi-exclamation-circle-fill text-danger ms-1" title="Account Expired"></i>';
     }
     function getRoverPositionIcon(rover, infos) {
-    const hasLiveShowPos = infos.some(info => typeof info?.show_position !== 'undefined');
+    const hasLiveShowPos = infos.some(info => info?.show_position !== undefined);
     const actualShowPos = hasLiveShowPos ? infos.every(info => info?.show_position !== false) : rover.show_position;
         return actualShowPos
         ? '<i class="bi bi-eye-fill text-primary" title="Vị trí đang HIỆN (Live)"></i>'
@@ -123,7 +123,11 @@ function getRoverConnectionLimit(r, infos) {
     function getDeviceMountpointHosts(device) {
         const config = device.service_config || {};
         return [1, 2].filter(id => config[`server${id}_enabled`] && config[`mountpoint${id}`])
-            .map(id => `${config[`mountpoint${id}`]}:${String(config[`serverhost${id}`] || '').trim()}`);
+            .map(id => {
+                const mountpoint = config[`mountpoint${id}`];
+                const host = config[`serverhost${id}`];
+                return `${mountpoint}:${String(host || '').trim()}`;
+            });
     }
     function showMountpointLoading(container, background) {
         if (background) return;
@@ -224,7 +228,7 @@ function getRoverConnectionLimit(r, infos) {
             const query = new URLSearchParams({
                 api: '1',
                 origin: segment[0],
-                destination: segment[segment.length - 1],
+                destination: segment.at(-1),
                 travelmode: 'driving'
             });
             if (segment.length > 2) query.set('waypoints', segment.slice(1, -1).join('|'));
@@ -842,7 +846,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // 1. Get current allowed mountpoints to hide if already in list
         const targetInputId = prefix === 'edit-' ? 'edit-mountpoints' : 'new-mountpoints';
         const allowedMpsInput = document.getElementById(targetInputId);
-        const currentAllowedMps = normalizeMountpointList(allowedMpsInput?.value || '').map(m => m.toLowerCase());
+        const currentAllowedMps = new Set(normalizeMountpointList(allowedMpsInput?.value || '').map(m => m.toLowerCase()));
 
         // 2. Get device base station mountpoints to hide them
         const deviceMps = [];
@@ -860,7 +864,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const checkEl = item.querySelector('.live-mp-check');
             const mpVal = String(checkEl?.value || '').trim().toLowerCase();
 
-            const isAlreadyAllowed = currentAllowedMps.includes(mpVal);
+            const isAlreadyAllowed = currentAllowedMps.has(mpVal);
             const isDeviceMp = deviceMps.includes(mpVal);
 
             const text = item.dataset.search || '';
@@ -929,7 +933,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         container.innerHTML = ""; // Clear
 
         // 1. Lấy danh sách mountpoint Rover này đang dùng
-        const allMps = new Set([...currentMps]);
+        const allMps = new Set(currentMps);
         
         allMps.forEach(mp => {
             if (!mp) return;
@@ -1242,7 +1246,7 @@ function getRoverConnectionInfo(r, infos) {
             startedAt: snapshotStartedAt > 0 ? snapshotStartedAt : null,
             lastSeenAt: Date.now(),
         });
-        return snapshotStartedAt > 0 ? snapshotStartedAt : 0;
+        return Math.max(0, snapshotStartedAt);
     };
     const activeConnsHtml = allActiveConns.map(conn => {
         const stableStartedAt = getStableStartedAt(conn);
@@ -1705,7 +1709,8 @@ function createRoverRowElement(r) {
 
     function updateRoverActivitySessionSummary(session, points, sessionIndex, sessions, validPoints, title, meta) {
         const selectedMachine = roverActivityMachines.find(item => roverActivityMachineKey(item) === roverActivitySelectedMachineKey);
-        if (title) title.textContent = `${roverActivityMachineLabel(selectedMachine)}${session ? ` · Phiên ${sessionIndex}` : ''}`;
+        const sessionLabel = session ? ` · Phiên ${sessionIndex}` : '';
+        if (title) title.textContent = `${roverActivityMachineLabel(selectedMachine)}${sessionLabel}`;
         if (!meta) return;
         if (session) {
             meta.textContent = points.length
@@ -1717,7 +1722,7 @@ function createRoverRowElement(r) {
     }
 
     function renderRoverActivitySessionPoints(points, pointList, session, sessionIndex) {
-        const googlePointUrl = point => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${point.lat},${point.lon}`)}`;
+        const googlePointUrl = point => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(point.lat + ',' + point.lon)}`;
         pointList.innerHTML = points.map((point, index) => `<div class="rover-activity-point-row">
             <div class="rover-activity-point-details">
                 <span><strong>${index + 1}.</strong> ${formatDateTime(point.recorded_at)} · ${escapeHtml(point.username || '')}${point.mountpoint ? ` · ${escapeHtml(point.mountpoint)}` : ''}</span>
@@ -1736,13 +1741,19 @@ function createRoverRowElement(r) {
         let color = route.color;
         if (isStart) color = '#34d399';
         else if (isEnd) color = '#fb7185';
+        const pointLabel = selectedSession
+            ? `Điểm ${index + 1}`
+            : `Phiên ${route.index + 1} · điểm ${index + 1}`;
+        const satelliteLabel = point.satellites == null
+            ? 'Không rõ số vệ tinh'
+            : `${escapeHtml(point.satellites)} vệ tinh`;
         leaflet.circleMarker(coordinate, {
             radius: isStart || isEnd ? 6 : 3,
             color,
             fillColor: color,
             fillOpacity: 0.95,
             weight: 1
-        }).addTo(roverActivityMap).bindPopup(`<strong>${selectedSession ? `Điểm ${index + 1}` : `Phiên ${route.index + 1} · điểm ${index + 1}`}</strong><br>${formatDateTime(point.recorded_at)}<br>${Number(point.lat).toFixed(7)}, ${Number(point.lon).toFixed(7)}<br>${escapeHtml(roverFixQualityLabel(point.fix_quality))} · ${point.satellites == null ? 'Không rõ số vệ tinh' : `${escapeHtml(point.satellites)} vệ tinh`}`);
+        }).addTo(roverActivityMap).bindPopup(`<strong>${pointLabel}</strong><br>${formatDateTime(point.recorded_at)}<br>${Number(point.lat).toFixed(7)}, ${Number(point.lon).toFixed(7)}<br>${escapeHtml(roverFixQualityLabel(point.fix_quality))} · ${satelliteLabel}`);
     }
 
     function drawRoverActivitySessionRoute(leaflet, session, index, selectedSession, mapCoordinates, sessionColor) {
@@ -1930,13 +1941,16 @@ function createRoverRowElement(r) {
                     pointColor = '#fb7185';
                     pointFillColor = '#fb7185';
                 }
+                const satelliteLabel = point.satellites == null
+                    ? 'Không rõ số vệ tinh'
+                    : `${escapeHtml(point.satellites)} vệ tinh`;
                 leaflet.circleMarker(coordinate, {
                     radius: isEndpoint ? 7 : 5,
                     color: pointColor,
                     fillColor: pointFillColor,
                     fillOpacity: 0.95,
                     weight: 1
-                }).addTo(map).bindPopup(`<strong>Điểm ${originalIndex + 1}</strong><br>${formatDateTime(point.recorded_at)}<br>${Number(point.lat).toFixed(7)}, ${Number(point.lon).toFixed(7)}<br>${escapeHtml(roverFixQualityLabel(point.fix_quality))} · ${point.satellites == null ? 'Không rõ số vệ tinh' : `${escapeHtml(point.satellites)} vệ tinh`}`);
+                }).addTo(map).bindPopup(`<strong>Điểm ${originalIndex + 1}</strong><br>${formatDateTime(point.recorded_at)}<br>${Number(point.lat).toFixed(7)}, ${Number(point.lon).toFixed(7)}<br>${escapeHtml(roverFixQualityLabel(point.fix_quality))} · ${satelliteLabel}`);
             });
             if (line) map.fitBounds(line.getBounds(), { padding: [28, 28], maxZoom: 19 });
             else map.setView(coordinates[0], 17);
@@ -2330,7 +2344,7 @@ function createRoverRowElement(r) {
         const selected = getSelectedRovers();
         if (!selected.length) return;
         const headers = ['username', 'password', 'mountpoints', 'base_name', 'expires_at', 'is_active'];
-        const rows = selected.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','));
+        const rows = selected.map(r => headers.map(h => `"${String(r[h] ?? '').replaceAll('"', '""')}"`).join(','));
         const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -2513,7 +2527,7 @@ function createRoverRowElement(r) {
         const toggle = document.getElementById('edit-show-position');
         if (!toggle) return;
         const liveInfos = getCasterInfosForUsername(rover.username);
-        const hasLiveValue = liveInfos.some(info => typeof info?.show_position !== 'undefined');
+        const hasLiveValue = liveInfos.some(info => info?.show_position !== undefined);
         const effectiveValue = hasLiveValue ? liveInfos.every(info => info?.show_position !== false) : rover.show_position;
         toggle.checked = effectiveValue !== false;
     }
@@ -3304,7 +3318,7 @@ function createRoverRowElement(r) {
             const oldSearch = document.getElementById('mountpoints-search');
             const view = {
                 search: oldSearch?.value || '',
-                domain: document.querySelector('#domain-filter-pills .nav-link.active')?.getAttribute('data-domain') || 'all',
+                domain: document.querySelector('#domain-filter-pills .nav-link.active')?.dataset.domain || 'all',
                 focused: Boolean(oldSearch && document.activeElement === oldSearch),
                 cursor: oldSearch?.selectionStart,
                 selectionEnd: oldSearch?.selectionEnd,
@@ -3513,11 +3527,11 @@ function createRoverRowElement(r) {
             const filterRows = () => {
                 const term = (searchInput?.value || '').toLowerCase().trim();
                 const activePill = document.querySelector('#domain-filter-pills .nav-link.active');
-                const selectedDomain = activePill?.getAttribute('data-domain') || 'all';
+                const selectedDomain = activePill?.dataset.domain || 'all';
 
                 rows.forEach(row => {
                     const txt = row.textContent.toLowerCase();
-                    const rowDomain = row.getAttribute('data-domain');
+                    const rowDomain = row.dataset.domain;
                     const matchSearch = !term || txt.includes(term);
                     const matchDomain = (selectedDomain === 'all' || rowDomain === selectedDomain);
                     row.classList.toggle('d-none', !(matchSearch && matchDomain));
@@ -3526,7 +3540,7 @@ function createRoverRowElement(r) {
 
             if (searchInput) searchInput.value = view.search;
             const pills = Array.from(document.querySelectorAll('#domain-filter-pills .nav-link'));
-            const selectedPill = pills.find(pill => pill.getAttribute('data-domain') === view.domain) || pills[0];
+            const selectedPill = pills.find(pill => pill.dataset.domain === view.domain) || pills[0];
             pills.forEach(pill => pill.classList.toggle('active', pill === selectedPill));
             filterRows();
             container.scrollTop = view.scrollTop;

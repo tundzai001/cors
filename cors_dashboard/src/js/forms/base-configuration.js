@@ -182,7 +182,7 @@ const BaseConfigForm = memo(function BaseConfigForm({ device, currentUser = {}, 
         const value = e.target.value.replace(',', '.');
         if (maxDecimals !== undefined && (value.split('.')[1] || '').length > maxDecimals) return;
         // Cho phép nhập số thập phân âm/dương
-        if (/^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]*)?$/.test(value)) {
+        if (/^-?(?:\d+(?:\.\d*)?|\.\d*)?$/.test(value)) {
             setter(value);
             setCoordinatePasteNotice(null);
         }

@@ -176,7 +176,7 @@ function enqueueStatusUpdate(payload) {
             if (existing && !CONTROL_STATUS_VALUES.has(String(item.status || '').toLowerCase())) {
                 item = { ...item };
                 LIVE_STATUS_FIELDS.forEach((field) => {
-                    if (Object.prototype.hasOwnProperty.call(existing, field)) item[field] = existing[field];
+                    if (Object.hasOwn(existing, field)) item[field] = existing[field];
                 });
             }
         }
@@ -544,10 +544,10 @@ function syncPublicPageRoots(viewName) {
     });
 
     if (viewName !== 'dashboard') {
-        if (typeof deviceListRoot !== 'undefined' && deviceListRoot) deviceListRoot.render(null);
-        if (typeof detailsPanelRoot !== 'undefined' && detailsPanelRoot) detailsPanelRoot.render(null);
+        if (deviceListRoot !== undefined && deviceListRoot) deviceListRoot.render(null);
+        if (detailsPanelRoot !== undefined && detailsPanelRoot) detailsPanelRoot.render(null);
     }
-    if (viewName !== 'map' && typeof mapRoot !== 'undefined' && mapRoot) mapRoot.render(null);
+    if (viewName !== 'map' && mapRoot !== undefined && mapRoot) mapRoot.render(null);
 }
 
 window.switchView = function (viewName) {
@@ -599,7 +599,7 @@ function hasDeviceData(value) {
 }
 
 function hasOwnDeviceField(device, field) {
-    return Object.prototype.hasOwnProperty.call(device || {}, field);
+    return Object.hasOwn(device || {}, field);
 }
 
 function normalizeDeviceOfflineSince(device, existingDevice) {
@@ -636,7 +636,7 @@ function preserveExistingDeviceConfiguration(device, existingDevice) {
     } else if (hasDeviceData(existingDevice.service_config) && hasDeviceData(device.service_config)) {
         device.service_config = { ...existingDevice.service_config, ...device.service_config };
     }
-    if (typeof device.is_provisioned === 'undefined' && typeof existingDevice.is_provisioned !== 'undefined') {
+    if (device.is_provisioned === undefined && existingDevice.is_provisioned !== undefined) {
         device.is_provisioned = existingDevice.is_provisioned;
     }
 }
@@ -739,7 +739,7 @@ function normalizeRealtimeDevice(device, existingDevice) {
     }
     normalizeDeviceResetConfig(device);
     normalizeDeviceNtripStatus(device, existingDevice);
-    if (typeof device.is_synced === 'undefined') device.is_synced = true;
+    if (device.is_synced === undefined) device.is_synced = true;
 }
 
 function mergeRealtimeDevice(device, existingDevice, deviceMap) {
@@ -995,7 +995,7 @@ async function handleConfigureChip(serial, payload) {
             serial,
             base_config: {
                 ...existingBase,
-                ...(payload?.params || {}),
+                ...payload?.params,
                 gnss_options: payload?.params?.gnss_options || existingBase.gnss_options,
                 ...(payload?.auto_cors?.source_mode ? {auto_cors_source_mode: payload.auto_cors.source_mode} : {}),
                 sensor_type: payload?.sensor_type,
@@ -1069,7 +1069,7 @@ async function handleConfigureService(serial, payload) {
         // including when delivery fails, so old telemetry cannot undo the edit.
         const current = globalState.devices.find(device => device.serial === serial);
         const savedConfig = result.service_config || window.CorsDashboardShared.removeServiceServers(
-            { ...(current?.service_config || {}), ...payload }, payload.removed_servers || []);
+            { ...current?.service_config, ...payload }, payload.removed_servers || []);
         delete savedConfig.removed_servers;
         if (current) current.service_config = savedConfig;
         const currentPolicy = current?.server_config_lock;
@@ -1110,7 +1110,9 @@ async function handleLockDevice(serial) {
         label.classList.add('form-switch');
         const text = document.createElement('span');
         const title = document.createElement('strong'); title.className = 'd-block'; title.textContent = `Khoá Server ${sid}`;
-        const host = document.createElement('small'); host.className = 'text-secondary'; host.textContent = config[`serverhost${sid}`] ? `${config[`serverhost${sid}`]}:${config[`port${sid}`] || '—'}` : 'Chưa cấu hình host/cổng';
+        const serverHost = config[`serverhost${sid}`];
+        const serverPort = config[`port${sid}`];
+        const host = document.createElement('small'); host.className = 'text-secondary'; host.textContent = serverHost ? `${serverHost}:${serverPort || '—'}` : 'Chưa cấu hình host/cổng';
         text.append(title, host); label.append(checkbox, text); rows.append(label);
     }
     document.body.append(modal);
@@ -1767,13 +1769,12 @@ function initializeAuthenticatedRoute(currentPath) {
     } else if (currentPath.startsWith('/blog')) {
         switchView('blog');
         dismissAppPreloader();
-        return false;
+        return '';
     } else if (currentPath === '/api/docs') {
         switchView('api-docs');
         dismissAppPreloader();
-        return false;
+        return '';
     } else if (selectDeviceFromDashboardQuery()) {
-        initialView = 'dashboard';
     } else if (window.location.search.includes('view=map')) {
         initialView = 'map';
         switchView('map');
@@ -1800,7 +1801,7 @@ async function initializeAuthenticatedApp(currentPath) {
     connectWebSocket();
 
     const initialView = initializeAuthenticatedRoute(currentPath);
-    if (initialView === false) return;
+    if (!initialView) return;
     window.renderBlog = (slug = null) => {
         if (window.blogRoot) renderReactComponent(window.blogRoot, window.BlogSystem, {slug}, 'Blog component is not loaded');
     };

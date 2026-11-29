@@ -40,7 +40,7 @@ export const createDefaultServiceFormState = () => ({...DEFAULT_SERVICE_FORM_STA
 
 export function getCasterIds(config) {
     return [...new Set([1, 2, ...Object.keys(config).map(key => {
-        const match = key.match(/^server(\d+)_enabled$|^serverhost(\d+)$/);
+        const match = /^server(\d+)_enabled$|^serverhost(\d+)$/.exec(key);
         return match ? Number(match[1] || match[2]) : 0;
     }).filter(id => Number.isSafeInteger(id) && id > 0)])].sort((a, b) => a - b);
 }

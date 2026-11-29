@@ -5,7 +5,7 @@
 
     function splitTokens(value) {
         return String(value || '')
-            .split(/[;,\s\n]+/)
+            .split(/[;,\s]+/)
             .map(item => item.trim())
             .filter(Boolean);
     }

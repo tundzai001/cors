@@ -104,8 +104,8 @@
         return String(value || '')
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
-            .replace(/\u0111/g, 'd')
-            .replace(/\u0110/g, 'D')
+            .replaceAll('đ', 'd')
+            .replaceAll('Đ', 'D')
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, ' ')
             .trim();
@@ -130,7 +130,7 @@
             /(?<![\d.-])(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/
         ];
         for (const pattern of patterns) {
-            const match = decoded.match(pattern);
+            const match = pattern.exec(decoded);
             if (!match) continue;
             const lat = Number(match[1]);
             const lon = Number(match[2]);

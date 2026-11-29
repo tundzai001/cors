@@ -2,9 +2,9 @@
     'use strict';
     function normalizeAngleInput(value, axis) {
         if (!['lat', 'lon'].includes(axis)) throw new Error('Trục tọa độ không hợp lệ.');
-        let text = String(value).trim().toUpperCase().replace(/−/g, '-').replace(/,/g, '.');
-        const prefix = text.match(/^([NSEW])\s*/);
-        const suffix = text.match(/([NSEW])$/);
+        let text = String(value).trim().toUpperCase().replaceAll('−', '-').replaceAll(',', '.');
+        const prefix = /^([NSEW])\s*/.exec(text);
+        const suffix = /([NSEW])$/.exec(text);
         if (prefix && suffix) throw new Error('Chỉ ghi hướng N/S/E/W một lần.');
         const direction = prefix?.[1] || suffix?.[1];
         if (direction && !(axis === 'lat' ? 'NS' : 'EW').includes(direction)) {

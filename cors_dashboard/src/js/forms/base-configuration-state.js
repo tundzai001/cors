@@ -253,7 +253,7 @@ function restoreBaseGnssOptions(options, setters) {
         setters.setConstellations(previous => ({
             ...previous,
             ...Object.fromEntries(Object.entries(options.constellations)
-                .filter(([key]) => Object.prototype.hasOwnProperty.call(previous, key))
+                .filter(([key]) => Object.hasOwn(previous, key))
                 .map(([key, value]) => [key, !!value])),
         }));
     }

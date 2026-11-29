@@ -838,7 +838,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (unblockDevBtn) {
             const did = unblockDevBtn.dataset.deviceId;
             handleUnblockDevice(did).catch(error => console.error('handleUnblockDevice failed:', error));
-            return;
         }
     });
 

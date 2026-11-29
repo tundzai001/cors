@@ -283,7 +283,7 @@ const ParticleField = () => {
             if (mouse.x !== null && mouse.y !== null) {
                 const dx = particle.x - mouse.x;
                 const dy = particle.y - mouse.y;
-                const distance = Math.sqrt(dx * dx + dy * dy);
+                const distance = Math.hypot(dx, dy);
                 if (distance < mouse.radius) {
                     const force = (mouse.radius - distance) / mouse.radius;
                     const angle = Math.atan2(dy, dx);
@@ -293,7 +293,7 @@ const ParticleField = () => {
             }
             particle.vx = particle.vx * 0.98 + (Math.random() - 0.5) * 0.015;
             particle.vy = particle.vy * 0.98 + (Math.random() - 0.5) * 0.015;
-            const speed = Math.sqrt(particle.vx * particle.vx + particle.vy * particle.vy);
+            const speed = Math.hypot(particle.vx, particle.vy);
             if (speed > 0.7) {
                 particle.vx = particle.vx / speed * 0.7;
                 particle.vy = particle.vy / speed * 0.7;
@@ -1014,7 +1014,7 @@ const HeroThreeScene = () => {
                 line.material.dispose();
             });
             if (renderer.domElement?.parentNode) {
-                renderer.domElement.parentNode.removeChild(renderer.domElement);
+                renderer.domElement.remove();
             }
         };
     }, []);
@@ -1379,7 +1379,7 @@ const useCounter = (targetStr, duration = 1600) => {
             
             // Generate scramble string
             const currentScramble = chars.map((char, index) => {
-                if (/[^0-9]/.test(char)) return char; // Preserve dots, plus, percentages, etc.
+                if (/\D/.test(char)) return char; // Preserve dots, plus, percentages, etc.
                 
                 // Digits settle from left to right
                 const threshold = (index / length) * 0.7;
@@ -1387,7 +1387,7 @@ const useCounter = (targetStr, duration = 1600) => {
                     return char;
                 }
                 
-                return Math.floor(Math.random() * 10);
+                return String(Math.floor(Math.random() * 10));
             }).join('');
             
             if (!isCancelled) {
@@ -1439,7 +1439,7 @@ function setupCinematicHero() {
         const compactMap = window.innerWidth <= 991;
         const getMapTarget = (axis) => {
             const slot = document.querySelector('.network-map-slot');
-            if (!slot || !mapWrapper) return 0;
+            if (!slot) return 0;
             const slotRect = slot.getBoundingClientRect();
             const mapRect = mapWrapper.getBoundingClientRect();
             const slotCenterX = slotRect.left + window.scrollX + slotRect.width / 2;
@@ -2206,8 +2206,8 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     const stationTotal = Number(networkSummary?.total_stations || devices.length || 0);
     const visibleStationTotal = devices.length || 0;
     const animStations = useCounter(stationTotal);
-    const activeStatuses = ['online', 'sleep', 'streaming', 'starting'];
-    const onlineCount = Number(networkSummary?.active_stations || devices.filter(d => activeStatuses.includes(d.status)).length);
+    const activeStatuses = new Set(['online', 'sleep', 'streaming', 'starting']);
+    const onlineCount = Number(networkSummary?.active_stations || devices.filter(d => activeStatuses.has(d.status)).length);
     const animOnline = useCounter(onlineCount);
     
     // Unique provinces/cities
@@ -2432,7 +2432,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                     },
                         devices.slice(0, 15).map((d, idx) => {
                             const st = d.status || 'offline';
-                            const isActive = activeStatuses.includes(st);
+                            const isActive = activeStatuses.has(st);
                             const sats = d.system_info?.satellites || 0;
                             const lat = d.system_info?.latency || 0;
                             const dotColor = isActive ? '#51cf66' : '#dc3545';
@@ -2710,7 +2710,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
             React.createElement('div', { className: 'station-directory-grid row g-2', style: { maxHeight: '320px', overflowY: 'auto' } },
                 devices.map((d, idx) => {
                     const st = d.status || 'offline';
-                    const isActive = activeStatuses.includes(st);
+                    const isActive = activeStatuses.has(st);
                     const dotColor = isActive ? '#51cf66' : '#dc3545';
                     return React.createElement('div', { key: d.serial || idx, className: 'col-lg-3 col-md-4 col-6' },
                         React.createElement('a', { href: `/station/${encodeURIComponent(toStationSlug(d.name || d.serial))}`, className: 'station-dir-item' },
