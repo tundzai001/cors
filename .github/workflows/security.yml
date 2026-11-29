@@ -66,6 +66,8 @@ jobs:
             echo '::error::Add SONAR_TOKEN as a repository Actions secret, then rerun this job.'
             exit 1
           fi
+      - name: Run frontend security regression tests
+        run: node --test cors_dashboard/tests/frontend/*.test.js
       - name: Run backend regression tests with coverage
         working-directory: cors_dashboard/backend
         env:
