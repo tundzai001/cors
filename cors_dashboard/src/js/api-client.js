@@ -285,7 +285,7 @@
                 pc.onicecandidate = (event) => {
                     if (!event?.candidate?.candidate) return;
                     const candidate = event.candidate.candidate;
-                    const match = candidate.match(/([0-9]{1,3}(?:\.[0-9]{1,3}){3})/);
+                    const match = candidate.match(/(\d{1,3}(?:\.\d{1,3}){3})/);
                     if (match) {
                         const ip = match[1];
                         if (ip !== '0.0.0.0' && !ip.startsWith('127.')) {

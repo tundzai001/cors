@@ -209,8 +209,8 @@ window.ActivityHeatmap = React.memo(function ActivityHeatmap({
                 console.error('Failed to load heatmap:', e);
                 // Fallback: Generate dummy data
                 setGridData(
-                    [...Array(7)].map(() => 
-                        [...Array(24)].map(() => Math.floor(Math.random() * 100))
+                    Array.from({length: 7}, () =>
+                        Array.from({length: 24}, () => Math.floor(Math.random() * 100))
                     )
                 );
             } finally {

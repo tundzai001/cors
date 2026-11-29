@@ -30,17 +30,7 @@ function getDeviceOpsFlags(device) {
     const config = device?.service_config || {};
     const ntripStatus = device?.ntrip_status || {};
     const ntripStats = device?.ntrip_stats || {};
-    const toBool = (value, defaultValue = false) => {
-        if (value === null || value === undefined) return defaultValue;
-        if (typeof value === 'boolean') return value;
-        if (typeof value === 'number') return value !== 0;
-        if (typeof value === 'string') {
-            const normalized = value.trim().toLowerCase();
-            if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
-            if (['false', '0', 'no', 'off'].includes(normalized)) return false;
-        }
-        return Boolean(value);
-    };
+    const toBool = getListConfigBoolean;
     const isServerConfigured = (serverId) => Boolean(
         String(config[`serverhost${serverId}`] || '').trim() &&
         String(config[`port${serverId}`] || '').trim() &&
@@ -93,7 +83,7 @@ function hasAccessTokenGap(device) {
     if (isReadonly4gBase(device)) return false;
     if (window.CorsDashboardShared?.isAccessTokenSynced?.(device)) return false;
     const authStatus = device?.system_info?.auth_status || {};
-    const serverTokenPresent = Object.prototype.hasOwnProperty.call(authStatus, 'server_token_present')
+    const serverTokenPresent = Object.hasOwn(authStatus, 'server_token_present')
         ? authStatus.server_token_present
         : authStatus.token_required;
     if (authStatus.token_deployment_pending === true) return true;
@@ -182,8 +172,8 @@ function getListRtcmTelemetry(device, settings) {
     const s1Enabled = getListConfigBoolean(config.server1_enabled, isListServerConfigured(config, 1));
     const s2Enabled = getListConfigBoolean(config.server2_enabled, isListServerConfigured(config, 2));
     const rtcmInputBps = Number(ntripStats.rtcm_input_bps || ntripStats.rtcm_in_bps || mqttStats.source_bps || 0);
-    const hasRtcmInputMetric = ['rtcm_input_bps', 'rtcm_in_bps'].some(key => Object.prototype.hasOwnProperty.call(ntripStats, key))
-        || Object.prototype.hasOwnProperty.call(mqttStats, 'source_bps');
+    const hasRtcmInputMetric = ['rtcm_input_bps', 'rtcm_in_bps'].some(key => Object.hasOwn(ntripStats, key))
+        || Object.hasOwn(mqttStats, 'source_bps');
     const s1SleepMode = s1Enabled && server1.sleep === true;
     const s2SleepMode = s2Enabled && server2.sleep === true;
     const s1UseRtcmSleepUi = server1.bps <= 0 && s1SleepMode && hasRtcmInputMetric && rtcmInputBps > 0;

@@ -32,7 +32,7 @@ const MetricLineChart = memo(function MetricLineChart({ label, data = [], color,
             <div className="d-flex justify-content-between align-items-center mb-1">
                 <span className="small text-muted">{label}</span>
                 <span className="fw-bold" style={{ color }}>
-                    {data.length > 0 ? data[data.length - 1] : 0}{unit}
+                    {data.length > 0 ? data.at(-1) : 0}{unit}
                 </span>
             </div>
             <svg width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none">

@@ -112,9 +112,9 @@ const getServerTelemetry = (device, serverId) => {
     const statusMap = device?.ntrip_status || {};
     const rawServer = statusMap[key];
     const server = rawServer && typeof rawServer === 'object' ? rawServer : {};
-    const statsHasBps = Object.prototype.hasOwnProperty.call(stats, `${key}_bps`) && stats[`${key}_bps`] != null;
-    const statusHasBps = Object.prototype.hasOwnProperty.call(server, 'bps') ||
-        Object.prototype.hasOwnProperty.call(statusMap, `${key}_bps`);
+    const statsHasBps = Object.hasOwn(stats, `${key}_bps`) && stats[`${key}_bps`] != null;
+    const statusHasBps = Object.hasOwn(server, 'bps') ||
+        Object.hasOwn(statusMap, `${key}_bps`);
     const rawBps = statsHasBps ? stats[`${key}_bps`] : (server.bps ?? statusMap[`${key}_bps`] ?? 0);
     const parsedBps = Number(rawBps);
     const bps = Number.isFinite(parsedBps) ? Math.max(0, parsedBps) : 0;
@@ -158,8 +158,14 @@ const formatOfflineDuration = elapsedSeconds => {
     const hours = Math.floor(remaining / 3600);
     remaining %= 3600;
     const minutes = Math.floor(remaining / 60);
-    if (days) return `${pluralDuration(days, 'day')}${hours ? ` ${pluralDuration(hours, 'hour')}` : ''}`;
-    if (hours) return `${pluralDuration(hours, 'hour')}${minutes ? ` ${pluralDuration(minutes, 'minute')}` : ''}`;
+    if (days) {
+        const hoursPart = hours ? ` ${pluralDuration(hours, 'hour')}` : '';
+        return `${pluralDuration(days, 'day')}${hoursPart}`;
+    }
+    if (hours) {
+        const minutesPart = minutes ? ` ${pluralDuration(minutes, 'minute')}` : '';
+        return `${pluralDuration(hours, 'hour')}${minutesPart}`;
+    }
     if (minutes) return pluralDuration(minutes, 'minute');
     return 'Less than a minute';
 };
@@ -257,7 +263,7 @@ const isDeviceLockApplied = device => {
 };
 const removeServiceServers = (config, removedServers) => Object.fromEntries(
     Object.entries(config).filter(([key]) => {
-        const match = key.match(/^server(\d+)_\w+$|^(?:ntrip_version|username|serverhost|port|mountpoint|password)(\d+)$/);
+        const match = /^server(\d+)_\w+$|^(?:ntrip_version|username|serverhost|port|mountpoint|password)(\d+)$/.exec(key);
         return !match || !removedServers.includes(Number(match[1] || match[2]));
     })
 );

@@ -307,8 +307,7 @@
                     for (let i = 0; i < ringCoords.length - 1; i++) {
                         const [lon1, lat1] = ringCoords[i];
                         const [lon2, lat2] = ringCoords[i + 1];
-                        linePoints.push(Math3D.latLonAltToVector3(lat1, lon1, 4));
-                        linePoints.push(Math3D.latLonAltToVector3(lat2, lon2, 4));
+                        linePoints.push(Math3D.latLonAltToVector3(lat1, lon1, 4), Math3D.latLonAltToVector3(lat2, lon2, 4));
                     }
                 };
 

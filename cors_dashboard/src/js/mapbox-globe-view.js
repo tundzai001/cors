@@ -553,7 +553,7 @@
         findNearest(lat, lon, label) {
             const rows = this.stations.map(item => ({ ...item, distance: window.StationsMapUtils.getDistanceMeters(lat, lon, item.coords.lat, item.coords.lon) }));
             const available = row => ['online', 'streaming', 'sleep'].includes(row.status) || Number(row.traffic?.bps) > 0;
-            const nearest = [rows.filter(available), rows.filter(row => !available(row))].map(items => items.sort((a, b) => a.distance - b.distance)[0]).filter(Boolean);
+            const nearest = [rows.filter(available), rows.filter(row => !available(row))].map(items => items.toSorted((a, b) => a.distance - b.distance)[0]).filter(Boolean);
             const origin = [lon, lat];
             this._data('cors-search', [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: origin } }, ...nearest.map(row => ({ type: 'Feature', properties: { color: available(row) ? '#22c55e' : '#ef4444' }, geometry: { type: 'LineString', coordinates: [origin, [row.coords.lon, row.coords.lat]] } }))]);
             this._fit([origin, ...nearest.map(row => [row.coords.lon, row.coords.lat])]);

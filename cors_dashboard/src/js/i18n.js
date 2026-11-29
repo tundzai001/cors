@@ -1510,12 +1510,12 @@
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+điểm\s+vị trí(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} position point${Number(count) === 1 ? '' : 's'}`);
             result = result.replace(/^Từ ngày$/iu, 'From').replace(/^Đến ngày$/iu, 'To');
             result = result.replace(/(^|[^\p{L}\p{N}])còn\s+(\d+)\s+ngày(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} days remaining`);
-            result = result.replace(/KHỞI ĐỘNG LẠI/g, 'RESTARTING');
+            result = result.replaceAll('KHỞI ĐỘNG LẠI', 'RESTARTING');
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+trực tuyến\s+·\s+([0-9,]{1,32})\s+ngoại tuyến\s+·\s+([0-9,]{1,32})\s+chưa đồng bộ(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, online, offline, unsynced) => `${prefix}${online} online · ${offline} offline · ${unsynced} unsynced`);
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+hoạt động\s+·\s+([0-9,]{1,32})\s+sắp hết hạn\s+·\s+([0-9,]{1,32})\s+bị khóa(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, active, expiring, blocked) => `${prefix}${active} active · ${expiring} expiring soon · ${blocked} blocked`);
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+nghiêm trọng\s+·\s+([0-9,]{1,32})\s+cảnh báo(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, critical, warnings) => `${prefix}${critical} critical · ${warnings} warnings`);
-            result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+máy chủ caster(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} Caster ${Number(count.replace(/,/g, '')) === 1 ? 'server' : 'servers'}`);
-            result = result.replace(/(^|[^\p{L}\p{N}])Đã gia hạn\s+([0-9,]{1,32})\s+Rover(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} Rover${Number(count.replace(/,/g, '')) === 1 ? '' : 's'} renewed`);
+            result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+máy chủ caster(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} Caster ${Number(count.replaceAll(',', '')) === 1 ? 'server' : 'servers'}`);
+            result = result.replace(/(^|[^\p{L}\p{N}])Đã gia hạn\s+([0-9,]{1,32})\s+Rover(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} Rover${Number(count.replaceAll(',', '')) === 1 ? '' : 's'} renewed`);
             result = result.replace(/(^|[^\p{L}\p{N}])Đã tải\s+(\d+)\s+mountpoint từ Base\.(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}Loaded ${count} mountpoint${Number(count) === 1 ? '' : 's'} from Base.`);
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+mountpoint đã tải\.\s*Chọn đúng MP rồi mới áp dụng Auto Base\.(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} mountpoint${Number(count) === 1 ? '' : 's'} loaded. Select the correct mountpoint before applying Auto Base.`);
             result = result.replace(/(^|[^\p{L}\p{N}])Cập nhật\s+(\d{1,2}:\d{2}(?::\d{2})?)(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, time) => `${prefix}Updated at ${time}`);
@@ -1530,7 +1530,7 @@
                 return `Thiết bị '${protect(deviceName)}' đã bị xóa khỏi danh sách bởi ${protect(actor)}`;
             });
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+days\s+remaining(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}Còn ${count} ngày`);
-            result = result.replace(/RESTARTING/g, 'KHỞI ĐỘNG LẠI');
+            result = result.replaceAll('RESTARTING', 'KHỞI ĐỘNG LẠI');
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+online\s+·\s+([0-9,]{1,32})\s+offline\s+·\s+([0-9,]{1,32})\s+unsynced(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, online, offline, unsynced) => `${prefix}${online} trực tuyến · ${offline} ngoại tuyến · ${unsynced} chưa đồng bộ`);
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+active\s+·\s+([0-9,]{1,32})\s+expiring soon\s+·\s+([0-9,]{1,32})\s+blocked(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, active, expiring, blocked) => `${prefix}${active} hoạt động · ${expiring} sắp hết hạn · ${blocked} bị khóa`);
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+critical\s+·\s+([0-9,]{1,32})\s+warnings(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, critical, warnings) => `${prefix}${critical} nghiêm trọng · ${warnings} cảnh báo`);
@@ -1561,7 +1561,7 @@
         const preferences = Array.isArray(navigator.languages) && navigator.languages.length
             ? navigator.languages
             : [navigator.language || ''];
-        const tags = preferences.map(preference => String(preference).replace(/_/g, '-').toLowerCase());
+        const tags = preferences.map(preference => String(preference).replaceAll('_', '-').toLowerCase());
         if (tags.some(tag => tag.split('-').includes('vn'))) return 'vi';
         try {
             if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Ho_Chi_Minh') return 'vi';
@@ -1688,7 +1688,7 @@
             languageButton.className = 'app-language-switcher';
             languageButton.setAttribute('role', 'group');
             languageButton.innerHTML = '<button type="button" class="app-language-option" data-language="vi"><img src="/assets/img/Flag_of_Vietnam.svg" alt=""><span>VI</span></button><button type="button" class="app-language-option" data-language="en"><img src="/assets/img/flags/us.jpg" alt=""><span>EN</span></button>';
-            languageButton.setAttribute('data-no-translate', '');
+            languageButton.dataset.noTranslate = '';
             languageButton.querySelectorAll('[data-language]').forEach(option => {
                 option.addEventListener('click', () => setLanguage(option.dataset.language, true));
             });

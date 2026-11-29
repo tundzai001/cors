@@ -447,7 +447,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('password').placeholder = 'Leave blank to keep current';
         modalTitle.textContent = `Edit user: ${user.username}`;
 
-        const extraMps = String(user.extra_mountpoints || '').split(/[;,\s\n]+/).map(v => v.trim()).filter(Boolean);
+        const extraMps = String(user.extra_mountpoints || '').split(/[;,\s]+/).map(v => v.trim()).filter(Boolean);
         
         const {assignedSerials, viewSerials} = getUserDeviceAssignments(user, userDevices);
         

@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (pending) pending.reveal.open = false;
     }
     function lockRevealedKeys() {
-        for (const lock of [...revealedLocks]) lock();
+        for (const lock of revealedLocks) lock();
     }
     document.getElementById('cancel-reveal').addEventListener('click', cancelReveal);
     revealDialog.addEventListener('cancel', event => { event.preventDefault(); cancelReveal(); });
@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         descriptions.replaceChildren();
         for (const name of ['serial', ...key.data_fields]) {
             if (name !== 'serial') example[name] = sample[name];
-            const term = document.createElement('dt'); term.textContent = name; term.setAttribute('data-no-translate', '');
+            const term = document.createElement('dt'); term.textContent = name; term.dataset.noTranslate = '';
             const description = document.createElement('dd'); description.textContent = name === 'serial' ? 'Mã định danh trạm, luôn có trong JSON.' : `${fields[name][0]}: ${fields[name][1]}`;
             descriptions.append(term, description);
         }
@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const text = document.createElement('span');
         text.className = 'form-check-label';
         text.textContent = label;
-        if (detail) { text.setAttribute('data-no-translate', ''); const sub = document.createElement('small'); sub.textContent = detail; text.append(sub); }
+        if (detail) { text.dataset.noTranslate = ''; const sub = document.createElement('small'); sub.textContent = detail; text.append(sub); }
         wrap.append(input, text);
         container.append(wrap);
         return input;
@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const reveal = document.createElement('details'); reveal.className = 'ak-row-token';
         const toggle = document.createElement('summary'); toggle.textContent = 'Hiển thị key';
         const group = document.createElement('div'); group.className = 'input-group';
-        const input = document.createElement('input'); input.className = 'form-control font-monospace'; input.setAttribute('aria-label', `API key ${key.name}`); input.setAttribute('data-no-translate', ''); input.autocomplete = 'off'; input.spellcheck = false;
+        const input = document.createElement('input'); input.className = 'form-control font-monospace'; input.setAttribute('aria-label', `API key ${key.name}`); input.dataset.noTranslate = ''; input.autocomplete = 'off'; input.spellcheck = false;
         const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-outline-secondary'; copy.textContent = 'Sao chép'; copy.disabled = true;
         const save = document.createElement('button'); save.type = 'button'; save.className = 'btn btn-outline-secondary'; save.textContent = 'Lưu key';
         const note = document.createElement('small'); note.className = 'ak-subtext';
@@ -216,7 +216,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             countdown = setInterval(updateCountdown, 1000);
         };
         const confirmReveal = () => {
-            if (!reveal.open) { if (deadline) lock(); return; }
+            if (!reveal.open) {
+                if (deadline) lock();
+                return;
+            }
             if (!saved || deadline) return;
             pendingReveal = {key, reveal, displayToken};
             revealPassword.value = ''; revealPassword.type = 'password';
@@ -252,7 +255,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function renderKeyIdentity(key, row) {
-        const name = document.createElement('span'); name.className = 'ak-key-name'; name.setAttribute('data-no-translate', ''); name.textContent = key.name;
+        const name = document.createElement('span'); name.className = 'ak-key-name'; name.dataset.noTranslate = ''; name.textContent = key.name;
         const subtitle = document.createElement('span'); subtitle.className = 'ak-subtext'; subtitle.textContent = key.edit_config ? 'Đọc dữ liệu & sửa cấu hình' : 'Chỉ đọc dữ liệu';
         const identity = row.insertCell(); identity.append(name, subtitle);
         if (!key.revoked_at) createTokenReveal(key, identity);

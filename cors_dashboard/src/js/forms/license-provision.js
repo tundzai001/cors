@@ -21,7 +21,7 @@ const LicenseForm = memo(function LicenseForm({ device, currentUser = {}, onDepl
     const authStatus = device?.system_info?.auth_status || {};
     const licenseBypass = authStatus.license_bypass === true || device?.system_info?.auth_license_bypass === true;
     const canManageLicense = currentUser?.role === 'admin';
-    const serverTokenPresent = Object.prototype.hasOwnProperty.call(authStatus, 'server_token_present')
+    const serverTokenPresent = Object.hasOwn(authStatus, 'server_token_present')
         ? authStatus.server_token_present
         : authStatus.token_required;
     const agentTokenPresent = authStatus.agent_token_present === true;

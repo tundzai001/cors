@@ -122,7 +122,7 @@ const RoverManagementPanel = memo(function RoverManagementPanel({ device }) {
 
         // Validation ký tự đặc biệt (QUAN TRỌNG CHO CASTER)
         // Chỉ cho phép chữ cái (a-z, A-Z), số (0-9) và gạch dưới (_)
-        const validUsernameRegex = /^[a-zA-Z0-9_]+$/;
+        const validUsernameRegex = /^\w+$/;
         if (!validUsernameRegex.test(newUsername)) {
             return window.showError("Tên đăng nhập chỉ được chứa chữ cái không dấu, số và dấu gạch dưới (_). Không dùng khoảng trắng hoặc ký tự đặc biệt.");
         }
@@ -1192,8 +1192,9 @@ function DetailsPanelName({device, role, canEdit, isEditingName, setIsEditingNam
 function DetailsPanelStatusBadges({device, isReadonly4g, canEdit, displayStatusKey, staleOffline, lifecycleStatus, isDeviceLocked, lockedServers, lockApplied}) {
     const syncErrorText = device.sync_errors ? device.sync_errors.join('\n') : 'Đang chờ dữ liệu...';
     const lockAppliedSuffix = lockApplied ? '' : ' · Chờ áp dụng';
+    const lockedServerNames = lockedServers.map(serverId => `S${serverId}`).join(', ');
     const lockedServerLabel = lockedServers.length
-        ? `Khoá ${lockedServers.map(serverId => `S${serverId}`).join(', ')}${lockAppliedSuffix}`
+        ? `Khoá ${lockedServerNames}${lockAppliedSuffix}`
         : 'Khoá toàn trạm';
     return <div className="d-flex align-items-center">
         {(isReadonly4g || device.is_lte) && <span className="badge bg-primary me-2" title="Trạm kết nối qua 4G/LTE">
@@ -1399,13 +1400,13 @@ function getDetailsPanelAccess(device, currentUser) {
         tokenConfirmed: window.CorsDashboardShared?.isAccessTokenSynced?.(device) === true,
         authStatus,
         licenseBypass: isReadonly4g || authStatus.license_bypass === true || device?.system_info?.auth_license_bypass === true,
-        serverTokenPresent: Object.prototype.hasOwnProperty.call(authStatus, 'server_token_present')
+        serverTokenPresent: Object.hasOwn(authStatus, 'server_token_present')
             ? authStatus.server_token_present : authStatus.token_required,
         tokenCheckAvailable: authStatus.token_check_available !== false,
         hasAuthTokenState: [
             'server_token_present', 'token_required', 'token_synced', 'agent_token_present',
             'needs_token_deploy', 'token_deployment_pending',
-        ].some(key => Object.prototype.hasOwnProperty.call(authStatus, key)),
+        ].some(key => Object.hasOwn(authStatus, key)),
     };
 }
 

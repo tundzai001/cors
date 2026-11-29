@@ -13,7 +13,7 @@
     }
     function validate(coords) {
         const values = coords && Object.fromEntries(['lat', 'lon', 'alt'].map(key => [key, decimal10(coords[key])]));
-        if (!values || Object.values(values).some(value => value === null) ||
+        if (!values || Object.values(values).includes(null) ||
             Math.abs(Number(String(coords.lat).replace(',', '.'))) > 90 || Math.abs(Number(String(coords.lon).replace(',', '.'))) > 180) {
             throw new Error('Tọa độ sao chép thiếu hoặc không hợp lệ. Cần đủ vĩ độ, kinh độ và độ cao h.');
         }

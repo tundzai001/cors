@@ -198,7 +198,7 @@
             const inputs = [...row.querySelectorAll('input')];
             const values = inputs.map(input => input.value.trim());
             const point = values[2] === '' ? values.slice(0, 2) : values;
-            if (point.some(v => v === '')) throw new Error(`Điểm ${index + 1}: nhập đủ tọa độ hợp lệ.`);
+            if (point.includes('')) throw new Error(`Điểm ${index + 1}: nhập đủ tọa độ hợp lệ.`);
             if (sides.some(s => format(s) === 'geocentric') && point.length !== 3) throw new Error('Chuyển XYZ địa tâm cần đủ tọa độ và độ cao h.');
             if (dimensions && dimensions !== point.length) throw new Error('Nhập độ cao cho tất cả các điểm, hoặc bỏ trống độ cao cho tất cả.');
             dimensions = point.length;
@@ -249,7 +249,8 @@
         const pair = geographic && data.points.length === 1
             ? ` · Vĩ độ, kinh độ: ${data.points[0][0].toFixed(6)}, ${data.points[0][1].toFixed(6)}` : '';
         $('result-summary').textContent = `${data.points.length} điểm · ${$('source-datum').selectedOptions[0].textContent} sang ${$('target-datum').selectedOptions[0].textContent} · ${data.dimensions === 3 ? 'Có chuyển độ cao' : 'Chỉ tọa độ ngang'}${pair}`;
-        $('accuracy').textContent = `${data.accuracy_m == null ? '' : `Sai số công bố của phép đổi datum: ${data.accuracy_m} m; không phải độ chính xác điểm đo. `}${data.note}`;
+        const accuracyNotice = data.accuracy_m == null ? '' : `Sai số công bố của phép đổi datum: ${data.accuracy_m} m; không phải độ chính xác điểm đo. `;
+        $('accuracy').textContent = `${accuracyNotice}${data.note}`;
         $('result').hidden = false; status(`Đã chuyển đổi ${data.points.length} điểm.`);
     }
     function focusCoordinateSelection(side) {

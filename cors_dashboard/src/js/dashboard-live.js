@@ -79,7 +79,7 @@ function getDashboardPosition(device, data) {
 function decodeReceiverSatellites(snapshot, now, age) {
     try {
         const raw = atob(snapshot.payload_b64);
-        const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+        const bytes = Uint8Array.from(raw, c => c.codePointAt(0));
         if (bytes.length < 8 || bytes[4] !== 1 || bytes[5] > 128 || bytes.length !== 8 + bytes[5] * 12) return null;
         const view = new DataView(bytes.buffer), seen = new Set(), satellites = [];
         const systems = ['us', 'sb', 'eu', 'cn', 'im', 'jp', 'ru', 'in'];
@@ -218,7 +218,7 @@ function getRfDiagnostic(device, field, live = true, now = Date.now() / 1000) {
     const age = snapshot.age_seconds + (Number.isFinite(received) ? Math.max(0, now - received) : 0);
     if (!Number.isFinite(age) || age < 0 || age > 45) return null;
     try {
-        const bytes = Uint8Array.from(atob(snapshot.payload_b64), c => c.charCodeAt(0));
+        const bytes = Uint8Array.from(atob(snapshot.payload_b64), c => c.codePointAt(0));
         const stride = spectrum ? 272 : 24;
         if (bytes.length < 4 || bytes[0] !== 0 || bytes[1] < 1 || bytes[1] > 4
             || bytes.length !== 4 + bytes[1] * stride) return null;
@@ -250,7 +250,7 @@ function getSecurityDiagnostic(device, field = 'gnss_security', live = true, now
     if (raw.error) return {error:String(raw.error).slice(0,160),age_seconds:age};
     if (typeof raw.payload_b64 !== 'string' || raw.payload_b64.length > (log ? 184 : 92)) return null;
     try {
-        const bytes = Uint8Array.from(atob(raw.payload_b64), c=>c.charCodeAt(0)), view = new DataView(bytes.buffer);
+        const bytes = Uint8Array.from(atob(raw.payload_b64), c=>c.codePointAt(0)), view = new DataView(bytes.buffer);
         if (log) {
             if (bytes.length < 8 || bytes[0] !== 1 || bytes[1] > 16 || bytes.length !== 8 + bytes[1]*8) return null;
             return {age_seconds:age,events:Array.from({length:bytes[1]},(_,i)=>{const o=8+i*8;return {elapsed_seconds:view.getUint32(o,true),detection:bytes[o+4],event:bytes[o+5]};})};
@@ -2187,7 +2187,6 @@ const DashboardPanel = memo(function DashboardPanel({ device, nmeaData }) {
             accUnit = "cm";
         } else {
             accDisplayValue = acc.toFixed(2);
-            accUnit = "m";
         }
 
         if (acc < 0.02) accColor = "#51cf66";

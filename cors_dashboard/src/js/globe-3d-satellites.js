@@ -932,7 +932,7 @@
             // Allow clicking any tracked satellite chip to immediately switch to its 3D orbit!
             this.detailCardEl.querySelectorAll('.tracked-sat-chip').forEach(chip => {
                 chip.onclick = (e) => {
-                    const key = e.currentTarget.getAttribute('data-sat-key');
+                    const key = e.currentTarget.dataset.satKey;
                     const satRec = this.satelliteMeshes.get(key);
                     if (satRec) {
                         this.openSatelliteCard(satRec.satItem, satRec.mesh);
@@ -963,7 +963,7 @@
             this.statusEl.remove();
             this.selectedLabelEl.remove();
             if (this.detailCardEl?.parentNode) {
-                this.detailCardEl.parentNode.removeChild(this.detailCardEl);
+                this.detailCardEl.remove();
                 this.detailCardEl = null;
             }
         }

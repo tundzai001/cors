@@ -149,7 +149,7 @@ const ServiceConfigForm = memo(function ServiceConfigForm({ device, currentUser 
     const hostsLocked = lockedServers.length > 0;
     const lockApplied = window.CorsDashboardShared.isDeviceLockApplied(device);
     const blockedServer = sid => lockedServers.includes(sid);
-    const lockedInput = name => !isAdmin && hostsLocked && Object.prototype.hasOwnProperty.call(hostPolicy, name);
+    const lockedInput = name => !isAdmin && hostsLocked && Object.hasOwn(hostPolicy, name);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isFormDirty, setIsFormDirty] = useState(false);

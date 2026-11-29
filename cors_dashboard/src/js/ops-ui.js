@@ -15,7 +15,7 @@
 
     function getStatusMeta(status) {
         const key = String(status || 'offline').toLowerCase();
-        return statusMap[key] || { key, label: key ? key.replace(/_/g, ' ') : 'Unknown', color: '#64748b', className: 'bg-secondary' };
+        return statusMap[key] || { key, label: key ? key.replaceAll('_', ' ') : 'Unknown', color: '#64748b', className: 'bg-secondary' };
     }
 
     function formatDistance(meters) {
