@@ -37,6 +37,7 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
             scope = load_functions(AGENT, {'_write_secret_file', '_handle_command_rotate_device_token'},
                                    dict(asyncio=asyncio, os=os, tempfile=tempfile, re=re,
                                         LICENSE_PATH=license_path, BACKEND_WS_SCHEME='wss',
+                                        PENDING_LICENSE_PATH=license_path + '.pending',
                                         active_websocket_connection=socket))
             token = 'dt_' + 'x' * 43
             context = {'source': 'websocket', 'payload': {'license_key': token}}
@@ -72,6 +73,7 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
                                    dict(asyncio=asyncio, os=os, tempfile=tempfile, json=json, logging=logging,
                                         websockets=SimpleNamespace(connect=lambda *a, **kw: Connection()),
                                         LICENSE_PATH=license_path, BACKEND_WS_SCHEME='wss',
+                                        PENDING_LICENSE_PATH=license_path + '.pending',
                                         _set_transport_state=Mock(), send_status=AsyncMock()))
             await scope['_run_secondary_websocket']('safe', 'uri', None, None, None, token)
             self.assertEqual(Path(license_path).read_text(), token)
