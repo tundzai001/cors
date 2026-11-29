@@ -1276,6 +1276,14 @@
     },
     {
       "type": "APIRoute",
+      "path": "/favicon.ico",
+      "methods": [
+        "GET"
+      ],
+      "name": "serve_favicon"
+    },
+    {
+      "type": "APIRoute",
       "path": "/api/public/map-config",
       "methods": [
         "GET"
