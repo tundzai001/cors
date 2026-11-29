@@ -172,15 +172,12 @@ async def login(
     # Log login attempt
     logger.info(f"🔑 Login attempt for user: '{login_data.username}' from {request.client.host if request else 'unknown'} (device: {device_id})")
     user = await crud.get_user_by_username(auth_db, username=login_data.username)
-    try:
-        await rate_limiter.check_and_record(
-            auth_db,
-            request,
-            username=login_data.username,
-            is_success=False
-        )
-    except HTTPException as e:
-        raise e
+    await rate_limiter.check_and_record(
+        auth_db,
+        request,
+        username=login_data.username,
+        is_success=False
+    )
 
     user = await _authenticate_login_user(auth_db, login_data, request)
 

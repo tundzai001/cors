@@ -16,7 +16,7 @@ def patch_config(source, prefix='C:/nginx-1.28.0'):
            f'        include "{prefix}/conf/cors-blocked-ips.conf";\n    }}\n'
            '    # END BASE SECURITY GEO\n')
     if '# BEGIN BASE SECURITY GEO' in source:
-        source = re.sub(r'\n    # BEGIN BASE SECURITY GEO.*?# END BASE SECURITY GEO\n', lambda m:geo, source, count=1, flags=re.S)
+        source = re.sub(r'\n {4}# BEGIN BASE SECURITY GEO.*?# END BASE SECURITY GEO\n', lambda m:geo, source, count=1, flags=re.S)
     else:
         source, count = re.subn(r'(\bhttp\s*\{)', lambda m:m[0]+geo, source, count=1)
         if not count:

@@ -93,7 +93,7 @@ class CommandsMixin:
         except ValueError as exc:
             await update.message.reply_text(f"❌ {exc}")
             return
-        config_labels = {field: label for field, label in SERVICE_CONFIG_CHOICES.values()}
+        config_labels = dict(SERVICE_CONFIG_CHOICES.values())
         change_lines = [
             f"• {config_labels.get(field, field)}: {self._human_value(field, value)}"
             for field, value in changes.items()
@@ -150,7 +150,7 @@ class CommandsMixin:
         except ValueError as exc:
             await update.message.reply_text(f"❌ {exc}")
             return
-        rover_labels = {field: label for field, label in ROVER_UPDATE_CHOICES.values()}
+        rover_labels = dict(ROVER_UPDATE_CHOICES.values())
         change_lines = [
             f"• {rover_labels.get(field, field)}: {self._human_value(field, value)}"
             for field, value in changes.items()

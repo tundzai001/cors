@@ -736,7 +736,7 @@ async def get_integration_stations(
     configs = {}
     if "service_config" in (key.data_fields or []):
         result = await db.execute(select(models.Device.serial, models.Device.service_config))
-        configs = {serial: config for serial, config in result.all()}
+        configs = dict(result.all())
     response.headers["Cache-Control"] = "private, no-store"
     return api_keys.project_station_items(items, key, configs)
 

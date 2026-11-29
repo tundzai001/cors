@@ -158,13 +158,12 @@ async def get_user_details(user_id: int, db: AsyncSession = Depends(get_auth_db)
     user = await crud.get_user_by_id(db, user_id)
     if not user:
         raise HTTPException(status_code=404, detail=USER_NOT_FOUND)
-    if current_user.role != 'admin':
-        if user.id != current_user.id:
-            # Chỉ cho xem viewer do mình tạo
-            my_created_ids, _ = await _get_ownership_info(db, current_user.id)
-            is_my_viewer = user.role == 'viewer' and user.id in my_created_ids
-            if not is_my_viewer:
-                raise HTTPException(status_code=403, detail="Không có quyền xem thông tin tài khoản này")
+    if current_user.role != 'admin' and user.id != current_user.id:
+        # Chỉ cho xem viewer do mình tạo
+        my_created_ids, _ = await _get_ownership_info(db, current_user.id)
+        is_my_viewer = user.role == 'viewer' and user.id in my_created_ids
+        if not is_my_viewer:
+            raise HTTPException(status_code=403, detail="Không có quyền xem thông tin tài khoản này")
     permissions = auth.get_user_permissions(user)
     user_response = schemas.UserResponse.from_orm(user)
     user_response.permissions = permissions

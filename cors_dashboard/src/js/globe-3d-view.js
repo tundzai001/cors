@@ -4,8 +4,8 @@
     'use strict';
 
     class Globe3DView {
+        container = null;
         constructor() {
-            this.container = null;
             this.scene = null;
             this.camera = null;
             this.renderer = null;
@@ -352,8 +352,7 @@
                     const addLine = (ringCoords) => {
                         if (!Array.isArray(ringCoords) || ringCoords.length < 2) return;
                         const points = [];
-                        for (let i = 0; i < ringCoords.length; i++) {
-                            const [lon, lat] = ringCoords[i];
+                        for (const [lon, lat] of ringCoords) {
                             points.push(Math3D.latLonAltToVector3(lat, lon, 8));
                         }
                         this.vietnamBoundariesGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMat));
@@ -376,7 +375,9 @@
             }
         }
 
-        focusVietnam(animate = true, distance = 7.8, center) {
+        focusVietnam(animate, distance, center) {
+            if (animate === undefined) animate = true;
+            if (distance === undefined) distance = 7.8;
             const { lat, lng } = center ?? { lat: 16, lng: 108 };
             const Math3D = window.Globe3DMath;
             const normal = (Math3D?.latLonAltToVector3(lat, lng, 0) || new window.THREE.Vector3(-1.48, 1.38, -4.57)).normalize();

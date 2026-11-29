@@ -350,8 +350,8 @@ const ParticleField = () => {
                     const nearbyY = cellY + offsetY;
                     if (nearbyX < 0 || nearbyX >= gridColumns || nearbyY < 0 || nearbyY >= gridRows) continue;
                     const neighbors = spatialGrid[nearbyY * gridColumns + nearbyX];
-                    for (let neighborIndex = 0; neighborIndex < neighbors.length; neighborIndex++) {
-                        addConnection(index, particle, neighbors[neighborIndex], cellSize);
+                    for (const neighbor of neighbors) {
+                        addConnection(index, particle, neighbor, cellSize);
                     }
                 }
             }

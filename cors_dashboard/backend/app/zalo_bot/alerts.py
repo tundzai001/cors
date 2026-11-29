@@ -117,7 +117,7 @@ class AlertsMixin:
         return any(str(alert.get(key) or "").casefold() in scope_values for key in keys)
 
     def _filter_target_changes(self, target, changes):
-        devices, newly_offline, newly_online, new_alerts = changes
+        _, newly_offline, newly_online, new_alerts = changes
         if target.get("scope_mode") != "selected":
             return devices, newly_offline, newly_online, new_alerts
         scope_values = {

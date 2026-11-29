@@ -1434,7 +1434,7 @@
     let languageButton = null;
     let headerPlacementScheduled = false;
 
-    const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
     const viNumericUnits = {
         'ngày': ['day', 'days'], 'giờ': ['hour', 'hours'], 'phiên': ['session', 'sessions'], 'máy': ['device', 'devices'],
         'điểm': ['point', 'points'], 'phút': ['minute', 'minutes'], 'giây': ['second', 'seconds'],
@@ -1443,8 +1443,8 @@
     };
     const enNumericUnits = new Map(Object.entries(viNumericUnits).flatMap(([vi, [singular, plural]]) => [[singular, vi], [plural, vi]]));
     const numericUnitPatterns = {
-        en: new RegExp(`(^|[^\\p{L}\\p{N}])(\\d+)\\s*(${Object.keys(viNumericUnits).map(escapePattern).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'giu'),
-        vi: new RegExp(`(^|[^\\p{L}\\p{N}])(\\d+)\\s*(${[...enNumericUnits.keys()].sort((a, b) => b.length - a.length).map(escapePattern).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'giu')
+        en: new RegExp(String.raw`(^|[^\p{L}\p{N}])(\d+)\s*(${Object.keys(viNumericUnits).map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu'),
+        vi: new RegExp(String.raw`(^|[^\p{L}\p{N}])(\d+)\s*(${[...enNumericUnits.keys()].sort((a, b) => b.length - a.length).map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu')
     };
     const VI_REVERSE_OVERRIDES = {
         'cancel': 'Hủy',
@@ -1487,7 +1487,7 @@
             }
         }
         const terms = [...replacements.keys()].sort((a, b) => b.length - a.length);
-        const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])(${terms.map(escapePattern).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'giu');
+        const pattern = new RegExp(String.raw`(^|[^\p{L}\p{N}])(${terms.map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu');
         return { pattern, replacements };
     };
     const longTranslationPlans = Object.fromEntries(['en', 'vi'].map(language => [language, buildTranslationPlan(language, 12, Infinity)]));

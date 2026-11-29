@@ -168,7 +168,7 @@ class EditorMixin:
         target_key = "station" if flow == "config_set" else "username"
         action = "config_set" if flow == "config_set" else "rover_update"
         choices = SERVICE_CONFIG_CHOICES if flow == "config_set" else ROVER_UPDATE_CHOICES
-        labels = {field: label for field, label in choices.values()}
+        labels = dict(choices.values())
         summary = [f"{labels.get(field, field)}: {self._human_value(field, value)}" for field, value in changes.items()]
         self._conversation_states.pop(self._conversation_key(update), None)
         await self._queue_admin_action(

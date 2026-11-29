@@ -71,8 +71,9 @@ def on_message(client, userdata, msg):
     global buffer
     # Thêm dữ liệu mới nhận được vào buffer
     buffer.extend(msg.payload)
-    while len(buffer) >= 6 and _process_next_rtcm_message():
-        pass
+    while len(buffer) >= 6:
+        if not _process_next_rtcm_message():
+            break
 
 def main():
     # Khởi tạo client MQTT (Sử dụng protocol v5 hoặc v3.1.1 tuỳ broker, ở đây dùng mặc định)

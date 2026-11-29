@@ -112,8 +112,8 @@ async def get_dynamic_sitemap(request: Request, db: AsyncSession = Depends(get_d
     result = await db.execute(select(models.Device.name, models.Device.serial))
     stations = result.all()
 
-    xml_content = f'<?xml version="1.0" encoding="UTF-8"?>\n'
-    xml_content += f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    xml_content = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    xml_content += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 
     # 1. Main Pages
     for path in ["/", "/blog"]:
@@ -128,7 +128,7 @@ async def get_dynamic_sitemap(request: Request, db: AsyncSession = Depends(get_d
     for slug in slugs:
         xml_content += f'  <url>\n    <loc>{base_url}/station/{slug}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n'
 
-    xml_content += f'</urlset>'
+    xml_content += '</urlset>'
 
     return Response(content=xml_content, media_type="application/xml")
 

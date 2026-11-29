@@ -35,7 +35,7 @@ const MetricLineChart = memo(function MetricLineChart({ label, data = [], color,
                     {data.length > 0 ? data.at(-1) : 0}{unit}
                 </span>
             </div>
-            <svg width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none">
+            <svg aria-hidden="true" width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none">
                 <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
         </div>
@@ -67,7 +67,7 @@ const MetricCard = memo(function MetricCard({ title, value, unit, description, t
                         {value}<span className="fs-6 ms-1 text-muted">{unit}</span>
                     </div>
                     {sparklineData.length > 0 && (
-                        <svg width="40" height="20" viewBox="0 0 100 20" preserveAspectRatio="none">
+                        <svg aria-hidden="true" width="40" height="20" viewBox="0 0 100 20" preserveAspectRatio="none">
                             <polyline points={points} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                     )}
@@ -1108,9 +1108,7 @@ const AllStationsMap = memo(function AllStationsMap({ devices, currentUser }) {
                 const lat = Number.parseFloat(data[0].lat);
                 const lon = Number.parseFloat(data[0].lon);
                 findNearestFromCoords(lat, lon, data[0].display_name);
-            } else {
-                if (window.showError) window.showError(`Không tìm thấy địa danh: "${query}". Vui lòng thử nhập kèm Tên Huyện, Tỉnh.`);
-            }
+            } else if (window.showError) window.showError(`Không tìm thấy địa danh: "${query}". Vui lòng thử nhập kèm Tên Huyện, Tỉnh.`);
         } catch (error) {
             console.error(error);
             if (window.showError) window.showError("Lỗi kết nối khi tìm kiếm địa điểm.");

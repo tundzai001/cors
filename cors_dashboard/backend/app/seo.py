@@ -48,5 +48,5 @@ def page_metadata(source: str, *, title: str, description: str, url: str) -> str
     ):
         field = "href" if tag == "link" else "content"
         pattern = rf'(<{tag}\b[^>]*\b{attribute}="{re.escape(key)}"[^>]*\b{field}=")[^"]*(")'
-        source = re.sub(pattern, lambda match: match[1] + html.escape(value, quote=True) + match[2], source)
+        source = re.sub(pattern, lambda match, value=value: match[1] + html.escape(value, quote=True) + match[2], source)
     return source

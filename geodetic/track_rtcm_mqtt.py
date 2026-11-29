@@ -88,7 +88,7 @@ def on_message(client, userdata, msg):
     if time_diff > 0:
         print(f" - Độ trễ     : {time_diff:.3f} giây")
     else:
-        print(f" - Độ trễ     : N/A (Tin nhắn đầu tiên)")
+        print(" - Độ trễ     : N/A (Tin nhắn đầu tiên)")
         
     print(f" - Nội dung   : {parsed_info}")
     print("-" * 60)

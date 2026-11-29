@@ -239,8 +239,8 @@ class IonosphereService:
         return lats_set, lons_set, data_map, tecs, anomalies, geojson_features
 
     def _glotec_grid_coordinates(self, lats_set, lons_set):
-        sorted_lats_asc = sorted(list(lats_set)) if lats_set else [round(LAT_MIN + i * LAT_STEP, 2) for i in range(GRID_LATS)]
-        sorted_lons_asc = sorted(list(lons_set)) if lons_set else [round(LON_MIN + j * LON_STEP, 2) for j in range(GRID_LONS)]
+        sorted_lats_asc = sorted(lats_set) if lats_set else [round(LAT_MIN + i * LAT_STEP, 2) for i in range(GRID_LATS)]
+        sorted_lons_asc = sorted(lons_set) if lons_set else [round(LON_MIN + j * LON_STEP, 2) for j in range(GRID_LONS)]
         return list(reversed(sorted_lats_asc)), sorted_lons_asc
 
     def _glotec_grids(self, sorted_lats_desc, sorted_lons_asc, data_map):

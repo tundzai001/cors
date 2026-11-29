@@ -25,9 +25,11 @@
     }
 
     function parseDms(text) {
-        const match = text.match(/^[+-]?(\d{1,3})(?:\s*°\s*|\s+|:)(\d{1,2})(?:\s*['′’]\s*|\s+|:)(\d{1,2}(?:\.\d+)?)(?:\s*["″”])?$/);
-        if (!match) throw new Error('Nhập DMS như 22°20′40.1″N hoặc 22 20 40.1.');
-        return {degrees: Number(match[1]), minutes: Number(match[2]), seconds: Number(match[3])};
+        const parts = text.replace(/[°'′’"″”]/g, ' ').split(/[:\s]+/).filter(Boolean);
+        if (parts.length !== 3 || !/^[+-]?\d{1,3}$/.test(parts[0]) || !/^\d{1,2}$/.test(parts[1]) || !/^\d{1,2}(?:\.\d+)?$/.test(parts[2])) {
+            throw new Error('Nhập DMS như 22°20′40.1″N hoặc 22 20 40.1.');
+        }
+        return {degrees: Number(parts[0]), minutes: Number(parts[1]), seconds: Number(parts[2])};
     }
 
     function parsePackedDms(text, axis) {
@@ -83,7 +85,7 @@
     function parsePair(value) {
         // Direction suffixes identify the axes even when latitude is pasted first.
         const text = String(value).trim();
-        const matches = [...text.matchAll(/([+-]?\d{1,3}(?:\s*°\s*|\s+|:)\d{1,2}(?:\s*['′’]\s*|\s+|:)\d{1,2}(?:[.,]\d+)?(?:\s*["″”])?\s*[NSEW])/gi)];
+        const matches = [...text.matchAll(/[+-]?\d{1,3}[°\s:]+\d{1,2}['′’\s:]+\d{1,2}(?:[.,]\d+)?["″”]?\s*[NSEW]/gi)];
         if (matches.length !== 2) return null;
         if (text.replace(matches[0][0], '').replace(matches[1][0], '').replace(/[\s,;]+/g, '')) return null;
         const result = {};

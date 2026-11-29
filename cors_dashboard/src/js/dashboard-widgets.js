@@ -24,7 +24,7 @@ const MetricLineChart = memo(function MetricLineChart({ label, data = [], color,
                     {data.length > 0 ? data.at(-1) : 0}{unit}
                 </span>
             </div>
-            <svg width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none">
+            <svg aria-hidden="true" width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none">
                 <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
         </div>
@@ -64,7 +64,7 @@ const MetricCard = memo(function MetricCard({ title, value, unit, trend, sparkli
             </div>
             {sparklineData.length > 0 && (
                 <div style={{ height: '30px', margin: '0 -15px -15px -15px' }}>
-                    <svg width="100%" height="100%" viewBox="0 0 100 30" preserveAspectRatio="none">
+                    <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 30" preserveAspectRatio="none">
                         <polyline points={points} fill="none" stroke={color || '#0d6efd'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                 </div>

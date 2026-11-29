@@ -918,7 +918,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     async function handleBlockUser(e) {
         const username = e.currentTarget.dataset.username;
-        const currentMps = (e.currentTarget.dataset.mountpoints || "").split(",").map(m => m.trim()).filter(m => m);
+        const currentMps = (e.currentTarget.dataset.mountpoints || "").split(",").map(m => m.trim()).filter(Boolean);
         
         // Init modal if not exists
         if (!blockModal) {
@@ -2797,7 +2797,7 @@ function createRoverRowElement(r) {
         // Nút thực thi xóa trong Modal
         const executeDeleteBtn = document.getElementById('executeDeleteBtn');
         if (executeDeleteBtn) {
-            executeDeleteBtn.onclick = async function() {
+            executeDeleteBtn.onclick = async event => {
                 const roverIdInput = document.getElementById('delete-rover-id');
                 const deleteDbCheck = document.getElementById('delete-from-db');
                 if (!roverIdInput || !deleteDbCheck) return;
@@ -2807,7 +2807,7 @@ function createRoverRowElement(r) {
             const checkedHosts = Array.from(document.querySelectorAll('.delete-host-check:checked')).map(cb => cb.value);
             const allHosts = Array.from(document.querySelectorAll('.delete-host-check')).map(cb => cb.value);
         
-            const btn = this;
+            const btn = event.currentTarget;
             const originalHtml = btn.innerHTML;
 
             try {

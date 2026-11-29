@@ -916,10 +916,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    function showToast(message, type) {
-        window.CorsUI.showToast(type, message);
-    }
-
     // ============================================================
     // === 🆕 WEBSOCKET INTEGRATION FOR SECURITY PAGE           ===
     // ============================================================

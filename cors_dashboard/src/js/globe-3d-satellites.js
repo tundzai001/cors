@@ -512,8 +512,7 @@
             const altAboveGround = Math.max(0.06, camDist - 5.0);
 
             // CORS Station pins: adapt to zoom so close stations never clump or overlap
-            for (let i = 0; i < this.stationSprites.length; i++) {
-                const sp = this.stationSprites[i];
+            for (const sp of this.stationSprites) {
                 const s = Math.max(0.014, Math.min(0.075, altAboveGround * 0.020));
                 sp.scale.set(s, s, 1);
             }

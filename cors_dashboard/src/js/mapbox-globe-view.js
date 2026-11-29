@@ -29,8 +29,8 @@
         : 'Nguồn: <a href="https://celestrak.org/NORAD/elements/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;text-decoration:none;">CelesTrak (NORAD GP) <i class="bi bi-box-arrow-up-right" style="font-size:0.6rem;"></i></a>';
 
     class MapboxGlobeView {
+        map = null;
         constructor() {
-            this.map = null;
             this.generation = 0;
             this.stations = [];
             this.spinning = false;

@@ -38,7 +38,7 @@ const GnssReadbackDetails = ({ details }) => {
         .filter(name => !enabledOnly || expectedLogs.includes(name) || logs.some(log => log.port === selected && log.name === name && log.period > 0));
     return <div className="mt-3">
         <h6>Cấu hình chip trả về</h6>
-        <section className="table-responsive border rounded mb-3" tabIndex={0} aria-label="Mode và tọa độ; cuộn ngang để xem đủ các cột">
+        <section className="table-responsive border rounded mb-3" role="region" tabIndex={0} aria-label="Mode và tọa độ; cuộn ngang để xem đủ các cột">
             <table className="table table-sm align-middle mb-0 small" style={{ minWidth: 520 }}>
                 <caption className="visually-hidden">Mode và tọa độ đọc từ chip, so với cấu hình yêu cầu</caption>
                 <thead><tr><th scope="col">Thông số</th><th scope="col">Chip trả về</th><th scope="col">Yêu cầu</th></tr></thead>
@@ -88,7 +88,7 @@ const GnssReadbackDetails = ({ details }) => {
                         const field = fields[index];
                         const actual = observed.values?.[index];
                         const expected = compare ? details.expected?.[index] : null;
-                        if (enabledOnly && actual === 0 && !(expected > 0)) return null;
+                        if (enabledOnly && actual === 0 && (Number.isNaN(Number(expected)) || Number(expected) <= 0)) return null;
                         return <tr key={field}>
                             <th scope="row" className="fw-normal">{field}</th>
                             <td className={expected != null && actual !== expected ? 'text-danger-emphasis' : ''}>{rate(actual)}</td>
@@ -168,7 +168,8 @@ const verificationGroups = chipType => {
     ];
 };
 const verificationGroupStatus = group => {
-    const unread = !group || Number(group.unread) > 0 || !(Number(group.checked) > 0);
+    const checked = Number(group?.checked);
+    const unread = !group || Number(group.unread) > 0 || Number.isNaN(checked) || checked <= 0;
     const mismatch = Number(group?.mismatched) > 0;
     let className = 'text-success-emphasis';
     let label = 'Khớp';
@@ -339,7 +340,7 @@ function GnssInterferenceControls({
             <p id={`gnss-sensitivity-help-${device.serial}`} className="form-text mb-0">Mức cao nhạy hơn nhưng có thể báo nhầm nhiều hơn. Mức thường vẫn phát hiện nhiễu. Lưu xuống chip khi bấm Áp dụng cấu hình BASE.</p>
         </> : <>
             <label className="form-check form-switch d-flex align-items-center gap-2 mb-1" style={{minHeight:44}}>
-                <input id={`gnss-interference-${device.serial}`} className="form-check-input mt-0" type="checkbox" role="switch"
+                <input id={`gnss-interference-${device.serial}`} className="form-check-input mt-0" type="checkbox"
                     checked={interferenceDetectionEnabled} disabled={!isAdmin || isSubmitting}
                     aria-describedby={`gnss-interference-help-${device.serial}`}
                     onChange={event=>setInterferenceDetectionEnabled(event.target.checked)} />
