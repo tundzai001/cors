@@ -6199,7 +6199,7 @@ async def send_status(agent: AgentManager, mqtt_client: mqtt.Client):
 def _validate_simple_command_payload(command, payload):
     if command == "PROVISION_DEVICE" and not str(payload.get("name") or "").strip():
         return "missing payload.name"
-    if command == "DEPLOY_LICENSE" and not str(payload.get("license_key") or "").strip():
+    if command in {"DEPLOY_LICENSE", "ROTATE_DEVICE_TOKEN"} and not str(payload.get("license_key") or "").strip():
         return "missing payload.license_key"
     if command == "DEPLOY_SERVICE_CONFIG" and not payload:
         return "missing service config payload"
@@ -6272,6 +6272,7 @@ def _validate_command_payload(command: str, payload: dict, agent: AgentManager) 
         "UNLOCK_DEVICE",
         "PROVISION_DEVICE",
         "DEPLOY_LICENSE",
+        "ROTATE_DEVICE_TOKEN",
         "TRIGGER_AUTO_BASE",
         "TRIGGER_BASE_REFERENCE_CHECK",
         "STOP_AUTO_BASE",
@@ -6317,6 +6318,17 @@ async def _handle_command_deploy_license(context):
         await asyncio.sleep(2)
         remove_lock_file()
         os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
+
+
+async def _handle_command_rotate_device_token(context):
+    if context['source'] != 'websocket' or BACKEND_WS_SCHEME != 'wss':
+        raise ValueError("Token rotation requires a secure WebSocket")
+    token = str(context['payload'].get('license_key') or '').strip()
+    if not re.fullmatch(r'dt_[A-Za-z0-9_-]{40,64}', token):
+        raise ValueError("Invalid device token format")
+    await asyncio.to_thread(_write_secret_file, LICENSE_PATH + '.pending', token)
+    if active_websocket_connection:
+        await active_websocket_connection.close()
 
 
 async def _handle_command_trigger_auto_base(context):
@@ -6703,6 +6715,7 @@ async def _handle_command_check_base_status(context):
 _COMMAND_HANDLERS = {
     'PROVISION_DEVICE': _handle_command_provision_device,
     'DEPLOY_LICENSE': _handle_command_deploy_license,
+    'ROTATE_DEVICE_TOKEN': _handle_command_rotate_device_token,
     'TRIGGER_AUTO_BASE': _handle_command_trigger_auto_base,
     'TRIGGER_BASE_REFERENCE_CHECK': _handle_command_trigger_base_reference_check,
     'STOP_AUTO_BASE': _handle_command_stop_auto_base,
@@ -6722,14 +6735,18 @@ async def process_command(source: str, data: dict, agent: AgentManager, gnss_rea
         await _process_command(source, data, agent, gnss_reader, mqtt_client)
 
 def _write_license_key(license_key: str) -> None:
-    directory = os.path.dirname(os.path.abspath(LICENSE_PATH))
+    _write_secret_file(LICENSE_PATH, license_key)
+
+
+def _write_secret_file(path, value: str) -> None:
+    directory = os.path.dirname(os.path.abspath(path))
     fd, temporary_path = tempfile.mkstemp(prefix=".license-", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as license_file:
-            license_file.write(license_key)
+            license_file.write(value)
             license_file.flush()
             os.fsync(license_file.fileno())
-        os.replace(temporary_path, LICENSE_PATH)
+        os.replace(temporary_path, path)
     finally:
         if os.path.exists(temporary_path):
             os.unlink(temporary_path)
@@ -7001,11 +7018,12 @@ def setup_mqtt_client(loop: asyncio.AbstractEventLoop, agent: AgentManager, gnss
     client.loop_start()
     return client
 
-async def _websocket_auth_token():
+async def _websocket_auth_token(path=None):
     auth_token = ""
-    if os.path.exists(LICENSE_PATH):
+    path = path or LICENSE_PATH
+    if os.path.exists(path):
         try:
-            auth_token = (await asyncio.to_thread(Path(LICENSE_PATH).read_text, encoding="utf-8")).strip()
+            auth_token = (await asyncio.to_thread(Path(path).read_text, encoding="utf-8")).strip()
         except Exception as e:
             logging.exception(f"Error reading license key: {e}")
     return auth_token
@@ -7032,7 +7050,7 @@ async def _handle_websocket_message(message, agent, gnss_reader, mqtt_client):
     await process_command('websocket', data, agent, gnss_reader, mqtt_client)
 
 
-async def _run_secondary_websocket(safe_uri, ws_uri, agent, gnss_reader, mqtt_client):
+async def _run_secondary_websocket(safe_uri, ws_uri, agent, gnss_reader, mqtt_client, pending_token=None):
     global active_websocket_connection
     async with websockets.connect(
         ws_uri,
@@ -7041,9 +7059,14 @@ async def _run_secondary_websocket(safe_uri, ws_uri, agent, gnss_reader, mqtt_cl
         close_timeout=10,
         open_timeout=30
     ) as websocket:
+        if pending_token:
+            await asyncio.to_thread(_write_license_key, pending_token)
+            await asyncio.to_thread(os.unlink, LICENSE_PATH + '.pending')
         logging.info(f"Secondary channel (WebSocket) connected: {safe_uri}")
         active_websocket_connection = websocket
         _set_transport_state("websocket", True)
+        if BACKEND_WS_SCHEME == 'wss':
+            await websocket.send(json.dumps({'type': 'token_rotation_capability', 'version': 1}))
         await send_status(agent, mqtt_client)
         async for message in websocket:
             await _handle_websocket_message(message, agent, gnss_reader, mqtt_client)
@@ -7071,11 +7094,16 @@ async def _reset_websocket_connection():
 
 
 async def websocket_task(agent: AgentManager, gnss_reader: GNSSReader | None, mqtt_client: mqtt.Client):
-    auth_token = await _websocket_auth_token()
-    safe_uri, ws_uri = _websocket_urls(auth_token)
+    try_pending = True
     while True:
         try:
-            await _run_secondary_websocket(safe_uri, ws_uri, agent, gnss_reader, mqtt_client)
+            pending = await _websocket_auth_token(LICENSE_PATH + '.pending') if try_pending else ''
+            if pending and not re.fullmatch(r'dt_[A-Za-z0-9_-]{40,64}', pending):
+                pending = ''
+            auth_token = pending or await _websocket_auth_token()
+            safe_uri, ws_uri = _websocket_urls(auth_token)
+            try_pending = not bool(pending)
+            await _run_secondary_websocket(safe_uri, ws_uri, agent, gnss_reader, mqtt_client, pending or None)
         except asyncio.CancelledError:
             logging.info("websocket_task cancelled")
             raise

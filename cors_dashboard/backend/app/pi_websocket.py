@@ -9,11 +9,13 @@ class PiConnectionManager:
     def __init__(self):
         self.active_connections: Dict[str, WebSocket] = {}
         self.connection_locks: Dict[str, asyncio.Lock] = {}
+        self.token_rotation_capable: Dict[str, WebSocket] = {}
 
     async def connect(self, serial: str, websocket: WebSocket):
         await websocket.accept()
         previous = self.active_connections.get(serial)
         self.active_connections[serial] = websocket
+        self.token_rotation_capable.pop(serial, None)
         self.connection_locks[serial] = asyncio.Lock()
         if previous and previous is not websocket:
             try:
@@ -30,24 +32,29 @@ class PiConnectionManager:
         if current is not None and (websocket is None or current is websocket):
             del self.active_connections[serial]
             self.connection_locks.pop(serial, None)
+            self.token_rotation_capable.pop(serial, None)
             # logging.info(f"Pi '{serial}' disconnected from WebSocket.")
 
     def has_replacement(self, serial: str, websocket: WebSocket) -> bool:
         current = self.active_connections.get(serial)
         return current is not None and current is not websocket
 
-    async def send_personal_message(self, serial: str, message: dict) -> bool:
+    async def send_personal_message(self, serial: str, message: dict, *, expected_websocket=None) -> bool:
         if serial in self.active_connections:
             websocket = self.active_connections[serial]
             lock = self.connection_locks.get(serial)
             if lock is None:
                 return False
             try:
+                if expected_websocket is not None and websocket is not expected_websocket:
+                    return False
                 if websocket.client_state != WebSocketState.CONNECTED:
                     self.disconnect(serial, websocket)
                     return False
 
                 async with lock:
+                    if self.active_connections.get(serial) is not websocket:
+                        return False
                     await asyncio.wait_for(websocket.send_json(message), timeout=2.0)
                 return True
             except (WebSocketDisconnect, RuntimeError, OSError):

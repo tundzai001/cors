@@ -8,6 +8,7 @@ from ..database import get_auth_db, get_db
 from .. import crud, models, schemas, auth, license_manager, command_builder
 from .. import mqtt as mqtt_handler
 from ..command_dispatcher import send_command_to_pi
+from ..pi_websocket import pi_manager
 from ..caster_helpers import _read_caster_config_from_env, get_caster_client, global_caster_cache_lock, validate_caster_hosts, saved_rover_duration
 from ..caster_client import CasterClient
 from ..database import settings
@@ -1139,6 +1140,55 @@ async def delete_rover(
     
     return {"status": "deleted", "rover_id": rover_id}
 
+@router.get("/api/devices/{serial}/rotate-token")
+async def get_device_token_rotation(
+    serial: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(auth.require_permission(auth.Permission.MANAGE_LICENSE)),
+):
+    device = await crud.get_device_by_serial(db, serial)
+    if not device or crud.is_blocked_device_serial(serial):
+        raise HTTPException(status_code=404, detail="Device not found")
+    connection = pi_manager.token_rotation_capable.get(serial)
+    return {
+        'serial': serial,
+        'pending': bool(device.pending_device_token),
+        'secure_token': license_manager.is_device_token(device.device_token),
+        'agent_ready': bool(connection and pi_manager.active_connections.get(serial) is connection),
+    }
+
+
+@router.post("/api/devices/{serial}/rotate-token")
+async def rotate_device_token(
+    serial: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: models.User = Depends(auth.require_permission(auth.Permission.MANAGE_LICENSE)),
+):
+    result = await db.execute(select(models.Device).where(models.Device.serial == serial).with_for_update())
+    device = result.scalars().first()
+    if not device or crud.is_blocked_device_serial(serial):
+        raise HTTPException(status_code=404, detail="Device not found")
+    system_info = device.system_info if isinstance(device.system_info, dict) else {}
+    if system_info.get('auth_license_bypass') or not license_manager.is_compatible_device_token(device.device_token, serial):
+        raise HTTPException(status_code=409, detail="Device requires an authenticated existing token")
+    connection = pi_manager.token_rotation_capable.get(serial)
+    if not connection or pi_manager.active_connections.get(serial) is not connection:
+        raise HTTPException(status_code=409, detail="Agent must support token rotation and have an active secure WebSocket")
+    if not device.pending_device_token:
+        device.pending_device_token = license_manager.generate_device_token()
+    pending = device.pending_device_token
+    await db.commit()
+    await mqtt_handler.cache_device_metadata(device)
+    now = int(time.time())
+    sent = await pi_manager.send_personal_message(serial, {
+        'command': 'ROTATE_DEVICE_TOKEN', 'payload': {'license_key': pending},
+        'command_id': secrets.token_urlsafe(18), 'issued_at': now, 'expires_at': now + 300,
+    }, expected_websocket=connection)
+    if not sent:
+        raise HTTPException(status_code=503, detail="Agent disconnected; retry token rotation")
+    return {'status': 'pending', 'serial': serial}
+
+
 @router.post("/api/devices/{serial}/auto-deploy-token", responses={400: {"description": "Bad Request"}})
 async def auto_deploy_device_token(
     serial: str,
@@ -1149,7 +1199,7 @@ async def auto_deploy_device_token(
         raise HTTPException(status_code=400, detail="Blocked device serial")
     normalized_serial = str(serial).strip().upper()
     result = await db.execute(
-        select(models.Device).where(func.upper(models.Device.serial) == normalized_serial)
+        select(models.Device).where(func.upper(models.Device.serial) == normalized_serial).with_for_update()
     )
     device = result.scalars().first()
     if not device:
@@ -1169,6 +1219,8 @@ async def auto_deploy_device_token(
     # Keep token compatibility checks and MQTT routing tied to the DB's
     # canonical serial, even when the URL differs only by letter casing.
     serial = device.serial
+    if device.pending_device_token:
+        raise HTTPException(status_code=409, detail="Token rotation is pending; retry rotation instead")
     previous_token = device.device_token
     license_key = license_manager.get_or_create_device_token(serial, previous_token)
 
