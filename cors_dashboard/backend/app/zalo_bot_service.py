@@ -233,9 +233,11 @@ class ZaloBotService(
         safe = {}
         for key, item in value.items():
             key_text = str(key)
-            if any(part in key_text.lower() for part in ("token", "secret", "authorization", "password")):
+            key_lower = key_text.lower()
+            if (any(part in key_lower for part in ("token", "secret", "authorization", "password"))
+                    or re.fullmatch(r"(?:pass|passwd|mk)\d*", key_lower)):
                 safe[key_text] = REDACTED_VALUE
-            elif key_text.lower() in {"text", "content", "message_text"} and isinstance(item, str):
+            elif key_lower in {"text", "content", "message_text"} and isinstance(item, str):
                 safe[key_text] = ZaloBotService._redact_command_secret(item)
             else:
                 safe[key_text] = ZaloBotService._safe_debug_value(item, depth + 1)
