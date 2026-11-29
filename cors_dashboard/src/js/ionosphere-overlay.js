@@ -57,8 +57,8 @@
     const ANOMALY_LUT = createLut(ANOMALY_STOPS, -20, 20);
 
     class IonosphereOverlayManager {
+        cachedData = null;
         constructor() {
-            this.cachedData = null;
             this.imageOverlay = null;
             this.mapInstance = null;
             this.activeMode = 'tec'; // 'tec' or 'anomaly'

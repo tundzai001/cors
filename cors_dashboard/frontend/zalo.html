@@ -52,7 +52,7 @@
                     </div>
                     <div class="zalo-system-actions d-flex flex-column flex-sm-row align-items-sm-center gap-3">
                         <div class="form-check form-switch zalo-system-switch mb-0">
-                            <input class="form-check-input" type="checkbox" role="switch" id="zalo-system-toggle">
+                            <input class="form-check-input" type="checkbox" id="zalo-system-toggle">
                             <label class="form-check-label fw-semibold" for="zalo-system-toggle">Hệ thống đang bật</label>
                         </div>
                         <button class="btn btn-outline-secondary btn-sm" id="zalo-system-refresh">
@@ -79,7 +79,7 @@
                     </div>
                     <div class="zalo-system-actions d-flex flex-column flex-sm-row align-items-sm-center gap-3">
                         <div class="form-check form-switch zalo-system-switch mb-0">
-                            <input class="form-check-input" type="checkbox" role="switch" id="cors-check-toggle" disabled aria-describedby="cors-check-note">
+                            <input class="form-check-input" type="checkbox" id="cors-check-toggle" disabled aria-describedby="cors-check-note">
                             <label class="form-check-label fw-semibold" for="cors-check-toggle" id="cors-check-label">Kiểm tra RTCM</label>
                         </div>
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="cors-check-refresh"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Làm mới</button>
@@ -146,7 +146,7 @@
                     <div class="zalo-otp-display">
                         <div class="zalo-otp-code" id="otp-code-display">---  ---</div>
                         <div class="zalo-countdown-wrap">
-                            <svg class="zalo-countdown-ring" viewBox="0 0 64 64">
+                            <svg class="zalo-countdown-ring" viewBox="0 0 64 64" aria-hidden="true">
                                 <circle class="ring-bg" cx="32" cy="32" r="28"></circle>
                                 <circle class="ring-progress" id="otp-ring" cx="32" cy="32" r="28"
                                     stroke-dasharray="175.93" stroke-dashoffset="0"></circle>

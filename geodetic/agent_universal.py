@@ -1208,30 +1208,38 @@ class RTCMDatum:
     to_proj: int = 0
     to_ellip: int = 0
     rtcm1021_update: bool = False
-    kT: float = 0.999999747093722
-    dX: float = 191.90441429
-    dY: float = 39.30318279
-    dZ: float = 111.45032835
-    rX: float = 0.00928836
-    rY: float = -0.01975479
-    rZ: float = 0.00427372
+    kt: float = 0.999999747093722
+    dx: float = 191.90441429
+    dy: float = 39.30318279
+    dz: float = 111.45032835
+    rx: float = 0.00928836
+    ry: float = -0.01975479
+    rz: float = 0.00427372
     para_model: int = 0
     false_easting: float = 500000.0
     false_northing: float = 0.0
     false_h: float = 0.0
     rtcm1023_update: bool = False
-    resB: float = 0.0
-    resL: float = 0.0
-    resH: float = 0.0
-    resN: float = 0.0
-    resE: float = 0.0
-    resHS: float = 0.0
+    res_b: float = 0.0
+    res_l: float = 0.0
+    res_h: float = 0.0
+    res_n: float = 0.0
+    res_e: float = 0.0
+    res_hs: float = 0.0
     tra_update: int = 0
     res_update: bool = False
     pro_update: bool = False
     shift_cors: bool = True
     name: str = "WGS-84"
     datum_type: int = 0
+
+
+RTCM_DATUM_PARAMETER_ATTRS = {
+    "dX": "dx", "dY": "dy", "dZ": "dz",
+    "rX": "rx", "rY": "ry", "rZ": "rz", "kT": "kt",
+    "resB": "res_b", "resL": "res_l", "resH": "res_h",
+    "resN": "res_n", "resE": "res_e", "resHS": "res_hs",
+}
 
 DATUM_LOCK = threading.Lock()
 AUTO_BASE_DATUM = RTCMDatum()
@@ -1338,7 +1346,7 @@ def _resolve_preferred_server_for_mountpoint(cfg: dict, mountpoint: str | None) 
 
     if not candidates:
         return None
-    return sorted(candidates)[0]
+    return min(candidates)
 
 # Internal RTCM ingress bitrate tracker (independent from NTRIP socket forwarding)
 rtcm_input_stats_lock = threading.Lock()
@@ -2195,13 +2203,13 @@ def _decode_type1021(buff: bytes, datum: RTCMDatum):
     rz = _rtcm_getbits(buff, i, 32); i += 32
     ds = _rtcm_getbits(buff, i, 25)
 
-    datum.dX = float(dx) * 0.001
-    datum.dY = float(dy) * 0.001
-    datum.dZ = float(dz) * 0.001
-    datum.rX = float(rx) * 0.00002
-    datum.rY = float(ry) * 0.00002
-    datum.rZ = float(rz) * 0.00002
-    datum.kT = float(ds) * 0.00000000001 + 1.0
+    datum.dx = float(dx) * 0.001
+    datum.dy = float(dy) * 0.001
+    datum.dz = float(dz) * 0.001
+    datum.rx = float(rx) * 0.00002
+    datum.ry = float(ry) * 0.00002
+    datum.rz = float(rz) * 0.00002
+    datum.kt = float(ds) * 0.00000000001 + 1.0
     datum.tra_update = 2
     datum.rtcm1021_update = True
 
@@ -2225,9 +2233,9 @@ def _decode_type1023(buff: bytes, datum: RTCMDatum):
     res_l_sec = float(m_lon_o) * 0.001 + (dlon_res[5] + dlon_res[6] + dlon_res[9] + dlon_res[10]) * 0.00003 / 4.0
     res_h_m = float(m_h_o) * 0.01 + (dhei_res[5] + dhei_res[6] + dhei_res[9] + dhei_res[10]) * 0.001 / 4.0
 
-    datum.resB = res_b_sec * (math.pi / (3600.0 * 180.0))
-    datum.resL = res_l_sec * (math.pi / (3600.0 * 180.0))
-    datum.resH = -res_h_m
+    datum.res_b = res_b_sec * (math.pi / (3600.0 * 180.0))
+    datum.res_l = res_l_sec * (math.pi / (3600.0 * 180.0))
+    datum.res_h = -res_h_m
     datum.tra_update += 1
     datum.res_update = True
     datum.rtcm1023_update = True
@@ -2450,26 +2458,26 @@ def _transform_itrf_to_vn2000_neh_and_llh(lat_deg: float, lon_deg: float, h: flo
     x, y, z = _llh_rad_to_ecef(phi, lam, h, a, b)
 
     ro = math.pi / (180.0 * 3600.0)
-    omega = datum.rX * ro
-    phi0 = datum.rY * ro
-    eps = datum.rZ * ro
-    k = datum.kT
+    omega = datum.rx * ro
+    phi0 = datum.ry * ro
+    eps = datum.rz * ro
+    k = datum.kt
 
-    xv = datum.dX + k * (x + eps * y - phi0 * z)
-    yv = datum.dY + k * (-eps * x + y + omega * z)
-    zv = datum.dZ + k * (phi0 * x - omega * y + z)
+    xv = datum.dx + k * (x + eps * y - phi0 * z)
+    yv = datum.dy + k * (-eps * x + y + omega * z)
+    zv = datum.dz + k * (phi0 * x - omega * y + z)
     lat_vn, lon_vn, h_vn = _ecef_to_llh_rad(xv, yv, zv, a, b)
 
     if datum.res_update:
-        lat_vn += datum.resB
-        lon_vn += datum.resL
-        h_vn += datum.resH
+        lat_vn += datum.res_b
+        lon_vn += datum.res_l
+        h_vn += datum.res_h
 
     north, east, h_ne = _blh_to_xyh(datum.l0, datum.k0, lat_vn, lon_vn, h_vn, datum)
     if datum.shift_cors:
-        north += datum.resN
-        east += datum.resE
-        h_ne += datum.resHS
+        north += datum.res_n
+        east += datum.res_e
+        h_ne += datum.res_hs
 
     lat_blh, lon_blh, h_blh = _xy_to_blh(datum.l0, datum.k0, north, east, h_ne, datum)
     lat_local, lon_local, h_local = _vn2000_blh_to_local_wgs84_llh(lat_blh, lon_blh, h_blh, datum)
@@ -6765,7 +6773,7 @@ async def _accept_command_envelope(command, source, command_id, data, agent, mqt
     return True
 
 
-async def _validate_received_command(command, source, payload, data, command_id, agent, gnss_reader, mqtt_client):
+async def _validate_received_command(command, source, payload, command_id, agent, mqtt_client):
     is_valid, validation_error = _validate_command_payload(command, payload, agent)
     if is_valid:
         return True
@@ -6840,7 +6848,7 @@ async def _process_command(source: str, data: dict, agent: AgentManager, gnss_re
         return
     logging.info(f"Received command '{command}' from {source.upper()}")
     if not await _validate_received_command(
-        command, source, payload, data, command_id, agent, gnss_reader, mqtt_client
+        command, source, payload, command_id, agent, mqtt_client
     ):
         return
     _record_command_result(command, source, "running", "", command_id)
@@ -7049,10 +7057,7 @@ async def _reset_websocket_connection():
     global active_websocket_connection
     active_websocket_connection = None
     _set_transport_state("websocket", False)
-    try:
-        await asyncio.sleep(10)
-    except asyncio.CancelledError:
-        raise
+    await asyncio.sleep(10)
 
 
 async def websocket_task(agent: AgentManager, gnss_reader: GNSSReader | None, mqtt_client: mqtt.Client):
@@ -7913,7 +7918,7 @@ async def _configure_auto_base_projection(agent, mqtt_client, cfg, enabled, datu
         value = float(cfg.get(key, 0.0))
         if not math.isfinite(value):
             raise ValueError(f'Invalid CORS shift: {key}')
-        setattr(datum, key, value)
+        setattr(datum, RTCM_DATUM_PARAMETER_ATTRS[key], value)
     return projection_source, location, province_code, province_name
 
 
@@ -8013,8 +8018,7 @@ def _build_auto_base_result(session, sample_result, projection, transformed, chi
         "central_meridian_deg": math.degrees(datum.l0),
         "k0": datum.k0,
         "projected_coord": vn2000_neh,
-        "parameters": {key: getattr(datum, key) for key in
-                       ("dX", "dY", "dZ", "rX", "rY", "rZ", "kT", "resB", "resL", "resH", "resN", "resE", "resHS")},
+        "parameters": {key: getattr(datum, attr) for key, attr in RTCM_DATUM_PARAMETER_ATTRS.items()},
         "sample_count": len(sample_result["coords"]),
     }
     return {
@@ -8168,7 +8172,7 @@ async def _prepare_full_agent(loop):
         )
         agent.gnss_reader = gnss_reader
         gnss_reader.start()
-        logging.info(f"GNSS Reader thread started.")
+        logging.info("GNSS Reader thread started.")
     else:
         logging.error("No valid GNSS port detected - reader not started")
     mqtt_client = setup_mqtt_client(loop, agent, gnss_reader)

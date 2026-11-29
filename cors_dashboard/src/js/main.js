@@ -91,16 +91,17 @@ function renderReactComponent(root, Component, props = {}, fallbackMessage = 'Co
     root.render(React.createElement(Component, props));
 }
 
-async function waitForGlobalComponent(componentName, timeoutMs = 5000, intervalMs = 50) {
-    const start = Date.now();
-    while (Date.now() - start < timeoutMs) {
-        const component = window[componentName];
-        if (typeof component === 'function') {
-            return component;
-        }
-        await new Promise(resolve => setTimeout(resolve, intervalMs));
-    }
-    return null;
+function waitForGlobalComponent(componentName, timeoutMs = 5000, intervalMs = 50) {
+    return new Promise(resolve => {
+        const start = Date.now();
+        const check = () => {
+            if (Date.now() - start >= timeoutMs) return resolve(null);
+            const component = window[componentName];
+            if (typeof component === 'function') return resolve(component);
+            setTimeout(check, intervalMs);
+        };
+        check();
+    });
 }
 
 function toStationSlug(value) {
@@ -783,7 +784,7 @@ function updateGlobalDevices(newDeviceData, replace = false) {
     const devicesToAddOrUpdate = (Array.isArray(newDeviceData) ? newDeviceData : [newDeviceData])
         .filter(device => device && !/^PI_/i.test(String(device.serial || '').trim()));
     const incomingSerials = new Set(devicesToAddOrUpdate.map(device => device.serial));
-    for (const device of [...globalState.devices]) {
+    for (const device of globalState.devices.slice()) {
         if (/^PI_/i.test(String(device.serial || '').trim()) || (replace && !incomingSerials.has(device.serial))) {
             removeDeviceFromList(device.serial);
         }
@@ -1774,8 +1775,7 @@ function initializeAuthenticatedRoute(currentPath) {
         switchView('api-docs');
         dismissAppPreloader();
         return '';
-    } else if (selectDeviceFromDashboardQuery()) {
-    } else if (window.location.search.includes('view=map')) {
+    } else if (!selectDeviceFromDashboardQuery() && window.location.search.includes('view=map')) {
         initialView = 'map';
         switchView('map');
     } else {
@@ -1823,11 +1823,16 @@ async function initializeCorsApp() {
     await initializeAuthenticatedApp(currentPath);
 }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initializeCorsApp, { once: true });
-} else {
-    initializeCorsApp().catch(error => console.error('Could not initialize the dashboard:', error));
-}
+const startCorsApp = async () => {
+    try {
+        await initializeCorsApp();
+    } catch (error) {
+        console.error('Could not initialize the dashboard:', error);
+    }
+};
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startCorsApp, { once: true });
+else startCorsApp();
 
 window.openPublicMap = async function() {
     const modalEl = document.getElementById('publicMapModal');

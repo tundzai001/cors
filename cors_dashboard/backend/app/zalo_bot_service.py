@@ -213,7 +213,7 @@ class ZaloBotService(
         value_pattern = re.compile(r"""(?:\s*=\s*|\s+)(?=\S)(?P<value>"[^"]*"|'[^']*'|\S+)""")
         segments = []
         cursor = 0
-        for key in re.finditer(r"[A-Za-z0-9_]+", text):
+        for key in re.finditer(r"\w+", text, flags=re.ASCII):
             if key.start() < cursor:
                 continue
             name = key[0].lower()
@@ -319,7 +319,7 @@ class ZaloBotService(
         # Do not require whitespace/end after the command. Zalo may append an
         # invisible mention separator that looks normal in logs but breaks a
         # strict regex lookahead.
-        command_match = re.search(r"/[A-Za-z][A-Za-z0-9_]*", stripped)
+        command_match = re.search(r"/[A-Za-z]\w*", stripped, flags=re.ASCII)
         if not command_match:
             return update_data, None
 

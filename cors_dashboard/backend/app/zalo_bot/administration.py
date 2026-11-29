@@ -80,21 +80,21 @@ class AdministrationMixin:
                 menu = ""
                 if ctx_type == "station":
                     menu = (
-                        f"\n\n👇 BẠN MUỐN LÀM GÌ TIẾP THEO? (Gõ phím số)\n"
-                        f"[1] ⚙️ Sửa cấu hình\n"
-                        f"[2] 📍 Cập nhật tọa độ\n"
-                        f"[3] ⚠️ Khôi phục mặc định (Reset)\n"
-                        f"[4] 🔒 Khóa trạm\n"
-                        f"[5] 🗑️ Xóa trạm"
+                        "\n\n👇 BẠN MUỐN LÀM GÌ TIẾP THEO? (Gõ phím số)\n"
+                        "[1] ⚙️ Sửa cấu hình\n"
+                        "[2] 📍 Cập nhật tọa độ\n"
+                        "[3] ⚠️ Khôi phục mặc định (Reset)\n"
+                        "[4] 🔒 Khóa trạm\n"
+                        "[5] 🗑️ Xóa trạm"
                     )
                 elif ctx_type == "rover":
                     menu = (
-                        f"\n\n👇 BẠN MUỐN LÀM GÌ TIẾP THEO? (Gõ phím số)\n"
-                        f"[1] ✏️ Sửa thông số (Mountpoint, Mật khẩu...)\n"
-                        f"[2] ⏳ Gia hạn thời gian\n"
-                        f"[3] 🚫 Khóa (Block) rover\n"
-                        f"[4] 🔓 Mở khóa (Unblock) rover\n"
-                        f"[5] 🗑️ Xóa rover"
+                        "\n\n👇 BẠN MUỐN LÀM GÌ TIẾP THEO? (Gõ phím số)\n"
+                        "[1] ✏️ Sửa thông số (Mountpoint, Mật khẩu...)\n"
+                        "[2] ⏳ Gia hạn thời gian\n"
+                        "[3] 🚫 Khóa (Block) rover\n"
+                        "[4] 🔓 Mở khóa (Unblock) rover\n"
+                        "[5] 🗑️ Xóa rover"
                     )
                 msg += menu
                 self._conversation_states[self._conversation_key(update)] = {
@@ -210,7 +210,7 @@ class AdministrationMixin:
             )
         if action == "config_set":
             changes = dict(payload.get("changes") or {})
-            config_labels = {field: label for field, label in SERVICE_CONFIG_CHOICES.values()}
+            config_labels = dict(SERVICE_CONFIG_CHOICES.values())
             change_lines = [
                 f"• {config_labels.get(field, field)}: {self._human_value(field, value)}"
                 for field, value in changes.items()

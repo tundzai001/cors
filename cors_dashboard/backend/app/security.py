@@ -80,7 +80,7 @@ class AdvancedRateLimiter:
         
         self.lock = asyncio.Lock()
         
-        logger.info(f"✓ ULTIMATE Anti-DDoS Protection initialized")
+        logger.info("✓ ULTIMATE Anti-DDoS Protection initialized")
 
     def record_http_request(self, ip: str, now: float = None):
         now = time.time() if now is None else now

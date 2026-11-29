@@ -1027,7 +1027,7 @@ function ReceptionOverview({device, live, data}) {
                 <div className="col-sm-6"><div className="border rounded p-2 h-100"><strong className="d-block">Giải mã luồng RTCM</strong><span className="small">{decoded.length} vệ tinh có C/N₀ trong 7 giây gần nhất</span><div className="small text-muted">Không suy ra vệ tinh chip đang dùng từ RTCM.</div></div></div>
             </div>
             <p className="small text-muted">Hai nguồn cập nhật độc lập. Dấu — là chưa có dữ liệu ở nguồn tương ứng, không kết luận mất vệ tinh.</p>
-            <section className="table-responsive" tabIndex={0} aria-label="Danh sách vệ tinh theo nguồn" style={{maxHeight:360,overflow:"auto"}}><table className="table table-sm small" style={{minWidth:460}}><caption className="visually-hidden">C/N₀ và trạng thái lấy riêng từng nguồn; chưa đồng bộ epoch</caption><thead><tr><th>Vệ tinh</th><th>NAV-SAT · dB-Hz</th><th>Chip đang dùng</th><th>RTCM · dB-Hz</th></tr></thead><tbody>{keys.map(key=>{
+            <section className="table-responsive" role="region" tabIndex={0} aria-label="Danh sách vệ tinh theo nguồn" style={{maxHeight:360,overflow:"auto"}}><table className="table table-sm small" style={{minWidth:460}}><caption className="visually-hidden">C/N₀ và trạng thái lấy riêng từng nguồn; chưa đồng bộ epoch</caption><thead><tr><th>Vệ tinh</th><th>NAV-SAT · dB-Hz</th><th>Chip đang dùng</th><th>RTCM · dB-Hz</th></tr></thead><tbody>{keys.map(key=>{
                 const chip=chipRows.find(sat=>getSatelliteKey(sat)===key), rtcm=decoded.find(sat=>getSatelliteKey(sat)===key);
                 const sat=chip || rtcm;
                 return <tr key={key}><th scope="row" className="text-nowrap">{systems.find(([system])=>system===getSatelliteSystem(sat))?.[1] || getSatelliteSystem(sat)} {getNormalizedPrn(sat)}</th><td>{chip ? chip.snr : '—'}</td><td>{getSatelliteUsage(chip)}</td><td>{rtcm ? rtcm.snr : '—'}</td></tr>;
@@ -1070,7 +1070,7 @@ const RfMonitorBlockDetails = memo(function RfMonitorBlockDetails({blocks}) {
     return (
         <>
         {blocks.length > 0 && <details className="mb-3"><summary className="small py-2" style={{minHeight:44}}>Biến động từng khối RF trong 10 phút</summary>
-            <section className="table-responsive" tabIndex={0} aria-label="Biến động từng khối RF"><table className="table table-sm small" style={{minWidth:520}}>
+            <section className="table-responsive" role="region" tabIndex={0} aria-label="Biến động từng khối RF"><table className="table table-sm small" style={{minWidth:520}}>
                 <thead><tr><th>Khối</th><th>Cảnh báo / mẫu</th><th>Mức mạnh</th><th>Nhiễu nền</th><th>AGC</th><th>jamInd</th></tr></thead>
                 <tbody>{blocks.map(row=><tr key={row[0]}><td className="text-nowrap">RF {row[0]} (ID {row[1]})</td><td>{row[3]+row[4]} / {row[2]}</td><td>{row[4]}</td><td>{row[5]}–{row[6]}</td><td>{row[7]}–{row[8]}</td><td>{row[9]}–{row[10]}</td></tr>)}</tbody>
             </table></section>
@@ -1098,7 +1098,7 @@ const RfMonitorSampleDetails = memo(function RfMonitorSampleDetails({model, repo
             <div className="d-flex justify-content-between small text-muted mb-2"><span>{model.fixed ? 'Bắt đầu' : '−10 phút'}</span><span>{model.fixed ? '+5 phút' : '−5 phút'}</span><span>{model.fixed ? '+10 phút' : 'Hiện tại'}</span></div>
             <p className="small text-muted mb-2">Mỗi dấu là một lần đọc. Khoảng trống: không có mẫu. Vòng ngoài: C/N₀ giảm.</p>
             <details><summary className="small py-2" style={{minHeight:44}}>Xem mẫu và cách tính</summary>
-                <section className="table-responsive" tabIndex={0} aria-label="Biến động C/N₀ từng mẫu; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:600}}><caption className="visually-hidden">Các mẫu RF đã thu trong cửa sổ</caption><thead><tr><th>Thời điểm</th><th>RF</th><th>ΔC/N₀ trung vị</th><th>Thấp / cao nhất</th><th>Vệ tinh thay đổi</th></tr></thead>
+                <section className="table-responsive" role="region" tabIndex={0} aria-label="Biến động C/N₀ từng mẫu; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:600}}><caption className="visually-hidden">Các mẫu RF đã thu trong cửa sổ</caption><thead><tr><th>Thời điểm</th><th>RF</th><th>ΔC/N₀ trung vị</th><th>Thấp / cao nhất</th><th>Vệ tinh thay đổi</th></tr></thead>
                     <tbody>{samples.map(([offset,level,delta,matched,changed,minimum,maximum])=><tr key={offset}><td className="font-monospace text-nowrap">{clock(offset)}</td><td>{levels[level]}</td><td>{formatRfDelta(delta)}</td><td className="text-nowrap">{minimum == null ? '—' : `${minimum} / ${maximum} dB-Hz`}</td><td>{delta === null || matched == null ? '—' : `${changed} / ${matched}`}</td></tr>)}</tbody></table></section>
                 <p className="small text-muted d-sm-none mb-1">Vuốt ngang để xem đủ các cột.</p>
                 <p className="small text-muted mb-0">C/N₀ giảm: trung vị giảm từ 3 dB-Hz trên ít nhất 4 vệ tinh trùng nhau giữa hai lần đọc. {report?.quality_comparisons || 0} cặp mẫu đủ dữ liệu đối chiếu.</p>
@@ -1115,7 +1115,7 @@ const RfMonitorHistoryDetails = memo(function RfMonitorHistoryDetails({history, 
             {history.length ? <>
                 <p className="small text-muted">Lưu tại Pi, giữ qua lần khởi động lại. Báo cáo mới nhất: {hour(report.history_24h.last_sample_at)}.</p>
                 <p className="small">{history.reduce((sum,row)=>sum+row[1],0)} mẫu đã lưu · {history.reduce((sum,row)=>sum+row[2],0)} mẫu cảnh báo</p>
-                <section className="table-responsive" tabIndex={0} aria-label="Lịch sử RF theo giờ; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:480}}><caption className="visually-hidden">Tổng hợp RF theo giờ trong 24 giờ gần nhất</caption>
+                <section className="table-responsive" role="region" tabIndex={0} aria-label="Lịch sử RF theo giờ; cuộn ngang để xem đủ"><table className="table table-sm small" style={{minWidth:480}}><caption className="visually-hidden">Tổng hợp RF theo giờ trong 24 giờ gần nhất</caption>
                     <thead><tr><th>Giờ bắt đầu</th><th>Mẫu</th><th>Cảnh báo</th><th>Mức mạnh</th><th>Kèm C/N₀ giảm</th></tr></thead>
                     <tbody>{history.map(row=><tr key={row[0]}><td className="text-nowrap">{hour(row[0])}</td><td>{row[1]}</td><td>{row[2]} / {row[1]}<div className="progress mt-1" style={{height:4}}><div className="progress-bar bg-warning" style={{width:`${row[1] ? row[2]/row[1]*100 : 0}%`}} /></div></td><td>{row[3]}</td><td>{row[5] ? row[4] : '—'}</td></tr>)}</tbody>
                 </table></section>
@@ -1531,14 +1531,11 @@ const RtcmAntennaPanel = memo(function RtcmAntennaPanel({ device, liveDataAvaila
                                                 const isMsm = item.category === "msm";
                                                 let statusColor;
                                                 let statusBg;
-                                                if (isMsm) {
-                                                    if (item.stat.interval <= 1.5) { statusColor = "#198754"; statusBg = "rgba(25,135,84,0.12)"; }
-                                                    else if (item.stat.interval <= 3.0) { statusColor = "#ffc107"; statusBg = "rgba(255,193,7,0.12)"; }
-                                                    else { statusColor = "#dc3545"; statusBg = "rgba(220,53,69,0.12)"; }
-                                                } else {
-                                                    if (item.stat.interval <= 15) { statusColor = "#0dcaf0"; statusBg = "rgba(13,202,240,0.10)"; }
-                                                    else { statusColor = "#6c757d"; statusBg = "rgba(108,117,125,0.10)"; }
-                                                }
+                                                if (isMsm && item.stat.interval <= 1.5) { statusColor = "#198754"; statusBg = "rgba(25,135,84,0.12)"; }
+                                                else if (isMsm && item.stat.interval <= 3.0) { statusColor = "#ffc107"; statusBg = "rgba(255,193,7,0.12)"; }
+                                                else if (isMsm) { statusColor = "#dc3545"; statusBg = "rgba(220,53,69,0.12)"; }
+                                                else if (item.stat.interval <= 15) { statusColor = "#0dcaf0"; statusBg = "rgba(13,202,240,0.10)"; }
+                                                else { statusColor = "#6c757d"; statusBg = "rgba(108,117,125,0.10)"; }
                                                 return (
                                                     <div key={item.type} className="d-flex align-items-center py-1 px-2 mb-1 rounded" style={{ backgroundColor: statusBg }}>
                                                         <div style={{ minWidth: '52px' }}>

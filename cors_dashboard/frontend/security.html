@@ -10,7 +10,7 @@
 </head>
 <body class="ops-admin-page">
     <div class="content-wrapper">
-        <nav class="navbar navbar-expand-lg sticky-top ops-admin-nav">
+        <nav class="navbar navbar-expand-lg sticky-top ops-admin-nav" aria-label="Điều hướng chính">
             <div class="container-fluid">
                 <a class="navbar-brand fw-bold text-light" href="/">
                     <i class="bi bi-shield-lock-fill me-2"></i>Base Control Center
@@ -92,7 +92,7 @@
                     <button type="button" id="sessions-active-tab" class="btn btn-sm btn-primary" aria-pressed="true">Đang hoạt động</button>
                     <button type="button" id="sessions-history-tab" class="btn btn-sm btn-outline-secondary" aria-pressed="false">Lịch sử</button>
                 </fieldset>
-                <section class="table-responsive ops-session-scroll" tabindex="0" aria-labelledby="active-sessions-title">
+                <section class="table-responsive ops-session-scroll" role="region" tabindex="0" aria-labelledby="active-sessions-title">
                     <table class="table ops-table align-middle">
                         <thead>
                             <tr>
@@ -328,7 +328,7 @@
                             <div class="ops-switch-row">
                                 <label for="firewall-switch" class="monitor-label">Tường lửa</label>
                                 <div class="form-check form-switch ops-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="firewall-switch" checked>
+                                    <input class="form-check-input" type="checkbox" id="firewall-switch" checked>
                                 </div>
                             </div>
                         </div>
@@ -336,7 +336,7 @@
                             <div class="ops-switch-row">
                                 <label for="vpn-switch" class="monitor-label">Phát hiện VPN</label>
                                 <div class="form-check form-switch ops-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="vpn-switch" checked>
+                                    <input class="form-check-input" type="checkbox" id="vpn-switch" checked>
                                 </div>
                             </div>
                         </div>
@@ -344,7 +344,7 @@
                             <div class="ops-switch-row">
                                 <label for="pattern-switch" class="monitor-label">Phân tích hành vi</label>
                                 <div class="form-check form-switch ops-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="pattern-switch" checked>
+                                    <input class="form-check-input" type="checkbox" id="pattern-switch" checked>
                                 </div>
                             </div>
                         </div>

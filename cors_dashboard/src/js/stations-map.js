@@ -82,7 +82,8 @@
         if (lat === null || lon === null || (lat === 0 && lon === 0)) return null;
         if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
             if (isVietnamCoord(lat, lon)) return { lat, lon };
-            if (isVietnamCoord(lon, lat)) return { lat: lon, lon: lat };
+            const swapped = { lat: lon, lon: lat };
+            if (isVietnamCoord(swapped.lat, swapped.lon)) return swapped;
             return { lat, lon };
         }
         if (Math.abs(lon) <= 90 && Math.abs(lat) <= 180) {
@@ -130,7 +131,8 @@
         const readback = device?.system_info?.receiver_base_readback;
         const online = !['offline', 'lost'].includes(String(device?.status || '').toLowerCase())
             && !window.CorsDashboardShared?.isDeviceStaleOffline?.(device);
-        if (!online || readback?.state !== 'ok' || !(Number(readback.age_seconds) <= 60)) return null;
+        const ageSeconds = Number(readback?.age_seconds);
+        if (!online || readback?.state !== 'ok' || !Number.isFinite(ageSeconds) || ageSeconds > 60) return null;
 
         const position = window.CorsReceiverCoordinates?.fromReceiver(readback.bestpos, true);
         const coords = position && normalizeCoords(position.lat, position.lon);
@@ -583,7 +585,8 @@
     }
 
     function getUnmatchedRtcmLabel(stats) {
-        if (!(stats.unmatchedRtcmCount > 0)) return '';
+        const unmatchedCount = Number(stats.unmatchedRtcmCount);
+        if (Number.isNaN(unmatchedCount) || unmatchedCount <= 0) return '';
         const codes = (stats.unmatchedRtcmCodes || []).join(', ');
         return ` · ${stats.unmatchedRtcmCount} chưa ghép quỹ đạo (${codes}${stats.unmatchedRtcmCount > 8 ? ', …' : ''})`;
     }

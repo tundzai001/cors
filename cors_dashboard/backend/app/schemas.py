@@ -36,14 +36,14 @@ SERVICE_PASSWORD_FIELDS = ("password1", "password2", "rtcmpassword1", "command_p
 def service_server_ids(config: dict) -> list[int]:
     ids = {1, 2}
     for key in config:
-        match = re.fullmatch(r"server([1-9][0-9]*)_enabled|serverhost([1-9][0-9]*)", key)
+        match = re.fullmatch(r"server([1-9]\d*)_enabled|serverhost([1-9]\d*)", key, flags=re.ASCII)
         if match:
             ids.add(int(match.group(1) or match.group(2)))
     return sorted(ids)
 
 
 def service_password_fields(config: dict):
-    return set(SERVICE_PASSWORD_FIELDS) | {key for key in config if re.fullmatch(r"password[1-9][0-9]*", key)}
+    return set(SERVICE_PASSWORD_FIELDS) | {key for key in config if re.fullmatch(r"password[1-9]\d*", key, flags=re.ASCII)}
 
 
 def remove_service_servers(config: dict, removed_servers: list[int]) -> dict:
@@ -230,7 +230,7 @@ class ServiceConfig(BaseModel):
         for key in tuple(value):
             if key in cls.model_fields:
                 continue
-            match = re.fullmatch(r"(server)([1-9][0-9]*)(_enabled|_stream_on_demand|_stream_active)|(ntrip_version|username|serverhost|port|mountpoint|password)([1-9][0-9]*)", key)
+            match = re.fullmatch(r"(server)([1-9]\d*)(_enabled|_stream_on_demand|_stream_active)|(ntrip_version|username|serverhost|port|mountpoint|password)([1-9]\d*)", key, flags=re.ASCII)
             if not match:
                 value.pop(key)
                 continue

@@ -1281,7 +1281,7 @@ def command_delay_seconds(command_bytes):
         return 2.0
     if lowered.startswith(b"gpgsv"):
         return 2.0
-    if lowered.startswith(b"gpgga") or lowered.startswith(b"gpgsa"):
+    if lowered.startswith((b"gpgga", b"gpgsa")):
         return 0.2
     if b"saveconfig" in lowered:
         return 0.2

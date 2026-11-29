@@ -1,4 +1,4 @@
-import { GnssConfigVerification, GnssOutputPolicyPanel } from './gnss-configuration.js';
+import { GnssOutputPolicyPanel } from './gnss-configuration.js';
 import { getBaseChipSelection, getAutoBaseProgressSummary, useAutoBaseReviewState, getBaseReceiverInfo } from './base-form-state.js';
 
 import { chipCoordinate, formatApprovedAltitude } from './base-configuration-coordinate-utils.js';
@@ -8,8 +8,8 @@ import {
     hasValidApprovedBaseCoordinates, resetBaseFormValues, restoreBaseConfig, restoreBaseFormDraft,
 } from './base-configuration-state.js';
 import { BaseReceiverStatusCard } from './base-configuration-status.js';
-import { AutoBaseReviewPanel, FixedLlaCoordinateFields } from './base-configuration-review.js';
-import { AutoCorsConfigFields, BaseCoordinateMethodFields, SurveyInFields } from './base-configuration-fields.js';
+import { AutoBaseReviewPanel } from './base-configuration-review.js';
+import { AutoCorsConfigFields, BaseCoordinateMethodFields } from './base-configuration-fields.js';
 import { AutoBaseMonitor } from './base-configuration-monitor.js';
 import { Vn2000Result } from './base-configuration-projection.js';
 
