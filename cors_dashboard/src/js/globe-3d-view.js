@@ -5,54 +5,38 @@
 
     class Globe3DView {
         container = null;
+        scene = null;
+        camera = null;
+        renderer = null;
+        controls = null;
+        animFrameId = null;
+        lastFrameAt = null;
+        lastRenderAt = null;
+        resizeObserver = null;
+        earthMesh = null;
+        atmosphereMesh = null;
+        starfield = null;
+        worldBordersGroup = null;
+        vietnamBoundariesGroup = null;
+        satelliteLayer = null;
+        isInitialized = false;
+        isActive = false;
+        isTrackingSatellite = false;
+        filters = {gps: true, galileo: true, beidou: true, glonass: true, qzss: true};
+        earthTextureMode = 'blue-marble';
+        textureCache = {};
+        isTweening = false;
+        tweenStartTime = 0;
+        tweenDuration = 1200;
+        tweenStartPos = null;
+        tweenEndPos = null;
+        tweenStartTarget = null;
+        tweenEndTarget = null;
+        raycaster = null;
+        mouse = null;
+        hoveredObject = null;
+
         constructor() {
-            this.scene = null;
-            this.camera = null;
-            this.renderer = null;
-            this.controls = null;
-            this.animFrameId = null;
-            this.lastFrameAt = null;
-            this.lastRenderAt = null;
-            this.resizeObserver = null;
-
-            this.earthMesh = null;
-            this.atmosphereMesh = null;
-            this.starfield = null;
-            this.worldBordersGroup = null;
-            this.vietnamBoundariesGroup = null;
-
-            // Satellite & CORS layer delegate
-            this.satelliteLayer = null;
-
-            this.isInitialized = false;
-            this.isActive = false;
-            this.isTrackingSatellite = false;
-
-            this.filters = {
-                gps: true,
-                galileo: true,
-                beidou: true,
-                glonass: true,
-                qzss: true,
-            };
-
-            this.earthTextureMode = 'blue-marble';
-            this.textureCache = {};
-
-            // Camera focus animation
-            this.isTweening = false;
-            this.tweenStartTime = 0;
-            this.tweenDuration = 1200;
-            this.tweenStartPos = null;
-            this.tweenEndPos = null;
-            this.tweenStartTarget = null;
-            this.tweenEndTarget = null;
-
-            // Raycaster
-            this.raycaster = null;
-            this.mouse = null;
-            this.hoveredObject = null;
-
             this._onResize = this._onResize.bind(this);
             this._onPointerMove = this._onPointerMove.bind(this);
             this._onPointerClick = this._onPointerClick.bind(this);

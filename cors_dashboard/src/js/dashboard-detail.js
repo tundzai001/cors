@@ -494,7 +494,7 @@ const EspStoragePanel = memo(function EspStoragePanel({ device }) {
                     <p className="small text-muted">{inventory.total} {inventory.fields_expanded ? 'trường đã lưu' : 'mục'} · Hiển thị {inventory.entries.length ? inventory.offset + 1 : 0}–{inventory.offset + inventory.entries.length} · {inventory.fields_expanded ? 'Wi-Fi và cấu hình trạm hiển thị trước. JSON được tách thành từng trường.' : 'Dung lượng là dữ liệu giá trị, chưa gồm phần quản lý NVS.'}</p>
                     {inventory.unavailable_partitions?.length > 0 && <p className="text-warning small">Một vùng nhớ chưa đọc được; bảng hiện các vùng khả dụng.</p>}
                     <p className="small text-muted d-md-none">Vuốt ngang để xem đủ các cột.</p>
-                    <section className="table-responsive" role="region" tabIndex={0} aria-label="Danh sách mục NVS">
+                    <section className="table-responsive" tabIndex={0 /* NOSONAR: keep the overflow table keyboard-scrollable */} aria-label="Danh sách mục NVS">
                         <table className="table table-dark table-striped table-hover align-middle mb-0 esp-nvs-table">
                             <caption className="visually-hidden">Dữ liệu NVS đã đọc từ thiết bị, giá trị bí mật được che</caption>
                             <thead><tr><th scope="col">Vùng lưu</th><th scope="col">Nhóm / Mục</th><th scope="col">Kiểu</th><th scope="col">Dung lượng</th><th scope="col">Giá trị</th></tr></thead>

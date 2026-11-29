@@ -197,15 +197,17 @@ async def _create_synced_rover(username, update_req, current_user, db):
         username=username,
         password=update_req.password,
         base_serial=combined_serials,
-        mountpoints=update_req.mountpoints,
         creator_id=current_user.id,
-        max_connections=update_req.max_connections if update_req.max_connections is not None else 1,
-        show_position=update_req.show_position if update_req.show_position is not None else True,
-        rtcm_cycle_enabled=getattr(update_req, 'rtcm_cycle_enabled', False),
-        rtcm_disconnect_interval_seconds=getattr(update_req, 'rtcm_disconnect_interval_seconds', 300),
-        auto_save_sessions=update_req.auto_save_sessions if update_req.auto_save_sessions is not None else True,
-        auto_save_fixed_points=update_req.auto_save_fixed_points if update_req.auto_save_fixed_points is not None else False,
-        is_shared_with_managers=getattr(update_req, 'is_shared_with_managers', False)
+        options=crud.RoverCreateOptions(
+            mountpoints=update_req.mountpoints,
+            max_connections=update_req.max_connections if update_req.max_connections is not None else 1,
+            show_position=update_req.show_position if update_req.show_position is not None else True,
+            rtcm_cycle_enabled=getattr(update_req, 'rtcm_cycle_enabled', False),
+            rtcm_disconnect_interval_seconds=getattr(update_req, 'rtcm_disconnect_interval_seconds', 300),
+            auto_save_sessions=update_req.auto_save_sessions if update_req.auto_save_sessions is not None else True,
+            auto_save_fixed_points=update_req.auto_save_fixed_points if update_req.auto_save_fixed_points is not None else False,
+            is_shared_with_managers=getattr(update_req, 'is_shared_with_managers', False),
+        ),
     )
     logger.info("Adopted unknown rover into DB")
     return rover
@@ -507,18 +509,20 @@ async def create_multi_base_rover(
         username=request.username,
         password=request.password,
         base_serial=combined_serials,
-        mountpoints=target_mountpoints,
         creator_id=current_user.id,
-        max_connections=request.max_connections,
-        show_position=request.show_position,
-        target_casters=";".join(results_log),
-        rtcm_cycle_enabled=getattr(request, 'rtcm_cycle_enabled', False),
-        rtcm_disconnect_interval_seconds=getattr(request, 'rtcm_disconnect_interval_seconds', 300),
-        rtcm_disconnect_duration_seconds=getattr(request, 'rtcm_disconnect_duration_seconds', 10),
-        expires_at=int(time.time()) + duration_seconds,
-        is_shared_with_managers=getattr(request, 'is_shared_with_managers', False),
-        auto_save_sessions=getattr(request, 'auto_save_sessions', True) if is_admin else True,
-        auto_save_fixed_points=getattr(request, 'auto_save_fixed_points', False) if is_admin else False
+        options=crud.RoverCreateOptions(
+            mountpoints=target_mountpoints,
+            max_connections=request.max_connections,
+            show_position=request.show_position,
+            target_casters=";".join(results_log),
+            rtcm_cycle_enabled=getattr(request, 'rtcm_cycle_enabled', False),
+            rtcm_disconnect_interval_seconds=getattr(request, 'rtcm_disconnect_interval_seconds', 300),
+            rtcm_disconnect_duration_seconds=getattr(request, 'rtcm_disconnect_duration_seconds', 10),
+            expires_at=int(time.time()) + duration_seconds,
+            is_shared_with_managers=getattr(request, 'is_shared_with_managers', False),
+            auto_save_sessions=getattr(request, 'auto_save_sessions', True) if is_admin else True,
+            auto_save_fixed_points=getattr(request, 'auto_save_fixed_points', False) if is_admin else False,
+        ),
     )
     return new_rover
 

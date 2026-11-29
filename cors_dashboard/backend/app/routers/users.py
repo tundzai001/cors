@@ -290,19 +290,21 @@ async def _create_user_record(auth_db, user_data, current_user, hashed_password)
         username=user_data.username,
         hashed_password=hashed_password,
         role=user_data.role,
-        full_name=user_data.full_name,
-        is_active=user_data.is_active,
-        can_view_rovers=user_data.can_view_rovers if current_user.role == 'admin' else False,
-        can_create_rovers=user_data.can_create_rovers if current_user.role == 'admin' else False,
-        can_create_users=user_data.can_create_users if current_user.role == 'admin' and user_data.role == 'coordinator' else False,
-        can_view_mobile_bases=user_data.can_view_mobile_bases if (
-            current_user.role == 'admin' or (current_user.role == 'coordinator' and getattr(current_user, 'can_view_mobile_bases', False))
-        ) else False,
-        extra_mountpoints=user_data.extra_mountpoints if current_user.role == 'admin' else None,
-        parent_id=current_user.id if current_user.role != 'admin' else None,
-        allowed_bases=user_data.allowed_bases,
-        view_only_bases=user_data.view_only_bases if current_user.role == 'admin' and user_data.role == 'coordinator' else None,
-        allowed_rovers=user_data.allowed_rovers,
+        options=crud.UserCreateOptions(
+            full_name=user_data.full_name,
+            is_active=user_data.is_active,
+            can_view_rovers=user_data.can_view_rovers if current_user.role == 'admin' else False,
+            can_create_rovers=user_data.can_create_rovers if current_user.role == 'admin' else False,
+            can_create_users=user_data.can_create_users if current_user.role == 'admin' and user_data.role == 'coordinator' else False,
+            can_view_mobile_bases=user_data.can_view_mobile_bases if (
+                current_user.role == 'admin' or (current_user.role == 'coordinator' and getattr(current_user, 'can_view_mobile_bases', False))
+            ) else False,
+            extra_mountpoints=user_data.extra_mountpoints if current_user.role == 'admin' else None,
+            parent_id=current_user.id if current_user.role != 'admin' else None,
+            allowed_bases=user_data.allowed_bases,
+            view_only_bases=user_data.view_only_bases if current_user.role == 'admin' and user_data.role == 'coordinator' else None,
+            allowed_rovers=user_data.allowed_rovers,
+        ),
     )
 
 

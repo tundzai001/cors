@@ -1832,7 +1832,7 @@ const startCorsApp = async () => {
 };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startCorsApp, { once: true });
-else startCorsApp();
+else queueMicrotask(startCorsApp);
 
 window.openPublicMap = async function() {
     const modalEl = document.getElementById('publicMapModal');

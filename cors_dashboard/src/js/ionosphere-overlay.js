@@ -58,17 +58,15 @@
 
     class IonosphereOverlayManager {
         cachedData = null;
-        constructor() {
-            this.imageOverlay = null;
-            this.mapInstance = null;
-            this.activeMode = 'tec'; // 'tec' or 'anomaly'
-            this.opacity = 0.65;
-            this.refreshTimer = null;
-            this.isRefreshing = false;
-            this.attachGeneration = 0;
-            this.lastFetchMonotonic = 0;
-            this.listeners = new Set();
-        }
+        imageOverlay = null;
+        mapInstance = null;
+        activeMode = 'tec';
+        opacity = 0.65;
+        refreshTimer = null;
+        isRefreshing = false;
+        attachGeneration = 0;
+        lastFetchMonotonic = 0;
+        listeners = new Set();
 
         subscribe(callback) {
             this.listeners.add(callback);

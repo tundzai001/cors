@@ -96,9 +96,8 @@ class ConfigManager:
             }
     def save(self):
         try:
-            with self._lock:
-                with open(self.config_path, 'w', encoding='utf-8') as f:
-                    json.dump(self.data, f, indent=4, ensure_ascii=False)
+            with self._lock, open(self.config_path, 'w', encoding='utf-8') as f:
+                json.dump(self.data, f, indent=4, ensure_ascii=False)
         except Exception as e:
             logging.exception(f"Error saving config: {e}")
 

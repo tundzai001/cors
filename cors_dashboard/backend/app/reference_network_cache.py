@@ -27,7 +27,6 @@ def claim_probe(key, interval, now):
 
 
 def save_probe(key, reservation, result):
-    with closing(sqlite3.connect(CACHE_PATH, timeout=1)) as db:
-        with db:
-            db.execute("UPDATE probes SET result = ? WHERE name = ? AND attempted_at = ?",
-                       (json.dumps(result, ensure_ascii=False), key, reservation))
+    with closing(sqlite3.connect(CACHE_PATH, timeout=1)) as db, db:
+        db.execute("UPDATE probes SET result = ? WHERE name = ? AND attempted_at = ?",
+                   (json.dumps(result, ensure_ascii=False), key, reservation))

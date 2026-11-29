@@ -1,9 +1,10 @@
 """Administrator-only control for the optional RTCM probe."""
 
 import asyncio
+from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, StrictBool
-from . import auth
+from . import auth, models
 from .reference_network_settings import get_check_settings, set_rtcm_check_enabled
 
 router = APIRouter()
@@ -20,7 +21,10 @@ def _admin(user):
 
 
 @router.get("/api/admin/reference-network-settings", responses={403: {"description": "Forbidden"}})
-async def reference_network_settings(response: Response, user=Depends(auth.get_current_user)):
+async def reference_network_settings(
+    response: Response,
+    user: Annotated[models.User, Depends(auth.get_current_user)],
+):
     _admin(user)
     response.headers["Cache-Control"] = "no-store"
     return get_check_settings()
@@ -28,7 +32,7 @@ async def reference_network_settings(response: Response, user=Depends(auth.get_c
 
 @router.put("/api/admin/reference-network-settings", responses={403: {"description": "Forbidden"}, 503: {"description": "Service Unavailable"}})
 async def update_reference_network_settings(body: ReferenceNetworkSettingsUpdate, response: Response,
-                                            user=Depends(auth.get_current_user)):
+                                            user: Annotated[models.User, Depends(auth.get_current_user)]):
     _admin(user)
     response.headers["Cache-Control"] = "no-store"
     try:

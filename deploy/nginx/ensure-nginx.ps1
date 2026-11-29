@@ -30,6 +30,7 @@ for ($attempt = 0; $attempt -lt 20; $attempt++) {
                 break
             } catch [System.Threading.WaitHandleCannotBeOpenedException] {
                 # The pid file can precede event creation during startup.
+                continue
             }
         }
     }

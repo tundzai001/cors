@@ -137,19 +137,19 @@ _NLP_INTENT_PATTERNS = [
     (re.compile(r"^(?:bo\s*chan|unblock|mo\s*chan|go\s*chan)\s+rover\s+(\S.*)$", re.I), "roverunblock"),
 
     # === Station: dangerous / mutating (Make "tram" optional but exclude "rover" matches) ===
-    (re.compile(r"^(?:xoa(?:\s+bo)?|delete)(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "stationdelete"),
-    (re.compile(r"^(?:khoa|lock)(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "stationlock"),
-    (re.compile(r"^(?:mo\s*khoa|unlock|go\s*khoa)(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "stationunlock"),
-    (re.compile(r"^(?:reset|khoi\s*dong\s*lai|restart)(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "stationreset"),
+    (re.compile(r"^(?:xoa(?:\s+bo)?|delete)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "stationdelete"),
+    (re.compile(r"^(?:khoa|lock)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "stationlock"),
+    (re.compile(r"^(?:mo\s*khoa|unlock|go\s*khoa)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "stationunlock"),
+    (re.compile(r"^(?:reset|khoi\s*dong\s*lai|restart)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "stationreset"),
 
     # === Station: config / coord ===
-    (re.compile(r"^(?:sua|chinh\s*sua|thay\s*doi|configset)(?:\s+(?:cau\s*hinh|config))?(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "configset"),
-    (re.compile(r"^(?:xem|kiem\s*tra|doc|hien\s*thi)?\s*(?:cau\s*hinh|config)(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "config"),
-    (re.compile(r"^(?:dat\s+)?(?:toa\s*do|coord(?:inates?)?)(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "coord"),
+    (re.compile(r"^(?:sua|chinh\s*sua|thay\s*doi|configset)(?:\s+(?:cau\s*hinh|config))?(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "configset"),
+    (re.compile(r"^(?:xem|kiem\s*tra|doc|hien\s*thi)?\s*(?:cau\s*hinh|config)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "config"),
+    (re.compile(r"^(?:dat\s+)?(?:toa\s*do|coord(?:inates?)?)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "coord"),
 
     # === Station: read ===
-    (re.compile(r"^(?:xem|thong\s*tin|chi\s*tiet|info|kiem\s*tra)(?:\s+(?:tram|station))?\s+(?!rover(?:\s|$))(\S.*)$", re.I), "station"),
-    (re.compile(r"^(?:tram|station)\s+(?!rover(?:\s|$))(\S.*)$", re.I), "station"),
+    (re.compile(r"^(?:xem|thong\s*tin|chi\s*tiet|info|kiem\s*tra)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "station"),
+    (re.compile(r"^(?:tram|station)\s+(\S.*)$", re.I), "station"),
     (re.compile(r"^(?:danh\s*sach\s*(?:tram|station)|cac\s*tram|list\s*station)s?(?:\s+(\S.*))?$", re.I), "stations"),
 
     # === Rover: read ===

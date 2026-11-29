@@ -1,6 +1,6 @@
 """FastAPI routes for NOAA GloTEC real-time ionosphere TEC data."""
 
-from typing import Optional
+from typing import Annotated, Optional
 from fastapi import APIRouter, Query, Response
 
 from .ionosphere_service import ionosphere_service
@@ -11,8 +11,8 @@ router = APIRouter(prefix="/api/ionosphere", tags=["ionosphere"])
 @router.get("/latest")
 async def get_latest_ionosphere(
     response: Response,
-    format: Optional[str] = Query("compact", description="Format: 'compact' (72x72 grid) or 'geojson' (FeatureCollection)"),
-    force: bool = Query(False, description="Force fetch fresh data from NOAA"),
+    format: Annotated[Optional[str], Query(description="Format: 'compact' (72x72 grid) or 'geojson' (FeatureCollection)")] = "compact",
+    force: Annotated[bool, Query(description="Force fetch fresh data from NOAA")] = False,
 ):
     """Return latest NOAA GloTEC 2D real-time ionosphere Total Electron Content (TEC) data."""
     format_type = "geojson" if str(format).lower() == "geojson" else "compact"

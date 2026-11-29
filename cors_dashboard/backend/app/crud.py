@@ -6,6 +6,7 @@ from sqlalchemy.future import select
 from sqlalchemy import update, func, and_, or_, delete, case
 from sqlalchemy.dialects.postgresql import insert as pg_insert, JSONB
 from sqlalchemy.exc import DBAPIError, IntegrityError
+from dataclasses import dataclass
 from . import models, schemas
 from .database import settings
 import time
@@ -17,6 +18,36 @@ import math
 
 logger = logging.getLogger(__name__)
 MOUNTPOINT_SPLIT_PATTERN = r"[;,\s]+"
+
+
+@dataclass(frozen=True)
+class UserCreateOptions:
+    full_name: str | None = None
+    is_active: bool = True
+    can_create_rovers: bool = False
+    can_create_users: bool = False
+    extra_mountpoints: str | None = None
+    parent_id: int | None = None
+    allowed_bases: list[str] | None = None
+    view_only_bases: list[str] | None = None
+    allowed_rovers: list[str] | None = None
+    can_view_rovers: bool = False
+    can_view_mobile_bases: bool = False
+
+
+@dataclass(frozen=True)
+class RoverCreateOptions:
+    mountpoints: str | None = None
+    max_connections: int = 1
+    show_position: bool = True
+    target_casters: str | None = None
+    rtcm_cycle_enabled: bool = False
+    rtcm_disconnect_interval_seconds: int = 300
+    rtcm_disconnect_duration_seconds: int = 10
+    expires_at: int | None = None
+    is_shared_with_managers: bool = False
+    auto_save_sessions: bool = True
+    auto_save_fixed_points: bool = False
 
 def _ensure_dict(val) -> dict:
     """Đảm bảo trả về dict để tránh lỗi 'list' object has no attribute 'get'"""
@@ -815,22 +846,29 @@ async def get_all_users(db: AsyncSession) -> list[models.User]:
 
 import json
 
-async def create_user(db: AsyncSession, username: str, hashed_password: str, role: str, full_name: str | None = None, is_active: bool = True, can_create_rovers: bool = False, can_create_users: bool = False, extra_mountpoints: str | None = None, parent_id: int | None = None, allowed_bases: list[str] | None = None, view_only_bases: list[str] | None = None, allowed_rovers: list[str] | None = None, can_view_rovers: bool = False, can_view_mobile_bases: bool = False) -> models.User:
+async def create_user(
+    db: AsyncSession,
+    username: str,
+    hashed_password: str,
+    role: str,
+    options: UserCreateOptions | None = None,
+) -> models.User:
+    options = options or UserCreateOptions()
     db_user = models.User(
         username=username, 
         hashed_password=hashed_password, 
-        full_name=full_name, 
+        full_name=options.full_name,
         role=role, 
-        is_active=is_active, 
-        can_view_rovers=can_view_rovers,
-        can_create_rovers=can_create_rovers,
-        can_create_users=can_create_users,
-        can_view_mobile_bases=can_view_mobile_bases,
-        extra_mountpoints=extra_mountpoints,
-        parent_id=parent_id,
-        allowed_bases=json.dumps(allowed_bases) if allowed_bases is not None else None,
-        view_only_bases=json.dumps(view_only_bases) if view_only_bases is not None else None,
-        allowed_rovers=json.dumps(allowed_rovers) if allowed_rovers is not None else None,
+        is_active=options.is_active,
+        can_view_rovers=options.can_view_rovers,
+        can_create_rovers=options.can_create_rovers,
+        can_create_users=options.can_create_users,
+        can_view_mobile_bases=options.can_view_mobile_bases,
+        extra_mountpoints=options.extra_mountpoints,
+        parent_id=options.parent_id,
+        allowed_bases=json.dumps(options.allowed_bases) if options.allowed_bases is not None else None,
+        view_only_bases=json.dumps(options.view_only_bases) if options.view_only_bases is not None else None,
+        allowed_rovers=json.dumps(options.allowed_rovers) if options.allowed_rovers is not None else None,
         created_at=int(time.time())
     )
     db.add(db_user)
@@ -868,41 +906,32 @@ async def delete_user(db: AsyncSession, user_id: int) -> bool:
     return True
 
 async def create_rover_account(
-    db: AsyncSession, 
-    username: str, 
-    password: str, 
-    base_serial: str, 
+    db: AsyncSession,
+    username: str,
+    password: str,
+    base_serial: str,
     creator_id: int,
-    mountpoints: str = None,
-    max_connections: int = 1,
-    show_position: bool = True,
-    target_casters: str = None,
-    rtcm_cycle_enabled: bool = False,
-    rtcm_disconnect_interval_seconds: int = 300,
-    rtcm_disconnect_duration_seconds: int = 10,
-    expires_at: int = None,
-    is_shared_with_managers: bool = False,
-    auto_save_sessions: bool = True,
-    auto_save_fixed_points: bool = False,
+    options: RoverCreateOptions | None = None,
 ) -> models.RoverAccount:
+    options = options or RoverCreateOptions()
     db_rover = models.RoverAccount(
         username=username, 
         password=password, 
         base_serial=base_serial, 
-        mountpoints=mountpoints, 
+        mountpoints=options.mountpoints,
         created_by_user_id=creator_id, 
         is_active=True, 
-        max_connections=max_connections,
-        show_position=show_position,
-        target_casters=target_casters,
+        max_connections=options.max_connections,
+        show_position=options.show_position,
+        target_casters=options.target_casters,
         created_at=int(time.time()),
-        rtcm_cycle_enabled=rtcm_cycle_enabled,
-        rtcm_disconnect_interval_seconds=rtcm_disconnect_interval_seconds,
-        rtcm_disconnect_duration_seconds=rtcm_disconnect_duration_seconds,
-        expires_at=expires_at,
-        is_shared_with_managers=is_shared_with_managers,
-        auto_save_sessions=auto_save_sessions,
-        auto_save_fixed_points=auto_save_fixed_points,
+        rtcm_cycle_enabled=options.rtcm_cycle_enabled,
+        rtcm_disconnect_interval_seconds=options.rtcm_disconnect_interval_seconds,
+        rtcm_disconnect_duration_seconds=options.rtcm_disconnect_duration_seconds,
+        expires_at=options.expires_at,
+        is_shared_with_managers=options.is_shared_with_managers,
+        auto_save_sessions=options.auto_save_sessions,
+        auto_save_fixed_points=options.auto_save_fixed_points,
     )
     db.add(db_rover)
     await db.commit()

@@ -4742,21 +4742,20 @@ class GNSSReader(threading.Thread):
                 self._handle_reader_parse_error(parse_error, buffer)
 
     def _open_reader_connection(self, current_port, buffer):
-        with serial_port_lock:
-            with serial.Serial(
-                current_port,
-                self.baudrate,
-                timeout=1,
-                write_timeout=1
-            ) as ser:
-                buffer.clear()
-                self._consecutive_read_failures = 0
-                if self._reader_error_count > 0:
-                    self.log("SUCCESS", f"Reconnected to {current_port} after {self._reader_error_count} failed attempts")
-                else:
-                    self.log("SUCCESS", f"Connected to GNSS receiver on {current_port}")
-                self._reader_error_count = 0
-                self._read_reader_loop(ser, current_port, buffer)
+        with serial_port_lock, serial.Serial(
+            current_port,
+            self.baudrate,
+            timeout=1,
+            write_timeout=1
+        ) as ser:
+            buffer.clear()
+            self._consecutive_read_failures = 0
+            if self._reader_error_count > 0:
+                self.log("SUCCESS", f"Reconnected to {current_port} after {self._reader_error_count} failed attempts")
+            else:
+                self.log("SUCCESS", f"Connected to GNSS receiver on {current_port}")
+            self._reader_error_count = 0
+            self._read_reader_loop(ser, current_port, buffer)
 
     def _handle_reader_connection_error(self, conn_error, current_port, buffer):
         _telemetry_inc("reconnect", "serial")
@@ -6288,7 +6287,7 @@ def _validate_command_payload(command: str, payload: dict, agent: AgentManager) 
         return False, f"unsupported command: {command}"
     return True, ""
 
-async def _handle_command_provision_device(context):
+def _handle_command_provision_device(context):
     global current_state
     payload = context['payload']
     agent = context['agent']
@@ -6435,7 +6434,7 @@ async def _handle_command_stop_auto_base(context):
     await send_status(agent, mqtt_client)
 
 
-async def _handle_command_apply_vn2000_province(context):
+def _handle_command_apply_vn2000_province(context):
     if context["command"] == "APPLY_VN2000_PROVINCE":
         raise ValueError('Province overrides no longer write the receiver. Review Auto Base results and apply Fixed LLA.')
 
@@ -6871,7 +6870,9 @@ async def _process_command(source: str, data: dict, agent: AgentManager, gnss_re
                 "command_id": command_id, "agent": agent, "gnss_reader": gnss_reader,
                 "mqtt_client": mqtt_client,
             }
-            await handler(context)
+            result = handler(context)
+            if asyncio.iscoroutine(result):
+                await result
         _record_command_result(command, source, "success", "", command_id)
     except Exception as error:
         _record_command_result(command, source, "error", str(error), command_id)
@@ -7761,20 +7762,12 @@ async def _prepare_auto_base_session(agent, gnss_reader, mqtt_client, cfg, port,
     }
 
 
-async def _wait_for_auto_base_fix(agent, gnss_reader, mqtt_client, session, timeout, fixed_streak_required):
+async def _wait_for_auto_base_fix(agent, mqtt_client, session, fixed_streak_required):
     global current_state
     temp_client = session["client"]
     current_state = "AUTO_SETUP_WAIT_FIX"
     start_time = time.time()
-    _set_auto_base_progress(
-        "wait_fix", step=2, total_steps=4, timeout=timeout, elapsed=0,
-        fix_status=globals().get('LAST_GGA_FIX_STATUS'), fixed_streak=0,
-        fixed_streak_required=fixed_streak_required, rtcm_bytes=0, rtcm_pkts=0,
-    )
-    await send_status(agent, mqtt_client)
-    logging.info(
-        f"AutoBase: Waiting for stable RTK Fix... (Timeout: {timeout}s, required_streak={fixed_streak_required}s)"
-    )
+    logging.info("AutoBase: Waiting for stable RTK Fix... (required_streak=%ss)", fixed_streak_required)
     fixed_streak = 0
     while True:
         if _get_fresh_outbound_gga(3.0) and _is_rtk_usable_status(globals().get('LAST_GGA_FIX_STATUS')):
@@ -7783,15 +7776,10 @@ async def _wait_for_auto_base_fix(agent, gnss_reader, mqtt_client, session, time
             fixed_streak = 0
         if fixed_streak >= fixed_streak_required:
             return True
-        if time.time() - start_time > timeout:
-            await _fail_auto_base_stage(
-                agent, gnss_reader, mqtt_client, temp_client, 2,
-                "AutoBase: RTK Fix timeout!", "RTK fix timeout",
-            )
-            return False
         elapsed = int(time.time() - start_time)
         _set_auto_base_progress(
-            "wait_fix", step=2, total_steps=4, timeout=timeout, elapsed=elapsed,
+            "wait_fix", step=2, total_steps=4,
+            timeout=AUTO_BASE_PROGRESS.get("timeout"), elapsed=elapsed,
             fix_status=globals().get('LAST_GGA_FIX_STATUS'), fixed_streak=fixed_streak,
             fixed_streak_required=fixed_streak_required,
             rtcm_bytes=getattr(temp_client, 'total_rtcm_bytes', 0),
@@ -8053,9 +8041,25 @@ async def _run_auto_base_setup(agent: AgentManager, gnss_reader: GNSSReader, mqt
     session = await _prepare_auto_base_session(agent, gnss_reader, mqtt_client, cfg, port, chip_type)
     timeout = int(cfg.get("timeout", 3600))
     fixed_streak_required = int(cfg.get("fixed_streak_seconds", 5))
-    if not await _wait_for_auto_base_fix(
-        agent, gnss_reader, mqtt_client, session, timeout, fixed_streak_required
-    ):
+    _set_auto_base_progress(
+        "wait_fix", step=2, total_steps=4, timeout=timeout, elapsed=0,
+        fix_status=globals().get('LAST_GGA_FIX_STATUS'), fixed_streak=0,
+        fixed_streak_required=fixed_streak_required, rtcm_bytes=0, rtcm_pkts=0,
+    )
+    await send_status(agent, mqtt_client)
+    wait_deadline = asyncio.timeout(timeout)
+    try:
+        async with wait_deadline:
+            await _wait_for_auto_base_fix(
+                agent, mqtt_client, session, fixed_streak_required
+            )
+    except TimeoutError:
+        if not wait_deadline.expired():
+            raise
+        await _fail_auto_base_stage(
+            agent, gnss_reader, mqtt_client, session["client"], 2,
+            "AutoBase: RTK Fix timeout!", "RTK fix timeout",
+        )
         return
     sample_result = await _collect_auto_base_samples(
         agent, gnss_reader, mqtt_client, session, cfg, fixed_streak_required
