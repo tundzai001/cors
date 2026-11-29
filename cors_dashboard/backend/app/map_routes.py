@@ -549,7 +549,6 @@ async def seed_vietnam_units_endpoint(
 
 get_authenticated_map_stations_router = APIRouter()
 
-@get_authenticated_map_stations_router.get("/api/map/stations", responses={403: {"description": "Forbidden"}})
 async def _authenticated_map_visible_serials(current_user, db, auth_db):
     if current_user.role == auth.Role.COORDINATOR:
         return await crud.get_coordinator_visible_base_serials(db, current_user)
@@ -587,6 +586,7 @@ def _authenticated_map_station_item(public_item, devices, visible_serials, curre
     return item
 
 
+@get_authenticated_map_stations_router.get("/api/map/stations", responses={403: {"description": "Forbidden"}})
 async def get_authenticated_map_stations(
     response: Response,
     db: AsyncSession = Depends(get_db),
