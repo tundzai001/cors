@@ -99,7 +99,7 @@ function decodeReceiverSatellites(snapshot, now, age) {
         }
         return {satellites, age_seconds: age};
     } catch (_) {
-        // Invalid optional telemetry is treated as unavailable.
+        // Ignore malformed telemetry because the UI treats missing snapshots as unavailable.
         return null;
     }
 }
@@ -237,7 +237,7 @@ function getRfDiagnostic(device, field, live = true, now = Date.now() / 1000) {
         }
         return {source: snapshot.source, age_seconds: age, blocks};
     } catch (_) {
-        // Invalid optional telemetry is treated as unavailable.
+        // Ignore malformed telemetry because the UI treats missing snapshots as unavailable.
         return null;
     }
 }
@@ -264,7 +264,7 @@ function getSecurityDiagnostic(device, field = 'gnss_security', live = true, now
         }
         return {age_seconds:age,jam_enabled:Boolean(flags&1),jam_state:jam,spoof_enabled:Boolean(flags&8),spoof_state:spoof,frequencies};
     } catch (_) {
-        // Invalid optional telemetry is treated as unavailable.
+        // Ignore malformed telemetry because the UI treats missing snapshots as unavailable.
         return null;
     }
 }
@@ -291,7 +291,7 @@ function getReceiverDiagnostic(device, live = true, now = Date.now() / 1000) {
         const extension = key => extensions.find(value=>value.startsWith(key+'='))?.slice(key.length+1) || null;
         return {...result,itfm_supported:!['HPG 1.50','HPG 1.51'].includes(extension('FWVER')),software:fields[0],hardware:fields[1],firmware:extension('FWVER'),protocol:extension('PROTVER'),model:extension('MOD'),extensions};
     } catch (_) {
-        // Keep the version panel usable when a device sends malformed MON-VER data.
+        // Ignore malformed MON-VER data because the returned error state remains visible.
         return {...result,error:'Phản hồi MON-VER không hợp lệ.'};
     }
 }
@@ -1526,8 +1526,8 @@ const RtcmAntennaPanel = memo(function RtcmAntennaPanel({ device, liveDataAvaila
                                             </div>
                                             {grouped[cat].map(item => {
                                                 const isMsm = item.category === "msm";
-                                                let statusColor = "#6c757d";
-                                                let statusBg = "rgba(108,117,125,0.15)";
+                                                let statusColor;
+                                                let statusBg;
                                                 if (isMsm) {
                                                     if (item.stat.interval <= 1.5) { statusColor = "#198754"; statusBg = "rgba(25,135,84,0.12)"; }
                                                     else if (item.stat.interval <= 3.0) { statusColor = "#ffc107"; statusBg = "rgba(255,193,7,0.12)"; }

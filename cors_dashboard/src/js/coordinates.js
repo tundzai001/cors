@@ -408,7 +408,7 @@
             if (!$('point-rows').children.length) addPoint();
             busy(false); status('Sẵn sàng chuyển đổi.');
         } catch (_) {
-            // The status message and retry button are the user-facing recovery for catalog failures.
+            // Ignore catalog errors after showing a retry action and failure status.
             $('converter').setAttribute('aria-busy', 'false'); $('retry').disabled = false; $('retry').hidden = false; status('Không tải được danh mục. Kiểm tra kết nối và thử lại.', true);
         }
     }

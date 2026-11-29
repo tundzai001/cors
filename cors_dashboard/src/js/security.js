@@ -32,7 +32,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const blockIpForm = document.getElementById('block-ip-form');
     const ipToBlockInput = document.getElementById('ip-to-block');
     const userInfoSpan = document.getElementById('user-info');
-    const logoutBtn = document.getElementById('logout-btn');
     let securityDataInterval = null;
     const POLLING_INTERVAL_MS = 1000;
     let loadingSecurityData = false;
@@ -854,15 +853,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.CorsUI.showToast(type, message);
     }
 
-    function createToastContainer() {
-        const container = document.createElement('div');
-        container.id = 'toast-container';
-        container.className = 'toast-container position-fixed top-0 end-0 p-3';
-        container.style.zIndex = 1100;
-        document.body.appendChild(container);
-        return container;
-    }
-
     function showSuccess(message) { showToast(message, 'success'); }
     function showError(message) { showToast(message, 'danger'); }
 
@@ -891,11 +881,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             clearInterval(securityDataInterval);
             securityDataInterval = null;
         }
-    }
-
-        // === 🆕 HÀM HIỂN THỊ CẢNH BÁO (KHÔNG PHẢI LỖI NGHIÊM TRỌNG) ===
-    function showWarning(message) { 
-        showToast(message, 'warning'); 
     }
 
     // === 🆕 HÀM HIỂN THỊ UI KHI MẤT KẾT NỐI SERVER ===

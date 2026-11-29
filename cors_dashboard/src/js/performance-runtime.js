@@ -11,7 +11,7 @@
             if (lose) lose.loseContext();
             return true;
         } catch (_) {
-            // WebGL context errors mean this browser must use the non-3D fallback.
+            // Ignore WebGL errors because this browser must use the non-3D fallback.
             return false;
         }
     }

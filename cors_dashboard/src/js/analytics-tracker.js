@@ -8,7 +8,7 @@
             localStorage.setItem('cors_analytics_visitor', visitor);
         }
     } catch (_) {
-        // Analytics requires a persistent visitor ID, so skip tracking when storage is blocked.
+        // Ignore storage errors because tracking requires a persistent visitor ID.
         return;
     }
 
