@@ -751,10 +751,6 @@ async def _authenticate_pi_websocket(websocket, serial, token):
             mqtt_handler.get_device_metadata(serial),
             timeout=float(os.getenv("AGENT_WS_AUTH_TIMEOUT_SECONDS", "3")),
         )
-    except (asyncio.TimeoutError, TimeoutError):
-        logger.warning("Pi auth lookup timed out; asking agent to retry")
-        await _safe_ws_close(websocket, code=1013, reason=PI_AUTH_RETRY)
-        return None
     except Exception as exc:
         logger.warning("Pi auth lookup failed; asking agent to retry (%s)", type(exc).__name__)
         await _safe_ws_close(websocket, code=1013, reason=PI_AUTH_RETRY)
@@ -1046,6 +1042,12 @@ async def _finalize_pi_disconnect(serial, websocket, metadata):
     await enqueue_ui_broadcast({"type": "status_update", "data": ui_broadcast_payload})
 
 
+def _supports_secure_token_rotation(serial, websocket, data, license_bypass):
+    return (data.get("type") == "token_rotation_capability" and data.get("version") == 1
+            and websocket.scope.get("scheme") == "wss" and not license_bypass
+            and pi_manager.active_connections.get(serial) is websocket)
+
+
 @pi_websocket_endpoint_router.websocket("/ws/pi/{serial}")
 async def pi_websocket_endpoint(websocket: WebSocket, serial: str, token: str = Query(None)):
     authentication = await _authenticate_pi_websocket(websocket, serial, token)
@@ -1056,8 +1058,7 @@ async def pi_websocket_endpoint(websocket: WebSocket, serial: str, token: str = 
     try:
         while True:
             data = await websocket.receive_json()
-            if (data.get("type") == "token_rotation_capability" and data.get("version") == 1
-                    and pi_manager.active_connections.get(serial) is websocket and not license_bypass):
+            if _supports_secure_token_rotation(serial, websocket, data, license_bypass):
                 pi_manager.token_rotation_capable[serial] = websocket
                 continue
             await _process_pi_websocket_message(

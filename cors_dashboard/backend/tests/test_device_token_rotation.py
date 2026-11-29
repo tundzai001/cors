@@ -21,6 +21,19 @@ class TokenRotationTests(unittest.IsolatedAsyncioTestCase):
             commit=AsyncMock(),
         )
 
+    def test_capability_requires_secure_current_authenticated_socket(self):
+        ws = SimpleNamespace(scope={'scheme': 'wss'})
+        manager = SimpleNamespace(active_connections={self.serial: ws})
+        data = {'type': 'token_rotation_capability', 'version': 1}
+        with patch.object(station_runtime, 'pi_manager', manager):
+            self.assertTrue(station_runtime._supports_secure_token_rotation(self.serial, ws, data, False))
+            ws.scope['scheme'] = 'ws'
+            self.assertFalse(station_runtime._supports_secure_token_rotation(self.serial, ws, data, False))
+            ws.scope['scheme'] = 'wss'
+            self.assertFalse(station_runtime._supports_secure_token_rotation(self.serial, ws, data, True))
+            manager.active_connections[self.serial] = object()
+            self.assertFalse(station_runtime._supports_secure_token_rotation(self.serial, ws, data, False))
+
     async def test_pending_is_reused_and_not_promoted_by_dispatch(self):
         connection = object()
         manager = SimpleNamespace(token_rotation_capable={self.serial: connection},
