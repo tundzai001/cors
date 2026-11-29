@@ -714,6 +714,33 @@ async def flush_device_buffer(db: AsyncSession):
 
 
 pi_websocket_endpoint_router = APIRouter()
+PI_AUTH_RETRY = "Server busy; retry"
+
+
+async def _resolve_pending_pi_token(websocket, serial, provided_token, metadata):
+    pending = str(metadata.get("pending_device_token") or "").strip()
+    if not pending or not hmac.compare_digest(provided_token, pending):
+        metadata = await mqtt_handler.get_device_metadata(serial, force_refresh=True)
+        pending = str(metadata.get("pending_device_token") or "").strip()
+    if (metadata.get("license_bypass") or not license_manager.is_device_token(pending)
+            or not hmac.compare_digest(provided_token, pending)):
+        return metadata
+    try:
+        async with device_session_scope() as db:
+            result = await db.execute(select(models.Device).where(models.Device.serial == serial).with_for_update())
+            device = result.scalars().first()
+            if not device or not hmac.compare_digest(str(device.pending_device_token or ''), provided_token):
+                await _safe_ws_close(websocket, code=1013, reason="Token changed; retry")
+                return None
+            device.device_token = provided_token
+            device.pending_device_token = None
+            await db.commit()
+            await mqtt_handler.cache_device_metadata(device)
+            return mqtt_handler._metadata_snapshot(device)
+    except Exception as exc:
+        logger.warning("Token promotion failed (%s); agent will retry", type(exc).__name__)
+        await _safe_ws_close(websocket, code=1013, reason=PI_AUTH_RETRY)
+        return None
 
 async def _authenticate_pi_websocket(websocket, serial, token):
     if crud.is_blocked_device_serial(serial):
@@ -726,11 +753,11 @@ async def _authenticate_pi_websocket(websocket, serial, token):
         )
     except (asyncio.TimeoutError, TimeoutError):
         logger.warning("Pi auth lookup timed out; asking agent to retry")
-        await _safe_ws_close(websocket, code=1013, reason="Server busy; retry")
+        await _safe_ws_close(websocket, code=1013, reason=PI_AUTH_RETRY)
         return None
     except Exception as exc:
         logger.warning("Pi auth lookup failed; asking agent to retry (%s)", type(exc).__name__)
-        await _safe_ws_close(websocket, code=1013, reason="Server busy; retry")
+        await _safe_ws_close(websocket, code=1013, reason=PI_AUTH_RETRY)
         return None
 
     expected_token = str(metadata.get("device_token") or "").strip()
@@ -745,32 +772,13 @@ async def _authenticate_pi_websocket(websocket, serial, token):
         logger.warning("Pi connection rejected: unknown device serial")
         await _safe_ws_close(websocket, code=status.WS_1008_POLICY_VIOLATION)
         return None
-    pending_token = str(metadata.get("pending_device_token") or "").strip()
     if not license_bypass and provided_token and not hmac.compare_digest(provided_token, expected_token):
-        if not pending_token or not hmac.compare_digest(provided_token, pending_token):
-            metadata = await mqtt_handler.get_device_metadata(serial, force_refresh=True)
-            expected_token = str(metadata.get("device_token") or "").strip()
-            db_sync_state = bool(metadata.get("is_synced", False))
-            license_bypass = bool(metadata.get("license_bypass"))
-            pending_token = str(metadata.get("pending_device_token") or "").strip()
-        if not license_bypass and license_manager.is_device_token(pending_token) and hmac.compare_digest(provided_token, pending_token):
-            try:
-                async with device_session_scope() as db:
-                    result = await db.execute(select(models.Device).where(models.Device.serial == serial).with_for_update())
-                    device = result.scalars().first()
-                    if not device or not hmac.compare_digest(str(device.pending_device_token or ''), provided_token):
-                        await _safe_ws_close(websocket, code=1013, reason="Token changed; retry")
-                        return None
-                    device.device_token = provided_token
-                    device.pending_device_token = None
-                    await db.commit()
-                    await mqtt_handler.cache_device_metadata(device)
-                    metadata = mqtt_handler._metadata_snapshot(device)
-                    expected_token = provided_token
-            except Exception as exc:
-                logger.warning("Token promotion failed (%s); agent will retry", type(exc).__name__)
-                await _safe_ws_close(websocket, code=1013, reason="Server busy; retry")
-                return None
+        metadata = await _resolve_pending_pi_token(websocket, serial, provided_token, metadata)
+        if metadata is None:
+            return None
+        expected_token = str(metadata.get("device_token") or "").strip()
+        db_sync_state = bool(metadata.get("is_synced", False))
+        license_bypass = bool(metadata.get("license_bypass"))
     if not license_bypass and (
         not license_manager.is_compatible_device_token(expected_token, serial)
         or not hmac.compare_digest(provided_token, expected_token)

@@ -283,6 +283,7 @@ else:
 os.makedirs(BASE_DIR, exist_ok=True)
 CONFIG_PATH = os.path.join(BASE_DIR, "agent_config.json")
 LICENSE_PATH = os.path.join(BASE_DIR, "license.key")
+PENDING_LICENSE_PATH = LICENSE_PATH + '.pending'
 LOCK_FILE_PATH = os.path.join(BASE_DIR, "agent.lock")
 REMOTE_LOCK_PATH = os.path.join(BASE_DIR, "remote.lock") 
 
@@ -6326,7 +6327,7 @@ async def _handle_command_rotate_device_token(context):
     token = str(context['payload'].get('license_key') or '').strip()
     if not re.fullmatch(r'dt_[A-Za-z0-9_-]{40,64}', token):
         raise ValueError("Invalid device token format")
-    await asyncio.to_thread(_write_secret_file, LICENSE_PATH + '.pending', token)
+    await asyncio.to_thread(_write_secret_file, PENDING_LICENSE_PATH, token)
     if active_websocket_connection:
         await active_websocket_connection.close()
 
@@ -7061,7 +7062,7 @@ async def _run_secondary_websocket(safe_uri, ws_uri, agent, gnss_reader, mqtt_cl
     ) as websocket:
         if pending_token:
             await asyncio.to_thread(_write_license_key, pending_token)
-            await asyncio.to_thread(os.unlink, LICENSE_PATH + '.pending')
+            await asyncio.to_thread(os.unlink, PENDING_LICENSE_PATH)
         logging.info(f"Secondary channel (WebSocket) connected: {safe_uri}")
         active_websocket_connection = websocket
         _set_transport_state("websocket", True)
@@ -7093,13 +7094,16 @@ async def _reset_websocket_connection():
     await asyncio.sleep(10)
 
 
+async def _pending_websocket_token(enabled):
+    pending = await _websocket_auth_token(PENDING_LICENSE_PATH) if enabled else ''
+    return pending if re.fullmatch(r'dt_[A-Za-z0-9_-]{40,64}', pending) else ''
+
+
 async def websocket_task(agent: AgentManager, gnss_reader: GNSSReader | None, mqtt_client: mqtt.Client):
     try_pending = True
     while True:
         try:
-            pending = await _websocket_auth_token(LICENSE_PATH + '.pending') if try_pending else ''
-            if pending and not re.fullmatch(r'dt_[A-Za-z0-9_-]{40,64}', pending):
-                pending = ''
+            pending = await _pending_websocket_token(try_pending)
             auth_token = pending or await _websocket_auth_token()
             safe_uri, ws_uri = _websocket_urls(auth_token)
             try_pending = not bool(pending)

@@ -1140,7 +1140,7 @@ async def delete_rover(
     
     return {"status": "deleted", "rover_id": rover_id}
 
-@router.get("/api/devices/{serial}/rotate-token")
+@router.get("/api/devices/{serial}/rotate-token", responses={404: {"description": DEVICE_NOT_FOUND}})
 async def get_device_token_rotation(
     serial: str,
     db: AsyncSession = Depends(get_db),
@@ -1148,7 +1148,7 @@ async def get_device_token_rotation(
 ):
     device = await crud.get_device_by_serial(db, serial)
     if not device or crud.is_blocked_device_serial(serial):
-        raise HTTPException(status_code=404, detail="Device not found")
+        raise HTTPException(status_code=404, detail=DEVICE_NOT_FOUND)
     connection = pi_manager.token_rotation_capable.get(serial)
     return {
         'serial': serial,
@@ -1158,7 +1158,7 @@ async def get_device_token_rotation(
     }
 
 
-@router.post("/api/devices/{serial}/rotate-token")
+@router.post("/api/devices/{serial}/rotate-token", responses={404: {"description": DEVICE_NOT_FOUND}, 409: {"description": "Agent not ready"}, 503: {"description": "Agent disconnected"}})
 async def rotate_device_token(
     serial: str,
     db: AsyncSession = Depends(get_db),
@@ -1167,7 +1167,7 @@ async def rotate_device_token(
     result = await db.execute(select(models.Device).where(models.Device.serial == serial).with_for_update())
     device = result.scalars().first()
     if not device or crud.is_blocked_device_serial(serial):
-        raise HTTPException(status_code=404, detail="Device not found")
+        raise HTTPException(status_code=404, detail=DEVICE_NOT_FOUND)
     system_info = device.system_info if isinstance(device.system_info, dict) else {}
     if system_info.get('auth_license_bypass') or not license_manager.is_compatible_device_token(device.device_token, serial):
         raise HTTPException(status_code=409, detail="Device requires an authenticated existing token")
@@ -1189,7 +1189,7 @@ async def rotate_device_token(
     return {'status': 'pending', 'serial': serial}
 
 
-@router.post("/api/devices/{serial}/auto-deploy-token", responses={400: {"description": "Bad Request"}})
+@router.post("/api/devices/{serial}/auto-deploy-token", responses={400: {"description": "Bad Request"}, 409: {"description": "Token rotation pending"}})
 async def auto_deploy_device_token(
     serial: str,
     db: AsyncSession = Depends(get_db),
