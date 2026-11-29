@@ -15,11 +15,12 @@ body.landing-view-active #homepage-root {
 }
 
 .enterprise-homepage {
-    --landing-gutter: clamp(18px, 3.2vw, 64px);
-    --landing-max: 1920px;
+    --landing-gutter: clamp(16px, 3vw, 44px);
+    --landing-max: 1360px;
     width: 100%;
     min-width: 0;
     overflow-x: clip;
+    isolation: isolate;
 }
 
 .enterprise-homepage,
@@ -31,29 +32,32 @@ body.landing-view-active #homepage-root {
 
 /* Bootstrap's fixed container widths leave large unused bands on wide screens. */
 .enterprise-homepage .container {
-    width: min(calc(100% - var(--landing-gutter) - var(--landing-gutter)), var(--landing-max));
-    max-width: none !important;
+    width: min(calc(100% - var(--landing-gutter) * 2), var(--landing-max));
+    max-width: var(--landing-max) !important;
     margin-inline: auto;
-    padding-inline: 12px;
+    padding-inline: 0;
 }
 
 .enterprise-homepage .landing-navbar {
-    padding-left: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2 + 12px));
-    padding-right: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2 + 12px));
+    padding-left: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2));
+    padding-right: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2));
 }
 
 .enterprise-homepage .hero-section .container {
-    width: min(calc(100% - var(--landing-gutter) - var(--landing-gutter)), var(--landing-max));
-    max-width: none !important;
+    width: min(calc(100% - var(--landing-gutter) * 2), var(--landing-max));
+    max-width: var(--landing-max) !important;
+    padding-inline: 0;
+    position: relative;
+    z-index: 4;
 }
 
 .enterprise-homepage .hero-title {
-    max-width: min(58vw, 980px);
+    max-width: min(760px, 100%);
     text-wrap: balance;
 }
 
 .enterprise-homepage .hero-subtitle {
-    max-width: min(47vw, 720px);
+    max-width: min(680px, 100%);
     text-wrap: pretty;
 }
 
@@ -63,8 +67,9 @@ body.landing-view-active #homepage-root {
 }
 
 .enterprise-homepage .hero-map-wrapper {
-    right: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2 + 32px));
-    width: clamp(320px, 27vw, 520px);
+    right: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2 + 28px));
+    width: clamp(300px, 26vw, 470px);
+    max-width: calc(100vw - var(--landing-gutter) * 2);
 }
 
 .enterprise-homepage .hero-three-fallback-core,
@@ -682,30 +687,13 @@ code,
     }
 }
 
-/* Landing must stay centered on ultrawide displays and collapse cleanly on touch. */
-.enterprise-homepage {
-    --landing-gutter: clamp(16px, 3vw, 44px);
-    --landing-max: 1360px;
-    isolation: isolate;
-}
-
 @media (min-width: 1800px) {
     .enterprise-homepage {
         --landing-max: 1440px;
     }
 }
 
-.enterprise-homepage .container,
-.enterprise-homepage .hero-section .container {
-    width: min(calc(100% - var(--landing-gutter) * 2), var(--landing-max));
-    max-width: var(--landing-max) !important;
-    padding-inline: 0;
-}
 
-.enterprise-homepage .landing-navbar {
-    padding-left: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2));
-    padding-right: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2));
-}
 
 .enterprise-homepage .hero-section {
     overflow: clip;
@@ -728,24 +716,9 @@ code,
     height: 100dvh;
 }
 
-.enterprise-homepage .hero-section .container {
-    position: relative;
-    z-index: 4;
-}
 
-.enterprise-homepage .hero-title {
-    max-width: min(760px, 100%);
-}
 
-.enterprise-homepage .hero-subtitle {
-    max-width: min(680px, 100%);
-}
 
-.enterprise-homepage .hero-map-wrapper {
-    right: max(var(--landing-gutter), calc((100vw - var(--landing-max)) / 2 + 28px));
-    width: clamp(300px, 26vw, 470px);
-    max-width: calc(100vw - var(--landing-gutter) * 2);
-}
 
 .enterprise-homepage :is(
     .landing-stats,

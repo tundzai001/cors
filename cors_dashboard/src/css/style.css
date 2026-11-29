@@ -240,6 +240,7 @@ body.dashboard-fixed-layout .details-panel-scroll {
 .status-bar.online {
     background: linear-gradient(180deg, #51cf66 0%, #37b24d 100%);
     box-shadow: 0 0 12px rgba(81, 207, 102, 0.6);
+    animation: pulseGlow 2s infinite;
 }
 
 .status-bar.offline {
@@ -250,7 +251,7 @@ body.dashboard-fixed-layout .details-panel-scroll {
 .status-bar.awaiting_license {
     background: linear-gradient(180deg, #ffd43b 0%, #fab005 100%);
     box-shadow: 0 0 16px rgba(255, 212, 59, 0.6);
-    animation: pulse-warning 2s infinite;
+    animation: pulseGlow 1.5s infinite;
 }
 
 .status-bar.unprovisioned {
@@ -1726,6 +1727,7 @@ border-color: var(--primary);
 color: #fff;
 box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
 outline: none;
+animation: glowPulse 1.5s ease-in-out infinite;
 }
 .form-control::placeholder {
 color: rgba(255, 255, 255, 0.4);
@@ -2094,9 +2096,6 @@ min-width: 0;
 input, select, textarea {
 font-size: 16px !important;
 }
-}
-body {
-overscroll-behavior-y: contain;
 }
 .overflow-auto,
 .custom-scrollbar,
@@ -2530,54 +2529,13 @@ contain-intrinsic-size: 100px;
    APPLY TO COMPONENTS
    ============================================ */
 
-/* Device Cards - Staggered entrance */
-.device-card {
-    animation: slideInFromLeft 0.5s cubic-bezier(0.23, 1, 0.32, 1);
-    animation-fill-mode: both;
-}
-
-.device-card:nth-child(1) { animation-delay: 0.05s; }
-.device-card:nth-child(2) { animation-delay: 0.1s; }
-.device-card:nth-child(3) { animation-delay: 0.15s; }
-.device-card:nth-child(4) { animation-delay: 0.2s; }
-.device-card:nth-child(5) { animation-delay: 0.25s; }
-.device-card:nth-child(6) { animation-delay: 0.3s; }
-.device-card:nth-child(7) { animation-delay: 0.35s; }
-.device-card:nth-child(8) { animation-delay: 0.4s; }
-
-/* Details Panel */
-.card {
-    animation: fadeInScale 0.6s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-/* Stats Strip Items */
-.stat-item {
-    animation: slideInFromRight 0.4s cubic-bezier(0.23, 1, 0.32, 1);
-    animation-fill-mode: both;
-}
-
-.stat-item:nth-child(1) { animation-delay: 0.1s; }
-.stat-item:nth-child(2) { animation-delay: 0.2s; }
-.stat-item:nth-child(3) { animation-delay: 0.3s; }
-.stat-item:nth-child(4) { animation-delay: 0.4s; }
-
 /* Status Bar Pulse */
-.status-bar.online {
-    animation: pulseGlow 2s infinite;
-}
 
-.status-bar.awaiting_license {
-    animation: pulseGlow 1.5s infinite;
-}
 
 /* ============================================
    BUTTON RIPPLE EFFECT
    ============================================ */
 
-.btn {
-    position: relative;
-    overflow: hidden;
-}
 
 .btn::before {
     content: '';
@@ -2696,9 +2654,6 @@ contain-intrinsic-size: 100px;
    SMOOTH SCROLLING
    ============================================ */
 
-html {
-    scroll-behavior: smooth;
-}
 
 /* ============================================
    MICRO-INTERACTIONS
@@ -2762,21 +2717,6 @@ html {
    🆕 PROGRESS BAR ANIMATION
    ============================================ */
 
-@keyframes progressFill {
-    0% {
-        transform: scaleX(0);
-        transform-origin: left;
-    }
-    100% {
-        transform: scaleX(1);
-        transform-origin: left;
-    }
-}
-
-.progress-bar {
-    animation: progressFill 1s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
 /* ============================================
    🆕 BADGE BOUNCE
    ============================================ */
@@ -2797,11 +2737,6 @@ html {
 /* ============================================
    🆕 GLOW EFFECT ON FOCUS
    ============================================ */
-
-.form-control:focus,
-.form-select:focus {
-    animation: glowPulse 1.5s ease-in-out infinite;
-}
 
 @keyframes glowPulse {
     0%, 100% {

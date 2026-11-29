@@ -155,11 +155,12 @@
 
 /* Vietnam Map Outline Background */
 .vietnam-map-bg {
-    position: absolute; right: 8%; top: 50%; transform: translateY(-50%);
-    width: 320px; height: auto; opacity: 0.6;
-    filter: drop-shadow(0 0 30px rgba(0, 242, 255, 0.4));
-    pointer-events: none; z-index: 1;
+    position: static; display: block;
+    width: 100%; height: auto; opacity: 0.88;
+    filter: brightness(2.55) saturate(1.9) drop-shadow(0 0 34px rgba(0, 242, 255, 0.52));
     animation: vietnamGlow 6s ease-in-out infinite;
+    will-change: transform, opacity, filter;
+    transform-origin: center center;
 }
 @keyframes vietnamGlow {
     0%, 100% { opacity: 0.6; filter: drop-shadow(0 0 20px rgba(0, 242, 255, 0.2)); }
@@ -192,14 +193,34 @@
 
 /* Flying Satellites (scroll-driven by GSAP) */
 .flying-satellite {
-    position: absolute;
+    position: fixed;
+    z-index: 12;
     pointer-events: none;
-    will-change: transform;
+    font-size: clamp(1.1rem, 1.5vw, 2.1rem);
+    opacity: 0.72;
+    animation: satelliteDrift 16s ease-in-out infinite;
+    will-change: transform, opacity;
     transition: none;
 }
 .flying-flag {
-    position: absolute;
+    position: fixed;
+    right: 7vw;
+    top: 22vh;
+    z-index: 13;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(78, 12, 12, 0.5);
+    border: 1px solid rgba(255, 213, 79, 0.24);
+    color: #ffd54f;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
     pointer-events: none;
+    box-shadow: 0 0 24px rgba(255, 0, 0, 0.12);
     will-change: transform, opacity;
     transition: none;
 }
@@ -242,6 +263,9 @@
 /* === HERO SECTION === */
 .hero-section {
     position: relative; padding: 140px 0 80px; overflow: hidden; z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
 }
 /* Horizontal scanning beam */
 .hero-section::after {
@@ -317,7 +341,8 @@
 
 /* === STATS SECTION === */
 .landing-stats {
-    position: relative; z-index: 2; padding: 40px 0;
+    position: relative; z-index: 2; padding: 60px 0;
+    overflow: hidden;
 }
 .landing-stat-card {
     background: rgba(10, 25, 47, 0.6);
@@ -372,13 +397,15 @@
 }
 
 /* === FEATURES SECTION === */
-.landing-features { position: relative; z-index: 2; padding: 60px 0; }
+.landing-features { position: relative; z-index: 2; padding: 80px 0; overflow: hidden; }
 .landing-feature-card-OLD {
     background: rgba(10, 25, 47, 0.5);
     backdrop-filter: blur(12px);
     border: 1px solid rgba(0, 242, 255, 0.08);
     border-radius: 20px; padding: 32px 28px;
     transition: background-color 0.4s, border-color 0.4s, box-shadow 0.4s, transform 0.4s; height: 100%;
+    perspective: 1000px;
+    transform-style: preserve-3d;
 }
 .landing-feature-card-OLD:hover {
     border-color: rgba(0, 242, 255, 0.3);
@@ -391,38 +418,39 @@
     transform: scale(1.08);
 }
 .landing-feature-icon {
-    width: 56px; height: 56px; border-radius: 16px;
+    width: 64px; height: 64px; border-radius: 20px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 1.6rem; margin-bottom: 20px;
-    border: 1px solid rgba(0, 242, 255, 0.15);
+    font-size: 1.8rem; margin-bottom: 24px;
+    border: 1px solid rgba(0, 242, 255, 0.2);
     transition: box-shadow 0.4s, transform 0.4s;
+    flex-shrink: 0;
 }
-.feature-icon-blue { background: #0c2a40; color: #4facfe; }
-.feature-icon-green { background: #064e3b; color: #51cf66; }
-.feature-icon-purple { background: #3b0764; color: #cc5de8; }
-.feature-icon-cyan { background: #083344; color: var(--primary-cyan); }
+.feature-icon-blue { background: #0c2a40 !important; color: #4facfe !important; }
+.feature-icon-green { background: #064e3b !important; color: #51cf66 !important; }
+.feature-icon-purple { background: #3b0764 !important; color: #cc5de8 !important; }
+.feature-icon-cyan { background: #083344 !important; color: #00f2ff !important; }
 
 .landing-feature-title {
-    font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: 12px;
-    background: linear-gradient(to right, #fff, var(--primary-cyan));
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    font-size: 1.4rem !important; font-weight: 800 !important; color: #fff !important; margin-bottom: 16px !important;
+    background: none !important;
+    -webkit-text-fill-color: #fff !important;
 }
 .landing-feature-desc {
-    font-size: 0.95rem; color: var(--text-dim); line-height: 1.6;
+    font-size: 1rem !important; color: #8892b0 !important; line-height: 1.6 !important;
 }
 
 .landing-feature-long-desc {
-    font-size: 0.88rem; color: #b0c4de; line-height: 1.7;
-    margin-top: 15px;
-    border-top: 1px solid rgba(0, 242, 255, 0.1);
-    padding-top: 15px;
+    font-size: 0.9rem !important; color: #a8b2d1 !important; line-height: 1.7 !important;
+    margin-top: 10px !important;
+    border-top: 1px solid rgba(0, 242, 255, 0.1) !important;
+    padding-top: 15px !important;
 }
 
 .back-badge {
-    position: absolute; top: 20px; right: 20px;
-    background: rgba(0, 242, 255, 0.1); color: var(--primary-cyan);
-    font-size: 0.65rem; font-weight: 800; padding: 4px 10px;
-    border-radius: 20px; text-transform: uppercase; letter-spacing: 1px;
+    position: absolute !important; top: 24px !important; right: 24px !important;
+    background: #083344 !important; color: #67e8f9 !important;
+    font-size: 0.7rem !important; font-weight: 800 !important; padding: 4px 12px !important;
+    border-radius: 20px !important; text-transform: uppercase !important; letter-spacing: 1px !important;
 }
 
 
@@ -585,6 +613,7 @@
     border: 1px solid rgba(0, 242, 255, 0.06);
     text-decoration: none; transition: background-color 0.3s, border-color 0.3s, color 0.3s, transform 0.3s;
     color: #b0c4de; font-size: 0.82rem;
+    will-change: transform, opacity;
 }
 .station-dir-item:hover {
     border-color: rgba(0, 242, 255, 0.55);
@@ -669,15 +698,6 @@ html.lenis, html.lenis body {
     z-index: 40;
     will-change: transform, opacity;
 }
-.vietnam-map-bg {
-    position: static;
-    display: block;
-    width: 100%; height: auto; opacity: 0.88;
-    filter: brightness(2.55) saturate(1.9) drop-shadow(0 0 34px rgba(0, 242, 255, 0.52));
-    animation: vietnamGlow 6s ease-in-out infinite;
-    will-change: transform, opacity, filter;
-    transform-origin: center center;
-}
 
 .network-map-slot {
     position: absolute;
@@ -758,16 +778,6 @@ html.lenis, html.lenis body {
     100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
 }
 
-.flying-satellite {
-    position: fixed;
-    z-index: 12;
-    pointer-events: none;
-    font-size: clamp(1.1rem, 1.5vw, 2.1rem);
-    opacity: 0.72;
-    animation: satelliteDrift 16s ease-in-out infinite;
-    will-change: transform, opacity;
-}
-
 .flying-satellite i {
     display: block;
 }
@@ -783,27 +793,6 @@ html.lenis, html.lenis body {
     50% { transform: translate3d(26px, -18px, 0) rotate(12deg); opacity: 0.95; }
 }
 
-.flying-flag {
-    position: fixed;
-    right: 7vw;
-    top: 22vh;
-    z-index: 13;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: 999px;
-    background: rgba(78, 12, 12, 0.5);
-    border: 1px solid rgba(255, 213, 79, 0.24);
-    color: #ffd54f;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    pointer-events: none;
-    box-shadow: 0 0 24px rgba(255, 0, 0, 0.12);
-}
-
 @media (max-width: 768px) {
     .hero-map-wrapper {
         display: none;
@@ -813,26 +802,6 @@ html.lenis, html.lenis body {
         width: min(78vw, 300px);
         height: 320px;
     }
-}
-
-/* Hero Section - Full viewport for pinning */
-.hero-section {
-    position: relative; padding: 140px 0 80px; z-index: 1;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-}
-
-/* Stats - Override for scroll reveal */
-.landing-stats {
-    position: relative; z-index: 2; padding: 60px 0;
-    overflow: hidden;
-}
-
-/* Features - Override for scroll reveal */
-.landing-features {
-    position: relative; z-index: 2; padding: 80px 0;
-    overflow: hidden;
 }
 
 /* === CINEMATIC SECTION TRANSITIONS === */
@@ -906,10 +875,6 @@ html.lenis, html.lenis body {
 }
 
 /* === FEATURE CARD TILT ON SCROLL === */
-.landing-feature-card-OLD {
-    perspective: 1000px;
-    transform-style: preserve-3d;
-}
 
 /* === COUNTER GLOW EFFECT === */
 .landing-stat-value.counting {
@@ -922,9 +887,6 @@ html.lenis, html.lenis body {
 }
 
 /* === STATION DIRECTORY WATERFALL === */
-.station-dir-item {
-    will-change: transform, opacity;
-}
 
 /* ============================================================
    HOW IT WORKS - TIMELINE SECTION
@@ -1189,39 +1151,6 @@ html.lenis, html.lenis body {
 }
 .landing-feature-card-back {
     display: none;
-}
-.landing-feature-icon {
-    width: 64px; height: 64px; border-radius: 20px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.8rem; margin-bottom: 24px;
-    border: 1px solid rgba(0, 242, 255, 0.2);
-    transition: box-shadow 0.4s, transform 0.4s;
-    flex-shrink: 0;
-}
-.feature-icon-blue { background: #0c2a40 !important; color: #4facfe !important; }
-.feature-icon-green { background: #064e3b !important; color: #51cf66 !important; }
-.feature-icon-purple { background: #3b0764 !important; color: #cc5de8 !important; }
-.feature-icon-cyan { background: #083344 !important; color: #00f2ff !important; }
-
-.landing-feature-title {
-    font-size: 1.4rem !important; font-weight: 800 !important; color: #fff !important; margin-bottom: 16px !important;
-    background: none !important;
-    -webkit-text-fill-color: #fff !important;
-}
-.landing-feature-desc {
-    font-size: 1rem !important; color: #8892b0 !important; line-height: 1.6 !important;
-}
-.landing-feature-long-desc {
-    font-size: 0.9rem !important; color: #a8b2d1 !important; line-height: 1.7 !important;
-    margin-top: 10px !important;
-    border-top: 1px solid rgba(0, 242, 255, 0.1) !important;
-    padding-top: 15px !important;
-}
-.back-badge {
-    position: absolute !important; top: 24px !important; right: 24px !important;
-    background: #083344 !important; color: #67e8f9 !important;
-    font-size: 0.7rem !important; font-weight: 800 !important; padding: 4px 12px !important;
-    border-radius: 20px !important; text-transform: uppercase !important; letter-spacing: 1px !important;
 }
 
 /* ============================================================
