@@ -190,6 +190,10 @@ class ConversationMixin:
             m = pattern.match(ascii_text)
             if m:
                 raw_args = (m.group(1) or "").strip() if m.lastindex else ""
+                if command in {"configset", "config"} and raw_args.partition(" ")[0] in {"tram", "station"}:
+                    raw_args = raw_args.partition(" ")[2].strip()
+                    if not raw_args:
+                        continue
                 if command in station_commands and raw_args.partition(" ")[0] == "rover":
                     continue
                 args = raw_args.split() if raw_args else []
