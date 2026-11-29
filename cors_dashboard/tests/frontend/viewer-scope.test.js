@@ -5,6 +5,9 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'main.js'), 'utf8');
+const page = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'index.html'), 'utf8');
+const authScript = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('Instant Auth Check'));
 
 function app() {
     const timers = new Map();
@@ -22,6 +25,8 @@ function app() {
     };
     const context = vm.createContext({
         window,
+        localStorage: { getItem: () => null },
+        sessionStorage: { getItem: () => null },
         document: {
             readyState: 'loading',
             body: { classList },
@@ -39,6 +44,7 @@ function app() {
         requestAnimationFrame: (fn) => { const id = nextId++; frames.set(id, fn); return id; },
         cancelAnimationFrame: (id) => frames.delete(id),
     });
+    vm.runInContext(authScript, context);
     vm.runInContext(source, context);
     context.renders = renders;
     vm.runInContext('mapRoot = { render: tree => renders.push(tree) }', context);
