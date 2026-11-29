@@ -93,7 +93,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_BLOCK_MINUTES: int = 30
     RATE_LIMIT_PERMANENT_THRESHOLD: int = 20
     
-    APP_VERSION: str = "V2.4.2"
+    APP_VERSION: str = "V3.0.1"
     
     class Config:
         env_file = ".env"
