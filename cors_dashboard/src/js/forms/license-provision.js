@@ -148,14 +148,6 @@ const LicenseForm = memo(function LicenseForm({ device, currentUser = {}, onDepl
 const ProvisionForm = memo(function ProvisionForm({ device, currentUser = {}, onProvision, disabled }) {
     const [stationName, setStationName] = useState(device.name);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const isAutoSetupStatus = (device?.status || '').startsWith('auto_setup');
-    const autoProgress = device?.auto_base_progress || {};
-    const autoSamplesCollected = Number(autoProgress.samples_collected || 0);
-    const autoSamplesTarget = Number(autoProgress.samples_target || 0);
-    const autoProgressPercent = autoSamplesTarget > 0
-        ? Math.min(100, Math.round((autoSamplesCollected / autoSamplesTarget) * 100))
-        : null;
-
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (disabled) return;

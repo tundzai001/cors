@@ -3929,7 +3929,6 @@ def _handle_decoder_control(c, msg, worker_map):
                 _stop_decoder_worker(serial, mountpoint, worker_map)
     except Exception as e:
         logging.exception(f"Error handling esp_base decoder control: {e}")
-    return
 
 
 def _execute_raw_commands(serial, payload, worker_map, command_lock, active_execution_serials):
@@ -3963,7 +3962,6 @@ def _execute_raw_commands(serial, payload, worker_map, command_lock, active_exec
             target=execute_once,
             daemon=True
         ).start()
-    return
 
 
 def _deploy_service_config(c, serial, payload, worker_map):
@@ -3984,7 +3982,6 @@ def _deploy_service_config(c, serial, payload, worker_map):
     logging.info(f"[{serial}] Persisting service config from Dashboard")
     worker._persist_remote_config({"payload": {"service_config": cmd_payload}})
     worker.publish_status()
-    return
 
 
 def _provision_device(c, serial, payload, worker_map):
@@ -4006,7 +4003,6 @@ def _provision_device(c, serial, payload, worker_map):
     cmd_payload = payload.get("payload", {}) if isinstance(payload.get("payload"), dict) else {}
     worker.apply_provision_payload(cmd_payload)
     logging.info(f"[{serial}] Applied provision payload from Dashboard")
-    return
 
 
 def _deploy_license(c, serial, payload, worker_map):
@@ -4025,7 +4021,6 @@ def _deploy_license(c, serial, payload, worker_map):
             logging.info(f"[{serial}] Received and applied new license key at {license_path}; relay remains running")
         except Exception as e:
             logging.exception(f"[{serial}] Failed to save license key: {e}")
-    return
 
 
 def _restart_device(c, serial, command, worker_map):
@@ -4037,7 +4032,6 @@ def _restart_device(c, serial, command, worker_map):
         restart_worker_connections(worker, reason=command.lower())
     else:
         restart_worker(worker_map, serial, c, reason=f"{command.lower()}_dead_worker")
-    return
 
 
 def _change_device_serial(c, serial, payload, worker_map):
@@ -4055,7 +4049,6 @@ def _change_device_serial(c, serial, payload, worker_map):
                 logging.info(f"[{serial}] Received CHANGE_SERIAL command. Applied new serial '{new_serial}' without exiting")
         except Exception as e:
             logging.exception(f"[{serial}] Failed to update serial: {e}")
-    return
 
 
 def _set_configured_relay_active(serial, payload, worker_map):
@@ -4067,7 +4060,6 @@ def _set_configured_relay_active(serial, payload, worker_map):
         return
     worker.set_station_active(active)
     logging.info(f"[{serial}] Configured relay station active={active}")
-    return
 
 
 def _set_rtcm_stream_active(serial, payload, worker):

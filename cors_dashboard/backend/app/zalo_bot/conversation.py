@@ -308,7 +308,6 @@ class ConversationMixin:
             await self._admin_read(update, "smart_search", {"query": answer})
         else:
             await update.message.reply_text("Không tìm thấy lệnh hoặc bạn chưa liên kết tài khoản.")
-        return
 
     async def _handle_notification_setup(self, update, key, state, answer):
         step = state.get("step")
@@ -343,7 +342,6 @@ class ConversationMixin:
             "2. Chỉ một số trạm/rover\n"
             "3. Không nhận cảnh báo nội bộ"
         )
-        return
 
     async def _disable_notification_setup(self, update, key, data):
         binding_id = int(data["binding_id"])
@@ -413,7 +411,6 @@ class ConversationMixin:
             f"• Giờ im lặng: {quiet}\n\n"
             "Gõ /menu để bắt đầu dùng bot."
         )
-        return
 
 
     def _parse_notification_severity(self, answer):
@@ -462,7 +459,6 @@ class ConversationMixin:
             "2. 22:00-07:00\n"
             "Hoặc nhập trực tiếp dạng HH:MM-HH:MM."
         )
-        return
 
     async def _handle_notification_scope_values(self, update, state, answer):
         data = state["data"]
@@ -478,7 +474,6 @@ class ConversationMixin:
             "2. 22:00-07:00\n"
             "Hoặc nhập trực tiếp dạng HH:MM-HH:MM."
         )
-        return
 
     async def _handle_station_config_read(self, update, key, state, answer):
         flow = state["flow"]
@@ -590,7 +585,6 @@ class ConversationMixin:
             f"✅ Đã chọn [{self._human_value(field, new_value)}]. Chưa áp dụng cho tới khi xác nhận.\n\n"
             + self._format_editor_menu(flow, data)
         )
-        return
 
     async def _handle_editor_mountpoint_action(self, update, state, answer, flow, current_value):
         data = state["data"]
@@ -641,7 +635,6 @@ class ConversationMixin:
             )
             return
         await update.message.reply_text("Chọn từ 0 đến 4 theo danh sách.")
-        return
 
     async def _handle_editor_mountpoint_selection(self, update, state, answer, flow, current_value):
         data = state["data"]
@@ -671,7 +664,6 @@ class ConversationMixin:
             "Chưa áp dụng cho tới khi xác nhận.\n\n"
             + self._format_editor_menu(flow, data)
         )
-        return
 
     async def _handle_editor_mountpoint_replace(self, update, state, answer, flow):
         data = state["data"]
@@ -684,7 +676,6 @@ class ConversationMixin:
         await update.message.reply_text(
             f"✅ Danh sách mới: {', '.join(new_list)}\n\n" + self._format_editor_menu(flow, data)
         )
-        return
 
     async def _handle_editor_value(self, update, state, answer, flow, field):
         data = state["data"]
@@ -699,7 +690,6 @@ class ConversationMixin:
             "Chưa áp dụng cho tới khi xác nhận.\n\n"
             + self._format_editor_menu(flow, data)
         )
-        return
 
 
     async def _handle_rover_create(self, update, key, state, answer):
@@ -786,7 +776,6 @@ class ConversationMixin:
             update, "rover_block", data,
             f"CHẶN rover {data['username']}\nLý do: {answer}",
         )
-        return
 
     async def _handle_station_power_or_delete(self, update, key, state, answer):
         flow = state["flow"]

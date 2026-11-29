@@ -619,8 +619,6 @@ const HeroThreeScene = () => {
 
         const cyan = new THREE.Color('#00f2ff');
         const blue = new THREE.Color('#2478ff');
-        const softCyan = new THREE.Color('#6ffbff');
-
         scene.add(new THREE.AmbientLight(0x9fdfff, 0.32));
         const keyLight = new THREE.PointLight(0x00f2ff, 5.6, 18);
         keyLight.position.set(-3.4, 3.2, 4.4);

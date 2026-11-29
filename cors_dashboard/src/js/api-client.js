@@ -15,7 +15,7 @@
             const pathname = new URL(url, window.location.origin).pathname;
             return pathname.startsWith('/api/public/');
         } catch (_) {
-            // A malformed URL cannot be recognized as a public API route.
+            // Ignore malformed URLs because they cannot match a public API route.
             return false;
         }
     }
@@ -202,7 +202,7 @@
             }
             return did;
         } catch (_) {
-            // Private browsing may block persistent device IDs; use the non-identifying fallback.
+            // Ignore storage errors because a non-identifying device ID is the safe fallback.
             return 'dev_unknown';
         }
     }
@@ -249,7 +249,7 @@
             const ua = navigator.userAgent || '';
             return `${getOperatingSystemName(ua.toLowerCase())} · ${getBrowserName(ua)}`;
         } catch (_) {
-            // Use a generic label when browser metadata is unavailable.
+            // Ignore browser metadata errors and use a generic device label.
             return 'Thiết bị Web';
         }
     }
@@ -296,7 +296,7 @@
                     }
                 };
             } catch (_) {
-                // Local IP probing is optional; resolve with no address if the browser blocks it.
+                // Ignore local-IP probe errors because the address is optional.
                 finish(null);
             }
         });

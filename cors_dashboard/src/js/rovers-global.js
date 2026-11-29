@@ -298,7 +298,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     let allDevices = [];
     let casterUsers = [];  // Danh sách user từ Caster
     let casterStats = {};  // Stats từ API
-    let globalAppVersion = null;
     let availableCasters = [];
     let casterSourcesCache = null;
     let syncInProgress = false;
@@ -450,7 +449,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         // Parallel load DB and Caster data
         try {
-            const results = await Promise.allSettled([
+            await Promise.allSettled([
                 fetchRovers({ render: false }),
                 fetchCasterUsers({ render: false })
             ]);
@@ -555,7 +554,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (res.ok) {
                 const data = await res.json();
                 availableCasters = data.hosts || [];
-                globalAppVersion = data.version;
                 renderCasterCheckboxes();
             }
         } catch (e) {
@@ -881,7 +879,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     let blockModal = null;
-    const MOUNTPOINT_EXAMPLES = "humga VP.VinhYen HY.MyHao UAV TV869 VP.TamDao VP.LapThach NA.ThanhChuong 7000 8001 Tram_HP LS.DL hhtg BRVT.CD HB.CaoPhong HN.SocSon QB.LeThuy QB.QuangNinh HD.TuMinh PQ01 PQ02 VP.SongLo SL.MocChau HP.AnThang HP.BatTrang hhks QN.DamHa TN.PhuBinh PT.DoanHung PT.TieuSon YB.LucYen ND.NamTruc HN.MinhChau ATGDT TDBD01 TDBD02 TDBD03 TDBD04".split(" ");
 
     async function handleBlockUser(e) {
         const username = e.currentTarget.dataset.username;

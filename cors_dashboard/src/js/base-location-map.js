@@ -1,7 +1,7 @@
 // ====================== Base location mini map ======================
 (() => {
 'use strict';
-const { useState, useEffect, memo, useRef } = React;
+const { useEffect, memo, useRef } = React;
 const { getLeaflet } = window.CorsDashboardShared || {};
 
 const BaseLocationMap = memo(function BaseLocationMap({ coords }) {

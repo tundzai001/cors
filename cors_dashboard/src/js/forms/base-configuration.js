@@ -193,12 +193,6 @@ const BaseConfigForm = memo(function BaseConfigForm({ device, currentUser = {}, 
         return chipCoordinate(val, activeChip === 'Ublox' ? 9 : 10);
     };
 
-    const formatAlt10 = (val) => {
-        if (val === null || val === undefined || val === '') return '';
-        if (activeChip === 'Ublox') return chipCoordinate(val, 4);
-        return String(val);
-    };
-
     const handleCoordinatePaste = (event) => {
         if (disabled || isSubmitting) return;
         try {
@@ -235,7 +229,7 @@ const BaseConfigForm = memo(function BaseConfigForm({ device, currentUser = {}, 
             await navigator.clipboard.writeText(window.CorsCoordinateClipboard.encode(receiverCoordinates));
             setReceiverCopyNotice('Đã sao chép WGS 84 và độ cao h; có thể dán vào công cụ kiểm tra hoặc Fixed LLA.');
         } catch (_) {
-            // Clipboard permissions vary; keep the manual copy guidance available.
+            // Ignore clipboard errors because manual copy guidance remains visible.
             setReceiverCopyNotice('Không sao chép được. Hãy chọn và sao chép các giá trị bên trên.');
         }
     };

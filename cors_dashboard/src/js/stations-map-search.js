@@ -1,6 +1,5 @@
 // Search and nearest-station helpers for the station map.
 (() => {
-    const VIETNAM_VIEWBOX = '102,24,110,8';
     const AVAILABLE_STATUSES = new Set(['online', 'streaming', 'sleep']);
     const SEARCH_STOP_WORDS = new Set([
         'vietnam', 'vn', 'dia', 'diem', 'tim', 'kiem',
@@ -139,13 +138,6 @@
             if (result) return result;
         }
         return null;
-    }
-
-    function appendVietnam(query) {
-        const q = String(query || '').trim();
-        const normalized = normalizeSearchText(q);
-        if (/\b(viet nam|vn)\b/i.test(normalized)) return q;
-        return `${q}, Viet Nam`;
     }
 
     function buildQueryVariants(query) {

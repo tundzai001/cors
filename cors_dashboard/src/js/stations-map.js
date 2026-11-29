@@ -44,7 +44,7 @@
     }
 
     function syncRoverMarker(rover, context) {
-        const {map, L, utils, roverMarkers, addMarker} = context;
+        const {L, utils, roverMarkers, addMarker} = context;
         const lat = Number(rover.latitude);
         const lon = Number(rover.longitude);
         const key = `${rover.username || 'unknown'}_${rover.receiver_id || '0'}`;
@@ -1374,7 +1374,6 @@
             }
             window.MapboxGlobeView?.setActive(!useOrbitView);
             if (!useOrbitView || !globeEl.current) return;
-            const view = null;
             const renderer = window.Globe3DView;
             renderer?.attach(globeEl.current, {
                 stations, selectedStation: selectedSatStation,
@@ -1599,7 +1598,6 @@
             const layer = L.geoJSON(geojsonData, {
                 style: () => defaultStyle,
                 onEachFeature: (feature, featLayer) => {
-                    const p = feature.properties || {};
                     featLayer.on({
                         mouseover: (e) => {
                             const target = e.target;
@@ -1736,7 +1734,7 @@
                 }
             };
 
-            visibleRovers.forEach(rover => validKeys.add(syncRoverMarker(rover, {map, L, utils, roverMarkers, addMarker})));
+            visibleRovers.forEach(rover => validKeys.add(syncRoverMarker(rover, {L, utils, roverMarkers, addMarker})));
 
             Object.keys(roverMarkers).forEach(key => {
                 if (!validKeys.has(key)) {

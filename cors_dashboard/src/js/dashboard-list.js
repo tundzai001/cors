@@ -253,7 +253,7 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
     // ============================================================
     // STATE MANAGEMENT
     // ============================================================
-    const [displayStatus, setDisplayStatus] = React.useState({
+    const [, setDisplayStatus] = React.useState({
         s1Connected: false,
         s2Connected: false
     });

@@ -913,7 +913,6 @@ function removeDeviceFromList(serial) {
 }
 
 async function handleDeleteDevice(serial, name) {
-    const confirmMsg = `⚠️ XÓA KHỎI DANH SÁCH\n\nBạn có chắc muốn xóa trạm '${name}' khỏi giao diện quản lý không?\n\nLưu ý: Hành động này không reset Pi.`;
     const ok = await window.CorsUI.confirmAction({
         title: 'Remove station',
         message: `Remove station ${name || serial} from the admin list? This does not reset the Pi.`,
@@ -1560,7 +1559,7 @@ async function loadCurrentUser() {
             throw new Error('Failed to load user info');
         }
     } catch (error) {
-        // Failed authentication bootstrap intentionally returns the visitor to guest mode.
+        // Ignore bootstrap errors after resetting invalid credentials to guest mode.
         if (isMainPublicRoute()) return;
         localStorage.removeItem('access_token');
         sessionStorage.removeItem('access_token');
