@@ -316,7 +316,6 @@ async def restore_admin_caster_source(
     return {"status": "restored", "host": host, "mountpoint": saved.mountpoint}
 
 
-@router.put("/api/admin/caster-sources", responses={403: {"description": "Forbidden"}, 404: {"description": "Not Found"}, 409: {"description": "Conflict"}, 502: {"description": "Bad Gateway"}})
 def _admin_caster_source_values(saved, request):
     fields = schemas.CasterSourceCreateRequest.model_fields
     old = {key: value for key, value in (saved.source_data or {}).items() if key in fields}
@@ -348,6 +347,7 @@ async def _replace_admin_caster_source(caster, saved, old, desired):
     raise HTTPException(status_code=502, detail=detail)
 
 
+@router.put("/api/admin/caster-sources", responses={403: {"description": "Forbidden"}, 404: {"description": "Not Found"}, 409: {"description": "Conflict"}, 502: {"description": "Bad Gateway"}})
 async def update_admin_caster_source(
     req: schemas.CasterSourceUpdateRequest,
     db: AsyncSession = Depends(get_auth_db),

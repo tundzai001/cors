@@ -131,7 +131,6 @@ async def get_rover_activity_daily(
     }
 
 
-@router.get("/api/rovers/activity/day")
 def _group_rover_history_sessions(rows):
     items: dict[tuple[str, str], dict] = {}
     machine_by_session: dict[int, tuple[str, str]] = {}
@@ -184,6 +183,7 @@ def _rover_activity_machines(items):
     ]
 
 
+@router.get("/api/rovers/activity/day")
 async def get_rover_activity_day(
     activity_date: date = Query(..., alias="date"),
     auth_db: AsyncSession = Depends(get_auth_db),
