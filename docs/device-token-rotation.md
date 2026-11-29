@@ -15,6 +15,9 @@ station telemetry and correction streaming before proceeding to another station.
 The endpoints never return either token.
 If the backend runs multiple workers, the POST must reach the worker holding
 that station's WebSocket; otherwise it returns 409 and leaves the token intact.
+The backend must see the WebSocket scheme as `wss`; configure the trusted
+reverse proxy to forward the original scheme and do not trust headers from
+arbitrary clients. Otherwise the agent is not marked ready for rotation.
 
 The backend keeps the old token while the new token is pending. The agent writes
 the new token to a separate file, reconnects its control WebSocket and retains
@@ -31,3 +34,9 @@ all pending rotations are complete; a Pi will otherwise fall back to its old
 token when possible. This process must be verified on a test station before a
 production rollout; network and hardware continuity cannot be guaranteed by
 offline tests alone.
+
+Legacy tokens are predictable, so authentication with one cannot prove that
+the connected peer is the intended station. Verify each station and its
+connection through a trusted independent channel before starting rotation;
+this mechanism alone does not prevent an attacker with a legacy token from
+impersonating a station. Restrict access to the backend during migration.
