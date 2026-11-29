@@ -49,7 +49,7 @@ class CasterClient:
                 if self._connection_errors.pop((self.host, self.port), None):
                     logger.info("Caster connection restored (%s:%s)", self.host, self.port)
                 return connection
-            except (OSError, asyncio.TimeoutError):
+            except OSError:
                 delay = attempt + 1
                 if attempt == 2 or deadline - asyncio.get_running_loop().time() <= delay:
                     raise

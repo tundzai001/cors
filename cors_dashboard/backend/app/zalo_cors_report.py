@@ -491,7 +491,7 @@ def _field_measurement_reply(status, value, words, name, heading, headline):
     return f'{heading}{decision}\n{advice}{scope}'
 
 
-async def _detailed_report(health, question, words, intent, name, heading, status, headline):
+async def _detailed_report(question, words, intent, name, heading, status, headline):
     data, kp = await _report_environment(intent)
     value = kp['value'] if kp else None
     magnetic = _magnetic_report(value, kp)
@@ -518,5 +518,5 @@ async def report_text(health, question='', previous_intent='status', delivery_mo
     status = health.get('status')
     headline = _cors_status_headline(status)
     return await _detailed_report(
-        health, question, words, intent, name, heading, status, headline
+        question, words, intent, name, heading, status, headline
     )

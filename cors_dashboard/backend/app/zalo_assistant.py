@@ -58,7 +58,7 @@ def decrypt_json(value: str) -> dict[str, Any]:
         raw = _fernet().decrypt(str(value).encode("ascii"))
         decoded = json.loads(raw.decode("utf-8"))
         return decoded if isinstance(decoded, dict) else {}
-    except (InvalidToken, ValueError, TypeError, json.JSONDecodeError):
+    except (InvalidToken, ValueError, TypeError):
         return {}
 
 

@@ -113,7 +113,7 @@ def _device_response_list(devices: list[models.Device], current_user: models.Use
     return items
 
 
-def _rover_response_list(rovers: list[models.RoverAccount], current_user: models.User) -> list:
+def _rover_response_list(rovers: list[models.RoverAccount], _current_user: models.User) -> list:
     items = [schemas.RoverAccountResponse.from_orm(rover).model_dump() for rover in rovers]
     return items
 
@@ -496,7 +496,7 @@ def _prepare_auto_cors(payload, mode, method, device, params):
     return config, auto_apply, await_source, source_mode
 
 
-def _apply_normalized_chip_params(device, params, method, gnss_options, existing_base_config):
+def _apply_normalized_chip_params(device, params, gnss_options, existing_base_config):
     normalized_params = crud.normalize_base_config(params)
     if normalized_params:
         if "gnss_options" not in normalized_params and "gnss_options" in existing_base_config:
@@ -539,7 +539,7 @@ async def _persist_chip_config(db, serial, device, config, source_mode):
     try:
         device.detected_chip_type = config["sensor_type"]
         if isinstance(params, dict) and params and method != "AUTO_CORS":
-            _apply_normalized_chip_params(device, params, method, gnss_options, existing_base_config)
+            _apply_normalized_chip_params(device, params, gnss_options, existing_base_config)
         elif method == "AUTO_CORS" and source_mode == "nearest":
             _apply_nearest_auto_cors_config(device, params, existing_base_config)
         device.is_synced = False
@@ -1123,7 +1123,7 @@ async def delete_rover(
 
     # 3. GỌI TCP ĐẾN NTRIP CASTER ĐỂ XÓA
     try:
-        caster = await get_caster_client(db)
+        caster = get_caster_client()
         await caster.delete_user(
             identifier=creator_username, 
             username=rover_to_delete.username

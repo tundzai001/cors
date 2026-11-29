@@ -92,7 +92,7 @@ def _extract_esp_mountpoint(device: models.Device) -> Optional[str]:
     return _enabled_esp_mountpoint(cfg) or _clean_esp_mountpoint(_fallback_esp_mountpoint(cfg))
 
 
-async def _get_configured_casters() -> List[tuple[str, int]]:
+def _get_configured_casters() -> List[tuple[str, int]]:
     """Return list of (host, port) for all configured Casters."""
     env_hosts, env_cfg = _read_caster_config_from_env()
     port = int(env_cfg.get("port") or getattr(settings, "CASTER_PORT", 2101) or 2101)
@@ -131,7 +131,7 @@ def _device_source_destinations(device, mountpoint):
 
 
 async def _device_casters(device, mountpoint):
-    configured = await _get_configured_casters()
+    configured = _get_configured_casters()
     allowed = {host.rstrip('.').casefold(): (host, user, password) for host, _, user, password in configured}
     return [(allowed[host][0], port, allowed[host][1], allowed[host][2])
             for host, port in _device_source_destinations(device, mountpoint) if host in allowed]
@@ -196,7 +196,7 @@ async def sync_esp_mountpoint(device, username):
     _set_esp_setup_status(device.serial, "source", "registering", mountpoint=username)
     configured = {
         host.rstrip(".").casefold(): (host, port, user, password)
-        for host, port, user, password in await _get_configured_casters()
+        for host, port, user, password in _get_configured_casters()
     }
     latitude, longitude, _ = _extract_device_coords(device)
     identifier = f"ESP32_{device.serial}"
@@ -334,7 +334,7 @@ async def auto_deprovision_esp_rover_account(device_serial: str, username: str) 
     await notify_decoder_worker("stop", device_serial, username, username, DEFAULT_ROVER_PASSWORD)
 
     # Only touch the destinations recorded for this system-owned account.
-    casters = await _get_configured_casters()
+    casters = _get_configured_casters()
     for host, port, user, pw in casters:
         if host.rstrip('.').casefold() not in target_hosts:
             continue
@@ -535,7 +535,7 @@ def _source_has_data(source, now: int) -> bool:
 
 
 async def _load_prefix7_sources(now):
-    casters = {(host, port) for host, port, *_ in await _get_configured_casters()}
+    casters = {(host, port) for host, port, *_ in _get_configured_casters()}
     async with auth_session_scope() as auth_db:
         sources = (await auth_db.execute(select(models.CasterSource))).scalars().all()
         rovers = (await auth_db.execute(select(models.RoverAccount))).scalars().all()

@@ -75,8 +75,8 @@ const EnterpriseStationDetail = ({ device }) => {
                 {/* Main Stats Card */}
                 <div className="col-lg-8">
                     <div className="row g-4 mb-4">
-                        {stats.map((stat, idx) => (
-                            <div key={idx} className="col-md-3">
+                        {stats.map(stat => (
+                            <div key={stat.label} className="col-md-3">
                                 <div className="glass-card text-center">
                                     <div className="stat-label mb-2"><i className={`bi ${stat.icon} me-2`}></i>{stat.label}</div>
                                     <div className="stat-value">{stat.value}</div>

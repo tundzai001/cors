@@ -148,7 +148,7 @@ async def _close_probe_writer(writer):
     writer.close()
     try:
         await asyncio.wait_for(writer.wait_closed(), timeout=0.5)
-    except (OSError, TimeoutError):
+    except OSError:
         pass
 
 

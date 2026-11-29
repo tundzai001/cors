@@ -330,7 +330,7 @@ def _mqtt_source_persistable_config(values):
     }
 
 
-def config_value(section, key, env_keys, default):
+def config_value(section, key, default):
     section_data = config_mgr.data.get(section, {})
     value = section_data.get(key)
     if value is not None and str(value).strip() != "":
@@ -339,19 +339,19 @@ def config_value(section, key, env_keys, default):
 
 
 # Global Settings (From Config)
-MQTT_BROKER = config_value("mqtt", "broker", ("MQTT_BROKER", "MQTT_HOST"), "aitogy.click")
-MQTT_PORT = int(config_value("mqtt", "port", ("MQTT_PORT",), 1883))
-MQTT_USER = config_value("mqtt", "user", ("MQTT_USERNAME",), "mqttUser")
-MQTT_PASS = config_value("mqtt", "pass", ("MQTT_PASSWORD",), "MqttPassword123$%^")
+MQTT_BROKER = config_value("mqtt", "broker", "aitogy.click")
+MQTT_PORT = int(config_value("mqtt", "port", 1883))
+MQTT_USER = config_value("mqtt", "user", "mqttUser")
+MQTT_PASS = config_value("mqtt", "pass", "MqttPassword123$%^")
 
-SOURCE_HOST = config_value("ntrip", "source_host", ("NTRIP_SOURCE_HOST",), "rtkvietnam.vn")
-SOURCE_PORT = int(config_value("ntrip", "source_port", ("NTRIP_SOURCE_PORT",), 1508))
-SOURCE_USER = config_value("ntrip", "source_user", ("NTRIP_SOURCE_USER",), "aitogy123")
-SOURCE_PASS = config_value("ntrip", "source_pass", ("NTRIP_SOURCE_PASS",), "aitogy123")
+SOURCE_HOST = config_value("ntrip", "source_host", "rtkvietnam.vn")
+SOURCE_PORT = int(config_value("ntrip", "source_port", 1508))
+SOURCE_USER = config_value("ntrip", "source_user", "aitogy123")
+SOURCE_PASS = config_value("ntrip", "source_pass", "aitogy123")
 
-TARGET_HOST = config_value("ntrip", "target_host", ("NTRIP_TARGET_HOST",), "aitogy.com.vn")
-TARGET_PORT = int(config_value("ntrip", "target_port", ("NTRIP_TARGET_PORT",), 2101))
-TARGET_PASS = config_value("ntrip", "target_pass", ("NTRIP_TARGET_PASS",), "12345")
+TARGET_HOST = config_value("ntrip", "target_host", "aitogy.com.vn")
+TARGET_PORT = int(config_value("ntrip", "target_port", 2101))
+TARGET_PASS = config_value("ntrip", "target_pass", "12345")
 
 NTRIP_VERSION = config_mgr.data.get("ntrip", {}).get("version", 1)
 RECONNECT_INTERVAL = config_mgr.data.get("ntrip", {}).get("reconnect_interval", 15)
@@ -406,17 +406,17 @@ def read_http_header(sock, timeout=5):
     while True:
         if time.time() - start_time > timeout:
             preview = header_data[:160].decode(errors="ignore")
-            raise Exception(f"NTRIP header timeout: {preview!r}")
+            raise TimeoutError(f"NTRIP header timeout: {preview!r}")
         try:
             chunk = sock.recv(1024)
             if not chunk:
-                raise Exception("Connection closed")
+                raise ConnectionError("Connection closed")
             header_data += chunk
             split_header = _split_ntrip_header(header_data)
             if split_header is not None:
                 return split_header
         except socket.timeout:
-            raise Exception("Socket timeout")
+            raise TimeoutError("Socket timeout")
 
 def enable_tcp_keepalive(sock):
     try:
@@ -1843,6 +1843,8 @@ class RelayWorker(threading.Thread):
             logging.debug(f"Error publishing/saving status: {e}")
 
     def set_stream_active(self, active: bool, mountpoint=None):
+        # Keep the shared worker interface; this relay uses its configured target.
+        del mountpoint
         next_active = bool(active)
         state_changed = self.desired_active != next_active
         self.desired_active = next_active
@@ -2035,7 +2037,7 @@ class RelayWorker(threading.Thread):
         source_sock.sendall(request.encode())
         header, leftover = read_http_header(source_sock)
         if NTRIP_HTTP_SUCCESS not in header and NTRIP_ICY_SUCCESS not in header:
-            raise Exception("Source rejected")
+            raise ConnectionError("Source rejected")
         self.source_connected = True
         gga = generate_gga(self.cfg['lat'], self.cfg['lon'], self.cfg['alt'])
         send_gga = self._source_send_gga()
@@ -2075,7 +2077,7 @@ class RelayWorker(threading.Thread):
             target_sock.sendall(request.encode())
             response, _ = read_http_header(target_sock, timeout=10)
             if not (NTRIP_ICY_SUCCESS in response or NTRIP_HTTP_SUCCESS in response):
-                raise Exception(f"Target rejected: {response.decode(errors='ignore')[:100]}")
+                raise ConnectionError(f"Target rejected: {response.decode(errors='ignore')[:100]}")
             target_sock.settimeout(None)
             self.is_connected = True
             mode = "ACTIVE" if self.desired_active else "SLEEP-STANDBY"
@@ -3067,14 +3069,12 @@ class MqttSourceWorker(threading.Thread):
         
         response = sock.recv(4096)
         if not (NTRIP_ICY_SUCCESS in response or NTRIP_HTTP_SUCCESS in response):
-            raise Exception(f"Target rejected NTRIP connection: {response.decode(errors='ignore')[:100]}")
+            raise ConnectionError(f"Target rejected NTRIP connection: {response.decode(errors='ignore')[:100]}")
         
         self.log("SUCCESS", f"TARGET ACTIVE {server_key}: MQTT RTCM -> {target_mp}")
         
         # Thực hiện cấu hình chip qua luồng này nếu là lần đầu hoặc reconnect
         # Tuy nhiên, chúng ta sẽ ưu tiên cấu hình qua MQTT lệnh từ Dashboard
-        # self._send_config_commands(sock)
-        
         return sock
 
     def _connect_command_source(self):
@@ -3094,7 +3094,7 @@ class MqttSourceWorker(threading.Thread):
         response = sock.recv(4096)
         self.log("INFO", f"COMMAND SOURCE handshake response: {response.decode(errors='ignore').strip()[:120]}")
         if not (NTRIP_ICY_SUCCESS in response or NTRIP_HTTP_SUCCESS in response):
-            raise Exception(f"Command SOURCE rejected: {response.decode(errors='ignore')[:100]}")
+            raise ConnectionError(f"Command SOURCE rejected: {response.decode(errors='ignore')[:100]}")
 
         self.log("SUCCESS", f"COMMAND SOURCE ACTIVE: {command_mp}")
         return sock
@@ -3393,7 +3393,7 @@ class MqttSourceWorker(threading.Thread):
             pass
         self.log("INFO", "COMMAND SOURCE closed after command batch")
 
-    def execute_commands(self, commands_b64, original_config=None):
+    def execute_commands(self, original_config=None):
         """Inject Geotek LTE chip config commands through the active SOURCE socket."""
         try:
             self.config_status = {"state": "started", "progress": "Initializing...", "error": None}
@@ -3437,9 +3437,6 @@ class MqttSourceWorker(threading.Thread):
             self.config_status = {"state": "error", "progress": "Failed", "error": str(error)}
             self.publish_status()
             self.log("ERROR", f"Failed to execute Geotek LTE commands: {error}")
-
-    def _send_config_commands(self, sock):
-        self.log("WARNING", "Direct local config path is disabled; MQTT EXECUTE_RAW_COMMANDS triggers the Geotek LTE builder.")
 
     def _mark_source_data_online(self, now):
         if self.was_offline:
@@ -3617,7 +3614,7 @@ class MqttSourceWorker(threading.Thread):
                 readable, _, _ = select.select([sock], [], [], 0)
                 if readable and not sock.recv(4096):
                     raise ConnectionError("Caster closed the connection")
-            except (OSError, ConnectionError):
+            except OSError:
                 sock.close()
                 self._target_socks.pop(server_key, None)
         if server_key not in self._target_socks:
@@ -3953,7 +3950,7 @@ def _execute_raw_commands(serial, payload, worker_map, command_lock, active_exec
 
         def execute_once():
             try:
-                worker.execute_commands(commands_b64, payload.get("original_config"))
+                worker.execute_commands(original_config=payload.get("original_config"))
             finally:
                 with command_lock:
                     active_execution_serials.discard(serial)

@@ -475,18 +475,6 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={"detail": exc.errors(), "body": str(exc.body)},
     )
 
-# Duplicate global exception handler intentionally left undecorated; the canonical
-# handler is registered after the WebSocket endpoints.
-async def _legacy_global_exception_handler_removed(request: Request, exc: Exception):
-    """
-    Bắt mọi lỗi không mong muốn, ghi log kèm Traceback chi tiết vào app.log.
-    """
-    logging.error(f"❌ Global Unhandled Exception: {exc}", exc_info=True)
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "Lỗi hệ thống nội bộ. Vui lòng kiểm tra app.log để biết chi tiết."}
-    )
-
 app.add_middleware(SecurityGateMiddleware) # SECURITY FIRST
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(FrontendCacheMiddleware)
