@@ -2340,11 +2340,17 @@ function createRoverRowElement(r) {
         await refreshDataInPlace();
     }
 
+    function safeRoverCsvCell(value) {
+        let text = String(value ?? '');
+        if (/^[\s\u0000-\u001f]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = `'${text}`;
+        return `"${text.replaceAll('"', '""')}"`;
+    }
+
     function exportSelectedRovers() {
         const selected = getSelectedRovers();
         if (!selected.length) return;
         const headers = ['username', 'password', 'mountpoints', 'base_name', 'expires_at', 'is_active'];
-        const rows = selected.map(r => headers.map(h => `"${String(r[h] ?? '').replaceAll('"', '""')}"`).join(','));
+        const rows = selected.map(r => headers.map(h => safeRoverCsvCell(r[h])).join(','));
         const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
