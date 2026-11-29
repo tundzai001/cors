@@ -1,3 +1,62 @@
+{
+    function roleBadge(role) {
+        const r = String(role || '').toLowerCase();
+        if (r === 'admin') return 'ops-role-badge ops-role-admin';
+        if (r === 'coordinator') return 'ops-role-badge ops-role-coordinator';
+        return 'ops-role-badge ops-role-viewer';
+    }
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[ch]));
+    }
+    function getSourceMountpoint(source) {
+        if (typeof source === 'string') return source.trim();
+        if (!source || typeof source !== 'object') return '';
+        return String(source.mountpoint || source.name || source.identifier || source.id || '').trim();
+    }
+    function getSourceMeta(source) {
+        if (!source || typeof source !== 'object') return '';
+        const parts = [source.identifier, source.host || source.domain]
+            .map(v => String(v || '').trim())
+            .filter(Boolean);
+        return Array.from(new Set(parts)).join(' · ');
+    }
+    function getSourceSearchText(source) {
+        if (typeof source === 'string') return source.toLowerCase();
+        if (!source || typeof source !== 'object') return '';
+        return [
+            source.mountpoint,
+            source.name,
+            source.identifier,
+            source.host,
+            source.domain
+        ].map(v => String(v || '').toLowerCase()).join(' ');
+    }
+    function shouldShowAccessSections(role) {
+        return ['coordinator', 'viewer'].includes(role);
+    }
+    function parseUserAssignments(value) {
+        if (Array.isArray(value)) return value;
+        if (typeof value !== 'string') return [];
+        try { return JSON.parse(value); } catch (_) { return []; }
+    }
+    function getUserPasswordError(password, userId) {
+        if (!password) return userId ? '' : 'Password is required for new users';
+        const errors = [];
+        if (password.length < 8) errors.push('Mật khẩu phải có ít nhất 8 ký tự');
+        if (!/[A-Z]/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 chữ hoa');
+        if (!/[a-z]/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 chữ thường');
+        if (!/\d/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 chữ số');
+        if (!/[^a-zA-Z0-9]/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt');
+        if (/[ "'`&()|<>]/.test(password)) errors.push('Mật khẩu không được chứa: khoảng trắng, ", \', `, &, (, ), |, <, >');
+        return errors[0] || '';
+    }
+
 document.addEventListener('DOMContentLoaded', async () => {
     const currentUser = await window.ApiClient.requireAuthenticatedPage();
     if (!currentUser) return;
@@ -56,48 +115,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         return response.json();
     }
 
-    function roleBadge(role) {
-        const r = String(role || '').toLowerCase();
-        if (r === 'admin') return 'ops-role-badge ops-role-admin';
-        if (r === 'coordinator') return 'ops-role-badge ops-role-coordinator';
-        return 'ops-role-badge ops-role-viewer';
-    }
 
-    function escapeHtml(value) {
-        return String(value ?? '').replace(/[&<>"']/g, ch => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
-        }[ch]));
-    }
 
-    function getSourceMountpoint(source) {
-        if (typeof source === 'string') return source.trim();
-        if (!source || typeof source !== 'object') return '';
-        return String(source.mountpoint || source.name || source.identifier || source.id || '').trim();
-    }
 
-    function getSourceMeta(source) {
-        if (!source || typeof source !== 'object') return '';
-        const parts = [source.identifier, source.host || source.domain]
-            .map(v => String(v || '').trim())
-            .filter(Boolean);
-        return Array.from(new Set(parts)).join(' · ');
-    }
 
-    function getSourceSearchText(source) {
-        if (typeof source === 'string') return source.toLowerCase();
-        if (!source || typeof source !== 'object') return '';
-        return [
-            source.mountpoint,
-            source.name,
-            source.identifier,
-            source.host,
-            source.domain
-        ].map(v => String(v || '').toLowerCase()).join(' ');
-    }
 
     function applyFilters() {
         const term = userSearch.value.trim().toLowerCase();
@@ -173,9 +194,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const isMobileBase = serial => /^esp_/i.test(String(serial || '').trim());
 
-    function shouldShowAccessSections(role) {
-        return ['coordinator', 'viewer'].includes(role);
-    }
 
     function syncRoverPermissionState() {
         const canViewRovers = document.getElementById('can_view_rovers');
@@ -335,11 +353,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateRoleSections();
     }
 
-    function parseUserAssignments(value) {
-        if (Array.isArray(value)) return value;
-        if (typeof value !== 'string') return [];
-        try { return JSON.parse(value); } catch (_) { return []; }
-    }
 
     function getUserDeviceAssignments(user, userDevices) {
         if (user.role === 'viewer') return {assignedSerials: parseUserAssignments(user.allowed_bases), viewSerials: []};
@@ -365,17 +378,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         checkbox.title = checkbox.disabled ? 'Không thể vô hiệu hóa tài khoản của chính bạn' : '';
     }
 
-    function getUserPasswordError(password, userId) {
-        if (!password) return userId ? '' : 'Password is required for new users';
-        const errors = [];
-        if (password.length < 8) errors.push('Mật khẩu phải có ít nhất 8 ký tự');
-        if (!/[A-Z]/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 chữ hoa');
-        if (!/[a-z]/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 chữ thường');
-        if (!/\d/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 chữ số');
-        if (!/[^a-zA-Z0-9]/.test(password)) errors.push('Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt');
-        if (/[ "'`&()|<>]/.test(password)) errors.push('Mật khẩu không được chứa: khoảng trắng, ", \', `, &, (, ), |, <, >');
-        return errors[0] || '';
-    }
 
     function createUserPayload(userId, password) {
         const canViewMobile = Boolean(canViewMobileBases?.checked);
@@ -557,3 +559,4 @@ document.addEventListener('DOMContentLoaded', async () => {
         usersTableBody.innerHTML = `<tr><td colspan="6"><div class="ops-empty-state text-danger"><i class="bi bi-exclamation-triangle"></i><span>${error.message}</span></div></td></tr>`;
     }
 });
+}
