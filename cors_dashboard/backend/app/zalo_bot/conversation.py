@@ -15,6 +15,23 @@ from .common import (_COMMAND_DISPATCH, _NLP_INTENT_PATTERNS, _SyntheticContext,
 logger = logging.getLogger("app.zalo_bot_service")
 NEGATIVE_ANSWER = "không"
 BACK_COMMANDS = {"0", "quay lại", "quay lai", "back"}
+_STATION_INTENTS = frozenset({
+    "stationdelete", "stationlock", "stationunlock", "stationreset",
+    "station", "configset", "config", "coord",
+})
+_CONFIG_INTENTS = frozenset({"configset", "config"})
+
+
+def _natural_language_args(command, match):
+    raw_args = (match.group(1) or "").strip() if match.lastindex else ""
+    first_arg, _, remaining_args = raw_args.partition(" ")
+    if command in _CONFIG_INTENTS and first_arg in {"tram", "station"}:
+        raw_args = remaining_args.strip()
+        if not raw_args:
+            return None
+    if command in _STATION_INTENTS and raw_args.partition(" ")[0] == "rover":
+        return None
+    return raw_args.split() if raw_args else []
 
 
 class ConversationMixin:
@@ -182,22 +199,12 @@ class ConversationMixin:
         if _is_cors_status_question(text):
             return "cors", []
         ascii_text = _normalize_to_ascii(text)
-        station_commands = {
-            "stationdelete", "stationlock", "stationunlock", "stationreset",
-            "station", "configset", "config", "coord",
-        }
         for pattern, command in _NLP_INTENT_PATTERNS:
-            m = pattern.match(ascii_text)
-            if m:
-                raw_args = (m.group(1) or "").strip() if m.lastindex else ""
-                if command in {"configset", "config"} and raw_args.partition(" ")[0] in {"tram", "station"}:
-                    raw_args = raw_args.partition(" ")[2].strip()
-                    if not raw_args:
-                        continue
-                if command in station_commands and raw_args.partition(" ")[0] == "rover":
-                    continue
-                args = raw_args.split() if raw_args else []
-                return command, args
+            match = pattern.match(ascii_text)
+            if match:
+                args = _natural_language_args(command, match)
+                if args is not None:
+                    return command, args
         return None
 
     async def _try_dispatch_intent(self, update: Update, text: str) -> bool:
