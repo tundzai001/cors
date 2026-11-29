@@ -80,7 +80,10 @@ jobs:
         run: |
           python -m pip install --no-deps -r requirements.txt coverage==7.17.3
           python -m pip check
-          python -m coverage run --source=app -m unittest tests.test_zalo_intent_matching tests.test_zalo_routes_wiring tests.test_caster_status_notify tests.test_favicon
+          python -m coverage run --source=app -m unittest \
+            tests.test_zalo_intent_matching tests.test_zalo_routes_wiring tests.test_caster_status_notify tests.test_favicon \
+            tests.test_coordinates tests.test_satellites tests.test_ionosphere tests.test_fixed_coordinate_precision \
+            tests.test_reference_network tests.test_rtcm_stream_state tests.test_multiple_caster_schema
           python -m coverage xml -o coverage.xml
       - name: Install PlatformIO
         run: |
