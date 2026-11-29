@@ -827,13 +827,15 @@ async def create_rover_for_base(
         password=rover_data.password,
         base_serial=serial,
         creator_id=current_user.id,
-        show_position=rover_data.show_position,
-        rtcm_cycle_enabled=rover_data.rtcm_cycle_enabled,
-        rtcm_disconnect_interval_seconds=rover_data.rtcm_disconnect_interval_seconds,
-        rtcm_disconnect_duration_seconds=rover_data.rtcm_disconnect_duration_seconds,
-        is_shared_with_managers=rover_data.is_shared_with_managers,
-        auto_save_sessions=getattr(rover_data, 'auto_save_sessions', True),
-        auto_save_fixed_points=getattr(rover_data, 'auto_save_fixed_points', False),
+        options=crud.RoverCreateOptions(
+            show_position=rover_data.show_position,
+            rtcm_cycle_enabled=rover_data.rtcm_cycle_enabled,
+            rtcm_disconnect_interval_seconds=rover_data.rtcm_disconnect_interval_seconds,
+            rtcm_disconnect_duration_seconds=rover_data.rtcm_disconnect_duration_seconds,
+            is_shared_with_managers=rover_data.is_shared_with_managers,
+            auto_save_sessions=getattr(rover_data, 'auto_save_sessions', True),
+            auto_save_fixed_points=getattr(rover_data, 'auto_save_fixed_points', False),
+        ),
     )
     return new_rover
 

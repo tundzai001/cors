@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -72,7 +73,7 @@ def _station_page_metadata(html_content, device, slug, canonical_path):
 
 
 @router.get("/station/{serial}", responses={404: {"description": "Not Found"}})
-async def get_station_seo_page(serial: str, db: AsyncSession = Depends(get_db)):
+async def get_station_seo_page(serial: str, db: Annotated[AsyncSession, Depends(get_db)]):
     """
     ENTERPRISE SEO ENGINE: Renders a high-performance, crawler-optimized page
     with deep JSON-LD structured data for GNSS stations.
@@ -101,7 +102,7 @@ async def get_station_seo_page(serial: str, db: AsyncSession = Depends(get_db)):
         return FileResponse(index_path)
 
 @router.get("/sitemap.xml")
-async def get_dynamic_sitemap(request: Request, db: AsyncSession = Depends(get_db)):
+async def get_dynamic_sitemap(request: Request, db: Annotated[AsyncSession, Depends(get_db)]):
     """
     Generates a dynamic XML sitemap listing the homepage and all active Base stations.
     This ensures Google always has an up-to-date list of every station page.

@@ -1463,7 +1463,7 @@ async def _initialize_runtime():
                     username=admin_username,
                     hashed_password=hashed_password,
                     role=auth.Role.ADMIN,
-                    full_name="Administrator"
+                    options=crud.UserCreateOptions(full_name="Administrator"),
                 )
                 logger.info("Created bootstrap admin user from environment configuration.")
             elif not admin_user:

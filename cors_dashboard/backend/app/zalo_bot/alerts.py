@@ -152,7 +152,7 @@ class AlertsMixin:
                 )
 
     async def _dispatch_notifications(self, changes):
-        devices, newly_offline, newly_online, new_alerts = changes
+        _, newly_offline, newly_online, new_alerts = changes
         severity, subjects, event_key = self._notification_details(
             newly_offline, newly_online, new_alerts
         )

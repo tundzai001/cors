@@ -130,7 +130,7 @@ def _device_source_destinations(device, mountpoint):
     return targets
 
 
-async def _device_casters(device, mountpoint):
+def _device_casters(device, mountpoint):
     configured = _get_configured_casters()
     allowed = {host.rstrip('.').casefold(): (host, user, password) for host, _, user, password in configured}
     return [(allowed[host][0], port, allowed[host][1], allowed[host][2])
@@ -171,15 +171,14 @@ async def _save_esp_mountpoint_patch(device, config, changed_slots, username):
     payload = schemas.service_config_deployment_payload(device.version, {**config, **patch}, patch)
     await send_command_to_pi(device.serial, {"command": "DEPLOY_SERVICE_CONFIG", "payload": payload})
     # Keep desired DB config aligned with the command until the next health report.
-    async with mqtt_handler.mqtt_db_write_lock:
-        async with device_session_scope() as db:
-            current = await crud.get_device_for_update(db, device.serial)
-            if current is None:
-                return False
-            current.service_config = {**crud.normalize_service_config(current.service_config), **patch}
-            current.is_synced = False
-            await db.commit()
-            await mqtt_handler.cache_device_metadata(current)
+    async with mqtt_handler.mqtt_db_write_lock, device_session_scope() as db:
+        current = await crud.get_device_for_update(db, device.serial)
+        if current is None:
+            return False
+        current.service_config = {**crud.normalize_service_config(current.service_config), **patch}
+        current.is_synced = False
+        await db.commit()
+        await mqtt_handler.cache_device_metadata(current)
     return True
 
 
@@ -270,7 +269,7 @@ def _new_esp_rover_account(device, mountpoint, password, previous, now):
 
 async def auto_provision_esp_rover_account(device: models.Device, mountpoint: str) -> bool:
     """Merge SOURCE access into the station account, preserving user settings."""
-    casters = await _device_casters(device, mountpoint)
+    casters = _device_casters(device, mountpoint)
     if not casters:
         return False
     async with auth_session_scope() as auth_db:
@@ -305,7 +304,7 @@ async def auto_provision_esp_rover_account(device: models.Device, mountpoint: st
     lat, lon, alt = _extract_device_coords(device)
     first_host = successful_hosts[0]
     first_port = next(port for host, port, *_ in casters if host == first_host)
-    await notify_decoder_worker(
+    notify_decoder_worker(
         "start", device.serial, mountpoint, mountpoint, password,
         lat=lat, lon=lon, alt=alt, host=first_host, port=first_port,
     )
@@ -331,7 +330,7 @@ async def auto_deprovision_esp_rover_account(device_serial: str, username: str) 
         target_hosts = {host.strip().rstrip('.').casefold() for rover in owned
                         for host in (rover.target_casters or '').split(';') if host.strip()}
 
-    await notify_decoder_worker("stop", device_serial, username, username, DEFAULT_ROVER_PASSWORD)
+    notify_decoder_worker("stop", device_serial, username, username, DEFAULT_ROVER_PASSWORD)
 
     # Only touch the destinations recorded for this system-owned account.
     casters = _get_configured_casters()
@@ -389,7 +388,7 @@ def _extract_device_coords(device: models.Device | None) -> tuple[float, float, 
     return lat, lon, alt
 
 
-async def notify_decoder_worker(
+def notify_decoder_worker(
     action: str, serial: str, mountpoint: str, rover_user: str, rover_pass: str,
     lat: float = 0.0, lon: float = 0.0, alt: float = 0.0,
     host: str | None = None, port: int | None = None,
@@ -489,7 +488,7 @@ async def _sync_esp_device(device, sources, existing_rovers, rover_map, now):
     active_source = _find_active_esp_source(device, mountpoint, sources, now)
     source_active = active_source is not None
     if mountpoint and not source_active:
-        await notify_decoder_worker("stop", serial, mountpoint, mountpoint, DEFAULT_ROVER_PASSWORD)
+        notify_decoder_worker("stop", serial, mountpoint, mountpoint, DEFAULT_ROVER_PASSWORD)
     if _should_provision_esp_rover(device):
         await _sync_esp_rover_identity(
             device, existing_rovers, rover_map, source_active, mountpoint
@@ -695,7 +694,7 @@ async def sync_prefix7_bases() -> None:
             await cache_device_metadata(device)
     for device, mountpoint, source, rover in notifications:
         lat, lon, alt = _extract_device_coords(device)
-        await notify_decoder_worker(
+        notify_decoder_worker(
             'start' if rover else 'stop', device.serial, mountpoint,
             mountpoint, rover.password if rover else '', lat=lat, lon=lon, alt=alt,
             host=source.host if source else None,

@@ -30,23 +30,21 @@
 
     class MapboxGlobeView {
         map = null;
-        constructor() {
-            this.generation = 0;
-            this.stations = [];
-            this.spinning = false;
-            this.flying = false;
-            this.interacting = false;
-            this.ready = false;
-            this.resumeTimer = null;
-            this._onVisibility = () => {
-                if (!this.map) return;
-                if (document.hidden) { this.flying = false; this.map.stop(); } else this._rotate();
-            };
-            this._resume = () => {
-                clearTimeout(this.resumeTimer);
-                this.resumeTimer = setTimeout(() => { this.interacting = false; this._rotate(); }, 650);
-            };
-        }
+        generation = 0;
+        stations = [];
+        spinning = false;
+        flying = false;
+        interacting = false;
+        ready = false;
+        resumeTimer = null;
+        _onVisibility = () => {
+            if (!this.map) return;
+            if (document.hidden) { this.flying = false; this.map.stop(); } else this._rotate();
+        };
+        _resume = () => {
+            clearTimeout(this.resumeTimer);
+            this.resumeTimer = setTimeout(() => { this.interacting = false; this._rotate(); }, 650);
+        };
 
         async attach(container, options = {}) {
             this.detach();

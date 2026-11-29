@@ -182,10 +182,16 @@ class ConversationMixin:
         if _is_cors_status_question(text):
             return "cors", []
         ascii_text = _normalize_to_ascii(text)
+        station_commands = {
+            "stationdelete", "stationlock", "stationunlock", "stationreset",
+            "station", "configset", "config", "coord",
+        }
         for pattern, command in _NLP_INTENT_PATTERNS:
             m = pattern.match(ascii_text)
             if m:
                 raw_args = (m.group(1) or "").strip() if m.lastindex else ""
+                if command in station_commands and raw_args.partition(" ")[0] == "rover":
+                    continue
                 args = raw_args.split() if raw_args else []
                 return command, args
         return None

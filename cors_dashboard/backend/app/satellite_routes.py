@@ -1,6 +1,6 @@
 """FastAPI router for real-time GNSS satellite orbital elements."""
 
-from typing import Optional
+from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from .satellite_service import satellite_service
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/gnss/satellites", tags=["satellites"])
 @router.get("/tle")
 async def get_satellites_tle(
     response: Response,
-    force: bool = Query(False, description="Force refresh TLE elements from CelesTrak"),
+    force: Annotated[bool, Query(description="Force refresh TLE elements from CelesTrak")] = False,
 ):
     """Return cached orbital TLE elements for GPS, Galileo, BeiDou, and GLONASS."""
     data = await satellite_service.get_satellites_tle(force_refresh=force)

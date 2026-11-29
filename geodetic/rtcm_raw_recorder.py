@@ -176,12 +176,13 @@ class StationRawWriter:
                 self.file = None
 
 
-async def read_until_close_or_marker(reader: asyncio.StreamReader, marker: bytes, timeout: float = 10.0) -> bytes:
+async def read_until_close_or_marker(reader: asyncio.StreamReader, marker: bytes) -> bytes:
     chunks: list[bytes] = []
     while True:
         try:
-            chunk = await asyncio.wait_for(reader.read(4096), timeout=timeout)
-        except asyncio.TimeoutError:
+            async with asyncio.timeout(10.0):
+                chunk = await reader.read(4096)
+        except TimeoutError:
             break
         if not chunk:
             break

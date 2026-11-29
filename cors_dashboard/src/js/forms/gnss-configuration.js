@@ -38,7 +38,7 @@ const GnssReadbackDetails = ({ details }) => {
         .filter(name => !enabledOnly || expectedLogs.includes(name) || logs.some(log => log.port === selected && log.name === name && log.period > 0));
     return <div className="mt-3">
         <h6>Cấu hình chip trả về</h6>
-        <section className="table-responsive border rounded mb-3" role="region" tabIndex={0} aria-label="Mode và tọa độ; cuộn ngang để xem đủ các cột">
+        <section className="table-responsive border rounded mb-3" tabIndex={0 /* NOSONAR: keep the overflow table keyboard-scrollable */} aria-label="Mode và tọa độ; cuộn ngang để xem đủ các cột">
             <table className="table table-sm align-middle mb-0 small" style={{ minWidth: 520 }}>
                 <caption className="visually-hidden">Mode và tọa độ đọc từ chip, so với cấu hình yêu cầu</caption>
                 <thead><tr><th scope="col">Thông số</th><th scope="col">Chip trả về</th><th scope="col">Yêu cầu</th></tr></thead>
