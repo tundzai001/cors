@@ -279,7 +279,7 @@ async def get_current_user(
     return user
 
 def require_permission(permission: str):
-    async def permission_checker(current_user: models.User = Depends(get_current_user)) -> models.User:
+    def permission_checker(current_user: models.User = Depends(get_current_user)) -> models.User:
         user_permissions = get_user_permissions(current_user)
         if permission not in user_permissions:
             logger.warning(f"Permission denied: User '{current_user.username}' (role: {current_user.role}) tried to access '{permission}'")

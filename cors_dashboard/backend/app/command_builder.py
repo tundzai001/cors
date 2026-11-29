@@ -113,7 +113,7 @@ def select_ublox_profile(telemetry: dict, capabilities: dict) -> dict:
         versions = [match.group(1) for match in versions if match]
         if len(versions) != 1 or 'MOD=ZED-F9P' not in extensions:
             raise ValueError()
-    except (KeyError, TypeError, ValueError, UnicodeError):
+    except (KeyError, TypeError, ValueError):
         raise ValueError('Chưa có MON-VER ZED-F9P còn hạn hoặc firmware chưa được hỗ trợ. Đọc lại thông tin chip trước khi áp dụng.') from None
     modern = capabilities.get('gnss_valset_supported') is True
     itfm = versions[0] not in ('1.50','1.51')

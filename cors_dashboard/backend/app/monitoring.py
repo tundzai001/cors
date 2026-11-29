@@ -108,7 +108,7 @@ class CircuitBreaker:
                 logger.info("Circuit breaker entering HALF_OPEN state")
                 self.state = 'HALF_OPEN'
             else:
-                raise Exception("Circuit breaker is OPEN")
+                raise RuntimeError("Circuit breaker is OPEN")
         
         try:
             result = func(*args, **kwargs)

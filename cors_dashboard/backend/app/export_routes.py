@@ -103,7 +103,6 @@ async def _export_devices_report(context):
     current_user = context['current_user']
     device_serial = context['device_serial']
     when = context['when']
-    rows = context['rows']
     devices = await _visible_export_devices(devices_db, auth_db, current_user, device_serial)
     coordinators = await _export_device_coordinators(auth_db, devices)
 
@@ -174,7 +173,6 @@ async def _export_rover_list_report(context):
     rover_name = context['rover_name']
     when = context['when']
     words = context['words']
-    rows = context['rows']
     rovers, _ = await _visible_export_rovers(context)
     selected_rovers = [rover for rover in rovers if not rover_name or str(rover.username).casefold() == rover_name.casefold()]
     if rover_name and not selected_rovers:

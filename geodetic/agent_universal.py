@@ -4727,7 +4727,7 @@ class GNSSReader(threading.Thread):
                 buffer = self._trim_reader_buffer(buffer)
                 self._log_reader_statistics(buffer)
                 time.sleep(0.003)
-            except (serial.SerialException, OSError) as read_error:
+            except OSError as read_error:
                 if self._handle_reader_read_error(current_port, read_error, buffer):
                     break
             except Exception as parse_error:
@@ -4803,7 +4803,7 @@ class GNSSReader(threading.Thread):
                     continue
                 self._increase_reader_kernel_buffer(current_port)
                 self._open_reader_connection(current_port, buffer)
-            except (serial.SerialException, OSError, FileNotFoundError) as conn_error:
+            except OSError as conn_error:
                 self._handle_reader_connection_error(conn_error, current_port, buffer)
             except Exception as critical_error:
                 self._handle_reader_critical_error(critical_error, buffer)
@@ -5771,13 +5771,13 @@ class AgentManager:
             self.log(
                 "CRITICAL",
                 "[CONTROL FAIL-SAFE] WebSocket and MQTT ACKs are stale; "
-                "temporarily forcing every enabled output server Always-On.",
+                f"temporarily forcing every enabled output server Always-On: {reason}",
             )
         else:
             control_plane_fail_open_event.clear()
             self.log(
                 "WARNING",
-                "[CONTROL FAIL-SAFE] Backend ACK recovered; restoring saved stream modes.",
+                f"[CONTROL FAIL-SAFE] Backend ACK recovered ({reason}); restoring saved stream modes.",
             )
 
         services = self.get_service_config() or {}
@@ -6239,7 +6239,7 @@ def _validate_raw_commands_payload(payload, agent):
     return None
 
 
-def _validate_command_payload(command: str, payload: dict, data: dict, agent: AgentManager, gnss_reader: GNSSReader) -> tuple[bool, str]:
+def _validate_command_payload(command: str, payload: dict, agent: AgentManager) -> tuple[bool, str]:
     if not command:
         return False, "missing command"
     if payload is None:
@@ -6766,7 +6766,7 @@ async def _accept_command_envelope(command, source, command_id, data, agent, mqt
 
 
 async def _validate_received_command(command, source, payload, data, command_id, agent, gnss_reader, mqtt_client):
-    is_valid, validation_error = _validate_command_payload(command, payload, data, agent, gnss_reader)
+    is_valid, validation_error = _validate_command_payload(command, payload, agent)
     if is_valid:
         return True
     _record_command_result(command, source, "rejected", validation_error, command_id)

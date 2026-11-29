@@ -770,7 +770,7 @@ class ZaloBotService(
                 public_cors = True
         return public_cors, public_menu, principal
 
-    async def _reject_unlinked_webhook_group(self, update, event, trace_id, command, text, routes):
+    async def _reject_unlinked_webhook_group(self, update, event, trace_id, command, routes):
         public_cors, public_menu, principal = routes
         if principal is None or principal.is_linked or public_cors or public_menu or command == "/register":
             return None
@@ -800,7 +800,7 @@ class ZaloBotService(
         command = text.split(maxsplit=1)[0].lower() if text else ""
         command = command.split("@", 1)[0].rstrip("\u200b\u200c\u200d\ufeff")
         routes = await self._webhook_public_routes(update, text, command)
-        rejected = await self._reject_unlinked_webhook_group(update, event, trace_id, command, text, routes)
+        rejected = await self._reject_unlinked_webhook_group(update, event, trace_id, command, routes)
         if rejected:
             return rejected
 

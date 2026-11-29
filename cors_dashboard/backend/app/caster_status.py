@@ -150,7 +150,7 @@ def _schedule_caster_status(serial, config, status_change, server_id):
         schedule_background(_send_status_to_caster(target, payload, f"S{server_id}", serial))
 
 
-async def _notify_casters_on_status_change(serial: str, device: models.Device, status_change: dict) -> None:
+def _notify_casters_on_status_change(serial: str, device: models.Device, status_change: dict) -> None:
     """Send a separate snapshot to each affected caster."""
     try:
         config = _status_service_config(device)
@@ -261,5 +261,5 @@ async def _on_device_status_update(device: models.Device, payload: dict | None =
             device_status_cache[serial] = new_status
 
             # Notify casters (non-blocking)
-            await _notify_casters_on_status_change(serial, device, status_change)
+            _notify_casters_on_status_change(serial, device, status_change)
 

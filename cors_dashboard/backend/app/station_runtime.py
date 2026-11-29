@@ -631,7 +631,7 @@ async def ui_websocket_endpoint(websocket: WebSocket):
                 await _handle_ui_websocket_message(websocket, context, data)
             except Exception:
                 pass
-    except (WebSocketDisconnect, Exception):
+    except Exception:
         # Khi client ngắt kết nối, xóa khỏi manager
         ui_manager.disconnect(websocket)
 
@@ -757,7 +757,7 @@ async def _authenticate_pi_websocket(websocket, serial, token):
     return metadata, expected_token, db_sync_state, license_bypass
 
 
-async def _prepare_pi_status_payload(serial, payload, db_sync_state, license_bypass, expected_token):
+def _prepare_pi_status_payload(serial, payload, db_sync_state, license_bypass, expected_token):
     payload = dict(payload)
     payload["serial"] = serial
     if isinstance(payload.get("service_config"), (dict, list)):
@@ -789,7 +789,7 @@ async def _prepare_pi_status_payload(serial, payload, db_sync_state, license_byp
     return payload
 
 
-async def _enqueue_pi_status(payload):
+def _enqueue_pi_status(payload):
     try:
         pi_status_ingest_queue.put_nowait(payload)
     except asyncio.QueueFull:
@@ -809,7 +809,7 @@ async def _process_pi_status_update(serial, payload, db_sync_state, license_bypa
     control_ack = build_control_plane_ack(payload, channel="websocket", serial=serial)
     if control_ack:
         await pi_manager.send_personal_message(serial, control_ack)
-    payload = await _prepare_pi_status_payload(
+    payload = _prepare_pi_status_payload(
         serial, payload, db_sync_state, license_bypass, expected_token
     )
     compact_payload = _compact_status_payload(payload)
@@ -828,7 +828,7 @@ async def _process_pi_status_update(serial, payload, db_sync_state, license_bypa
     if reported_status:
         mqtt_handler.device_status_cache[serial] = reported_status
     # Hot path: enqueue for async workers (broadcast + buffered DB write).
-    await _enqueue_pi_status(compact_payload)
+    _enqueue_pi_status(compact_payload)
 
 
 async def _process_pi_nmea_update(serial, payload):

@@ -208,15 +208,14 @@ class AdvancedRateLimiter:
         block_record = await self._check_database_blocks(db, client_ip, now)
         if block_record:
             return
-        threat_score = await self._advanced_threat_analysis(
+        threat_score = self._advanced_threat_analysis(
             client_ip, fingerprint, request, now, settings
         )
         await self._apply_attempt_policy(db, client_ip, username, now, threat_score, is_success)
 
     async def check_and_record(self, db: AsyncSession, request: Request,
                                username: Optional[str] = None,
-                               is_success: bool = False,
-                               user_role: Optional[str] = None):
+                               is_success: bool = False):
         """Record request activity and apply the firewall's threat response."""
         settings = await crud.get_system_settings(db)
         if not settings.get('firewall_enabled', True):
@@ -256,7 +255,7 @@ class AdvancedRateLimiter:
     # === 🆕 ADVANCED THREAT ANALYSIS                                        ===
     # ==========================================================================
     
-    async def _advanced_threat_analysis(self, ip: str, fingerprint: str, 
+    def _advanced_threat_analysis(self, ip: str, fingerprint: str,
                                        request: Request, now: float, 
                                        settings: dict) -> int:
         """

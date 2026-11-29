@@ -90,16 +90,15 @@ def _write_workbook_title_rows(write, title, subtitle, headers):
 
 
 def _write_workbook_data_rows(write, rows, widths):
-    last_row = 4
-    for last_row, values in enumerate(rows, 5):
-        style = 4 if last_row % 2 else 5
+    for row_number, values in enumerate(rows, 5):
+        style = 4 if row_number % 2 else 5
         lines = max((sum(max(1, math.ceil(len(part) / max(1, int(width) - 3))) for part in _text(value).splitlines() or [""]) for value, width in zip(values, widths)), default=1)
         height = min(84, max(22, lines * 16 + 6))
-        write(f'<row r="{last_row}" ht="{height}" customHeight="1">')
+        write(f'<row r="{row_number}" ht="{height}" customHeight="1">')
         for index, value in enumerate(values, 1):
-            write(_cell(f'{_column(index)}{last_row}', value, style))
+            write(_cell(f'{_column(index)}{row_number}', value, style))
         write(WORKSHEET_ROW_END)
-    return last_row
+    return 4 + len(rows)
 
 
 def make_workbook(title, subtitle, headers, rows):

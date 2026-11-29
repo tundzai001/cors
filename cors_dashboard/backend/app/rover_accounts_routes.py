@@ -469,7 +469,7 @@ async def _create_multi_rover_on_casters(request, current_user, duration_seconds
                 errors.append(f"{host}: {str(error)}")
 
         if errors and not results_log:
-            raise Exception("; ".join(errors))
+            raise ConnectionError("; ".join(errors))
         logger.info(f"✓ Created Multi-Rover '{request.username}' on: {', '.join(results_log)}")
         return results_log
     except Exception as error:

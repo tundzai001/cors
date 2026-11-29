@@ -8,8 +8,6 @@ import re
 from pathlib import Path
 
 from dotenv import dotenv_values
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from .caster_client import CasterClient
 from .database import settings
 
@@ -86,7 +84,7 @@ async def is_configured_caster_peer(peer: str) -> bool:
                         timeout=3,
                     )
                     addresses.update(ipaddress.ip_address(item[4][0]) for item in results)
-                except (OSError, asyncio.TimeoutError, ValueError):
+                except (OSError, ValueError):
                     continue
         cached = (time.monotonic(), addresses)
         _caster_peer_cache.clear()
@@ -121,7 +119,7 @@ def validate_caster_hosts(hosts: list[str] | tuple[str, ...]) -> list[str]:
     return validated
 
 
-async def get_caster_client(db: AsyncSession) -> CasterClient:
+def get_caster_client() -> CasterClient:
     _, env_cfg = _read_caster_config_from_env()
     host = str(env_cfg["host"] or settings.CASTER_HOST or "").strip()
     port = int(env_cfg["port"] or settings.CASTER_PORT or 2101)
