@@ -14,10 +14,10 @@
 
 .device-ops-alert-badge {
     align-items: center;
-    background: rgba(250, 204, 21, 0.16);
+    background: #3b2f0a;
     border: 1px solid rgba(250, 204, 21, 0.35);
     border-radius: 999px;
-    color: #facc15;
+    color: #fde68a;
     display: inline-flex;
     height: 22px;
     justify-content: center;

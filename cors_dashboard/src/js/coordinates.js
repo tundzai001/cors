@@ -407,7 +407,10 @@
             provinces(); $('target-province').value = $('edition').value === '63' ? 'Hà Nội' : '01'; regions('target');
             if (!$('point-rows').children.length) addPoint();
             busy(false); status('Sẵn sàng chuyển đổi.');
-        } catch (_) { $('converter').setAttribute('aria-busy', 'false'); $('retry').disabled = false; $('retry').hidden = false; status('Không tải được danh mục. Kiểm tra kết nối và thử lại.', true); }
+        } catch (_) {
+            // The status message and retry button are the user-facing recovery for catalog failures.
+            $('converter').setAttribute('aria-busy', 'false'); $('retry').disabled = false; $('retry').hidden = false; status('Không tải được danh mục. Kiểm tra kết nối và thử lại.', true);
+        }
     }
     $('retry').addEventListener('click', initialize);
     void initialize();

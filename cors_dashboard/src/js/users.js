@@ -57,6 +57,15 @@
         return errors[0] || '';
     }
 
+    function getUserDeviceAssignments(user, userDevices) {
+        if (user.role === 'viewer') return {assignedSerials: parseUserAssignments(user.allowed_bases), viewSerials: []};
+        const assignedSerials = (userDevices || []).filter(device => Number(device.user_id) === Number(user.id)).map(device => device.serial);
+        return {
+            assignedSerials,
+            viewSerials: (user.view_only_bases || []).filter(serial => !assignedSerials.includes(serial)),
+        };
+    }
+
 document.addEventListener('DOMContentLoaded', async () => {
     const currentUser = await window.ApiClient.requireAuthenticatedPage();
     if (!currentUser) return;
@@ -108,7 +117,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const err = await response.json();
                 detail = err.detail || detail;
-            } catch (_) {}
+            } catch (_) {
+                // Preserve the HTTP status fallback when an error response is not JSON.
+            }
             throw new Error(detail);
         }
         if (response.status === 204) return null;
@@ -354,14 +365,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
 
-    function getUserDeviceAssignments(user, userDevices) {
-        if (user.role === 'viewer') return {assignedSerials: parseUserAssignments(user.allowed_bases), viewSerials: []};
-        const assignedSerials = (userDevices || []).filter(device => Number(device.user_id) === Number(user.id)).map(device => device.serial);
-        return {
-            assignedSerials,
-            viewSerials: (user.view_only_bases || []).filter(serial => !assignedSerials.includes(serial)),
-        };
-    }
 
     function configureEditUserRole(user) {
         const isAdmin = currentUser.role === 'admin';

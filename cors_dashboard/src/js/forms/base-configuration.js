@@ -235,6 +235,7 @@ const BaseConfigForm = memo(function BaseConfigForm({ device, currentUser = {}, 
             await navigator.clipboard.writeText(window.CorsCoordinateClipboard.encode(receiverCoordinates));
             setReceiverCopyNotice('Đã sao chép WGS 84 và độ cao h; có thể dán vào công cụ kiểm tra hoặc Fixed LLA.');
         } catch (_) {
+            // Clipboard permissions vary; keep the manual copy guidance available.
             setReceiverCopyNotice('Không sao chép được. Hãy chọn và sao chép các giá trị bên trên.');
         }
     };

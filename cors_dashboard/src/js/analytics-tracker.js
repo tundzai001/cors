@@ -7,7 +7,10 @@
             visitor = crypto.randomUUID();
             localStorage.setItem('cors_analytics_visitor', visitor);
         }
-    } catch (_) { return; }
+    } catch (_) {
+        // Analytics requires a persistent visitor ID, so skip tracking when storage is blocked.
+        return;
+    }
 
     function pagePath() {
         return location.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/') +

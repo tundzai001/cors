@@ -15,6 +15,7 @@
             const pathname = new URL(url, window.location.origin).pathname;
             return pathname.startsWith('/api/public/');
         } catch (_) {
+            // A malformed URL cannot be recognized as a public API route.
             return false;
         }
     }
@@ -52,7 +53,9 @@
         try {
             localStorage.removeItem(ACCESS_TOKEN_KEY);
             sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-        } catch (_) {}
+        } catch (_) {
+            // Removing storage tokens is best effort in browsers that block storage.
+        }
     }
 
     async function logout() {
@@ -124,7 +127,9 @@
             if (cachedLocalIP) headers['X-Local-IP'] = cachedLocalIP;
             const devName = getDeviceName();
             if (devName) headers['X-Device-Name'] = encodeURIComponent(devName);
-        } catch (_) {}
+        } catch (_) {
+            // Device metadata is optional; authentication headers remain usable without it.
+        }
         return headers;
     }
 
@@ -197,6 +202,7 @@
             }
             return did;
         } catch (_) {
+            // Private browsing may block persistent device IDs; use the non-identifying fallback.
             return 'dev_unknown';
         }
     }
@@ -243,6 +249,7 @@
             const ua = navigator.userAgent || '';
             return `${getOperatingSystemName(ua.toLowerCase())} · ${getBrowserName(ua)}`;
         } catch (_) {
+            // Use a generic label when browser metadata is unavailable.
             return 'Thiết bị Web';
         }
     }
@@ -289,6 +296,7 @@
                     }
                 };
             } catch (_) {
+                // Local IP probing is optional; resolve with no address if the browser blocks it.
                 finish(null);
             }
         });
