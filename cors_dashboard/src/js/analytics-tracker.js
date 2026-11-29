@@ -7,8 +7,8 @@
             visitor = crypto.randomUUID();
             localStorage.setItem('cors_analytics_visitor', visitor);
         }
-    } catch (_) {
-        // Ignore storage errors because tracking requires a persistent visitor ID.
+    } catch (error) {
+        console.debug('Analytics visitor ID is unavailable:', error?.message);
         return;
     }
 
@@ -36,7 +36,9 @@
                 signal: AbortSignal.timeout(8000)
             });
             if (response.ok && sentView === viewId) recorded = true;
-        } catch (_) { /* Analytics never interrupts page use. Retry on the next signal. */ }
+        } catch (error) {
+            if (error?.name !== 'AbortError') console.debug('Analytics request failed; it will retry on the next signal:', error?.message);
+        }
         finally { pending = false; if (pagePath() !== path) void signal(); }
     }
     for (const method of ['pushState', 'replaceState']) {

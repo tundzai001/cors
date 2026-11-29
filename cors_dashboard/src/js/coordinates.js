@@ -407,8 +407,8 @@
             provinces(); $('target-province').value = $('edition').value === '63' ? 'Hà Nội' : '01'; regions('target');
             if (!$('point-rows').children.length) addPoint();
             busy(false); status('Sẵn sàng chuyển đổi.');
-        } catch (_) {
-            // Ignore catalog errors after showing a retry action and failure status.
+        } catch (error) {
+            console.debug('Coordinate catalog loading failed:', error?.message);
             $('converter').setAttribute('aria-busy', 'false'); $('retry').disabled = false; $('retry').hidden = false; status('Không tải được danh mục. Kiểm tra kết nối và thử lại.', true);
         }
     }

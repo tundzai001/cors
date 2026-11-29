@@ -15,24 +15,24 @@ const EnterpriseStationDetail = ({ device }) => {
     ];
 
     const isOffline = device.status === 'offline';
-    const [snrData, setSnrData] = React.useState(Array(24).fill(0));
+    const [snrData, setSnrData] = React.useState(Array.from({ length: 24 }, (_, id) => ({ id, value: 0 })));
 
     React.useEffect(() => {
         if (isOffline) {
-            setSnrData(Array(24).fill(0));
+            setSnrData(Array.from({ length: 24 }, (_, id) => ({ id, value: 0 })));
             return;
         }
         
         // Initialize with random base values
-        setSnrData(Array(24).fill(0).map(() => Math.floor(Math.random() * 20) + 35));
+        setSnrData(Array.from({ length: 24 }, (_, id) => ({ id, value: Math.floor(Math.random() * 20) + 35 })));
         
         // Simulate real-time SNR fluctuation
         const interval = setInterval(() => {
-            setSnrData(prev => prev.map(val => {
-                let next = val + (Math.random() * 4 - 2);
+            setSnrData(prev => prev.map(sample => {
+                let next = sample.value + (Math.random() * 4 - 2);
                 if (next < 30) next = 30;
                 if (next > 60) next = 60;
-                return next;
+                return { ...sample, value: next };
             }));
         }, 1000);
         
@@ -97,9 +97,9 @@ const EnterpriseStationDetail = ({ device }) => {
                             </div>
                         </div>
                         <div style={{ height: '300px', display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
-                            {snrData.map((height, i) => (
-                                <div key={i} className="flex-grow-1" style={{ 
-                                    height: `${isOffline ? 5 : height}%`, 
+                            {snrData.map(sample => (
+                                <div key={sample.id} className="flex-grow-1" style={{
+                                    height: `${isOffline ? 5 : sample.value}%`,
                                     background: isOffline ? 'rgba(255,255,255,0.05)' : 'linear-gradient(to top, rgba(0, 242, 255, 0.1), var(--primary-cyan))',
                                     borderRadius: '4px 4px 0 0',
                                     opacity: isOffline ? 0.3 : 0.8,

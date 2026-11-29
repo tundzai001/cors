@@ -227,7 +227,7 @@ class ServiceConfig(BaseModel):
     @classmethod
     def validate_numbered_casters(cls, value):
         value = dict(value)
-        for key in list(value):
+        for key in tuple(value):
             if key in cls.model_fields:
                 continue
             match = re.fullmatch(r"(server)([1-9][0-9]*)(_enabled|_stream_on_demand|_stream_active)|(ntrip_version|username|serverhost|port|mountpoint|password)([1-9][0-9]*)", key)

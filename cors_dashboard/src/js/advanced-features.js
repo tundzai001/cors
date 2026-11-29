@@ -229,6 +229,7 @@ window.ActivityHeatmap = React.memo(function ActivityHeatmap({
     
     const cellSize = 28;
     const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
     
     const getCellColor = (value) => {
         const intensity = value / maxValue;
@@ -289,8 +290,8 @@ window.ActivityHeatmap = React.memo(function ActivityHeatmap({
                     gap: '4px', 
                     paddingTop: '24px' 
                 }}>
-                    {labels.map((label, i) => (
-                        <div key={i} style={{ 
+                    {labels.map(label => (
+                        <div key={label} style={{
                             height: cellSize, 
                             display: 'flex', 
                             alignItems: 'center',
@@ -308,8 +309,8 @@ window.ActivityHeatmap = React.memo(function ActivityHeatmap({
                 <div>
                     {/* X-axis labels */}
                     <div style={{ display: 'flex', gap: '4px', marginBottom: '4px' }}>
-                        {[...Array(24)].map((_, i) => (
-                            <div key={i} style={{ 
+                        {hours.map(hour => (
+                            <div key={hour} style={{
                                 width: cellSize, 
                                 textAlign: 'center', 
                                 fontSize: '0.65rem',
@@ -319,14 +320,14 @@ window.ActivityHeatmap = React.memo(function ActivityHeatmap({
                                 alignItems: 'center', 
                                 justifyContent: 'center'
                             }}>
-                                {i % 4 === 0 ? i : ''}
+                                {Number(hour) % 4 === 0 ? Number(hour) : ''}
                             </div>
                         ))}
                     </div>
                     
                     {/* Cells */}
                     {gridData.map((row, y) => (
-                        <div key={y} style={{ 
+                        <div key={labels[y]} style={{
                             display: 'flex', 
                             gap: '4px', 
                             marginBottom: '4px' 

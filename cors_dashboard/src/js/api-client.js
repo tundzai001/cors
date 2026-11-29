@@ -14,8 +14,8 @@
         try {
             const pathname = new URL(url, window.location.origin).pathname;
             return pathname.startsWith('/api/public/');
-        } catch (_) {
-            // Ignore malformed URLs because they cannot match a public API route.
+        } catch (error) {
+            console.debug('Could not classify request URL:', error?.message);
             return false;
         }
     }
@@ -201,8 +201,8 @@
                 localStorage.setItem('cors_device_id', did);
             }
             return did;
-        } catch (_) {
-            // Ignore storage errors because a non-identifying device ID is the safe fallback.
+        } catch (error) {
+            console.debug('Persistent device ID unavailable; using fallback:', error?.message);
             return 'dev_unknown';
         }
     }
@@ -248,8 +248,8 @@
         try {
             const ua = navigator.userAgent || '';
             return `${getOperatingSystemName(ua.toLowerCase())} · ${getBrowserName(ua)}`;
-        } catch (_) {
-            // Ignore browser metadata errors and use a generic device label.
+        } catch (error) {
+            console.debug('Browser metadata unavailable; using generic label:', error?.message);
             return 'Thiết bị Web';
         }
     }
@@ -295,8 +295,8 @@
                         }
                     }
                 };
-            } catch (_) {
-                // Ignore local-IP probe errors because the address is optional.
+            } catch (error) {
+                console.debug('Local IP probe unavailable:', error?.message);
                 finish(null);
             }
         });

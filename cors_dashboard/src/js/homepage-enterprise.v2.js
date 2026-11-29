@@ -3,6 +3,19 @@
  * GNSS/Satellite themed with Vietnam S-shape, inline login
  */
 
+const SUPPORT_TECH_ITEMS = [
+    { id: 'ntrip', icon: 'bi-broadcast-pin', text: 'NTRIP v2.0' },
+    { id: 'rtcm', icon: 'bi-hdd-network', text: 'RTCM 3.3' },
+    { id: 'gps', icon: 'bi-globe', text: 'GPS L1/L2/L5' },
+    { id: 'glonass', icon: 'bi-radar', text: 'GLONASS' },
+    { id: 'galileo', icon: 'bi-stars', text: 'Galileo' },
+    { id: 'beidou', icon: 'bi-compass', text: 'BeiDou B1/B2/B3' },
+    { id: 'tls', icon: 'bi-shield-lock', text: 'TLS/SSL' },
+    { id: 'websocket', icon: 'bi-lightning', text: 'WebSocket' },
+    { id: 'mqtt', icon: 'bi-database', text: 'MQTT' },
+    { id: 'rinex', icon: 'bi-cpu', text: 'RINEX 3.x' }
+];
+
 /* Vietnam Map - Real Vector SVG (traced from high-detail source) */
 const InlineFlag = (props) => React.createElement('svg', {
     width: props.w || '24', height: props.h || '16', viewBox: '0 0 30 20',
@@ -173,7 +186,7 @@ const SatelliteField = () => {
     return React.createElement(React.Fragment, null,
         satellites.map((sat, idx) =>
             React.createElement('div', {
-                key: idx,
+                key: `${sat.cls}-${sat.top}-${sat.left}`,
                 className: `flying-satellite satellite-index-${idx + 1} ${sat.cls}`,
                 style: {
                     top: sat.top,
@@ -1170,7 +1183,7 @@ const WhyChooseSection = () => {
         ),
         React.createElement('div', { className: 'why-choose-grid' },
             items.map((item, idx) =>
-                React.createElement('div', { key: idx, className: 'why-choose-card' },
+                React.createElement('div', { key: item.label, className: 'why-choose-card' },
                     React.createElement('div', { className: 'why-choose-icon' },
                         React.createElement('i', { className: `bi ${item.icon}` })
                     ),
@@ -2144,7 +2157,7 @@ const CinematicFeatures = ({ features }) => {
 
         React.createElement('div', { className: 'row g-4 feature-card-grid' },
             features.map((f, idx) =>
-                React.createElement('div', { key: idx, className: 'col-lg-3 col-md-6' },
+                React.createElement('div', { key: f.title, className: 'col-lg-3 col-md-6' },
                     React.createElement('div', { className: 'landing-feature-card-wrapper' },
                         React.createElement('div', { className: 'landing-feature-card-inner' },
                             React.createElement('div', { className: 'feature-card-scan', 'aria-hidden': 'true' }),
@@ -2383,7 +2396,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         React.createElement('section', { className: 'landing-stats container' },
             React.createElement('div', { className: 'row g-3' },
                 stats.map((stat, idx) =>
-                    React.createElement('div', { key: idx, className: 'col-lg-3 col-md-6 col-6' },
+                    React.createElement('div', { key: stat.label, className: 'col-lg-3 col-md-6 col-6' },
                         React.createElement('div', { className: 'landing-stat-card' },
                             React.createElement('div', {
                                 className: 'landing-stat-icon',
@@ -2597,30 +2610,8 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
             ),
             React.createElement('div', { className: 'support-tech-marquee' },
                 React.createElement('div', { className: 'support-tech-track' },
-                    [
-                    { icon: 'bi-broadcast-pin', text: 'NTRIP v2.0' },
-                    { icon: 'bi-hdd-network', text: 'RTCM 3.3' },
-                    { icon: 'bi-globe', text: 'GPS L1/L2/L5' },
-                    { icon: 'bi-radar', text: 'GLONASS' },
-                    { icon: 'bi-stars', text: 'Galileo' },
-                    { icon: 'bi-compass', text: 'BeiDou B1/B2/B3' },
-                    { icon: 'bi-shield-lock', text: 'TLS/SSL' },
-                    { icon: 'bi-lightning', text: 'WebSocket' },
-                    { icon: 'bi-database', text: 'MQTT' },
-                    { icon: 'bi-cpu', text: 'RINEX 3.x' }
-                    ].concat([
-                        { icon: 'bi-broadcast-pin', text: 'NTRIP v2.0' },
-                        { icon: 'bi-hdd-network', text: 'RTCM 3.3' },
-                        { icon: 'bi-globe', text: 'GPS L1/L2/L5' },
-                        { icon: 'bi-radar', text: 'GLONASS' },
-                        { icon: 'bi-stars', text: 'Galileo' },
-                        { icon: 'bi-compass', text: 'BeiDou B1/B2/B3' },
-                        { icon: 'bi-shield-lock', text: 'TLS/SSL' },
-                        { icon: 'bi-lightning', text: 'WebSocket' },
-                        { icon: 'bi-database', text: 'MQTT' },
-                        { icon: 'bi-cpu', text: 'RINEX 3.x' }
-                    ]).map((t, i) =>
-                        React.createElement('div', { key: i, className: 'support-tech-chip' },
+                    SUPPORT_TECH_ITEMS.concat(SUPPORT_TECH_ITEMS.map(t => ({ ...t, id: `repeat-${t.id}` }))).map(t =>
+                        React.createElement('div', { key: t.id, className: 'support-tech-chip' },
                             React.createElement('i', { className: `bi ${t.icon}` }),
                             React.createElement('span', null, t.text)
                         )
