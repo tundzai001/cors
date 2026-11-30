@@ -1,4 +1,8 @@
 import unittest
+import json
+from unittest.mock import AsyncMock, patch
+
+from fastapi.exceptions import RequestValidationError
 
 from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
@@ -38,3 +42,21 @@ class SecurityReportRegressionTests(unittest.TestCase):
         for key in ("pass1", "pwd2", "mk3"):
             self.assertNotIn(key, telemetry)
         self.assertTrue(telemetry["bypass1"])
+
+
+class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_validation_error_does_not_log_or_echo_submitted_secrets(self):
+        from app.main import validation_exception_handler
+        secret = 'synthetic-secret'
+        error = RequestValidationError([{
+            'type': 'value_error', 'loc': ('body', 'password'),
+            'msg': f'Invalid {secret}', 'input': secret,
+        }], body={'password': secret})
+        request = AsyncMock()
+        with patch('app.main.logging.warning') as warning:
+            response = await validation_exception_handler(request, error)
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn(secret, response.body.decode())
+        self.assertNotIn(secret, str(warning.call_args))
+        self.assertEqual(json.loads(response.body)['detail'][0]['loc'], ['body', 'password'])
+        request.body.assert_not_awaited()
