@@ -68,6 +68,18 @@ class StatusReconcilerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(decision.accepted, decision.reason)
         self.assertEqual(decision.payload['agent_timestamp'], self.now - 5)
 
+    async def test_oversized_boot_id_cannot_replace_current_station_state(self):
+        reconciler = StatusReconciler()
+        first = await reconciler.accept(self.payload('current', 1, self.now),
+                                        source='mqtt', received_at=self.now)
+        self.assertTrue(first.accepted)
+        rejected = await reconciler.accept(self.payload('x' * 129, 2, self.now + 1),
+                                           source='mqtt', received_at=self.now + 1)
+        self.assertEqual(rejected.reason, 'invalid_boot_id')
+        subsequent = await reconciler.accept(self.payload('current', 2, self.now + 2),
+                                             source='mqtt', received_at=self.now + 2)
+        self.assertTrue(subsequent.accepted, subsequent.reason)
+
 
 if __name__ == '__main__':
     unittest.main()
