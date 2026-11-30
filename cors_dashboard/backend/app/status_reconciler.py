@@ -15,6 +15,7 @@ SOURCE_PRIORITY = {
     "mqtt": 20,
     "websocket": 30,
 }
+MAX_STATUS_BOOT_ID_LENGTH = 128
 
 
 def _as_timestamp(value: Any) -> Optional[float]:
@@ -117,6 +118,8 @@ class StatusReconciler:
         source_name = str(source or "unknown").lower()
         priority = SOURCE_PRIORITY.get(source_name, 0)
         boot_id = str(payload.get("status_boot_id") or "").strip() or None
+        if boot_id and len(boot_id) > MAX_STATUS_BOOT_ID_LENGTH:
+            return self._reject("invalid_boot_id")
         sequence = _as_sequence(payload.get("status_sequence"))
         agent_timestamp = self._normalized_agent_timestamp(payload)
         status = str(payload.get("status") or "").strip().lower()

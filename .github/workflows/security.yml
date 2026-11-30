@@ -90,7 +90,7 @@ jobs:
           python -m coverage run --source=app -m unittest \
             tests.test_zalo_intent_matching tests.test_zalo_routes_wiring tests.test_caster_status_notify tests.test_caster_reconnect tests.test_favicon tests.test_security_report_regressions tests.test_security_fingerprint_limits tests.test_device_token_rotation tests.test_rover_password_visibility tests.test_visitor_connection_limits tests.test_decoder_resync_limits \
             tests.test_coordinates tests.test_satellites tests.test_rtcm_json_skyview tests.test_ionosphere tests.test_fixed_coordinate_precision \
-            tests.test_reference_network tests.test_rtcm_stream_state tests.test_multiple_caster_schema
+            tests.test_reference_network tests.test_rtcm_stream_state tests.test_status_reconciler tests.test_multiple_caster_schema
           python -m coverage xml -o coverage.xml
       - name: Install PlatformIO
         run: |
