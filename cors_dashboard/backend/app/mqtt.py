@@ -515,20 +515,7 @@ def _enqueue_decoder_resync() -> None:
         else:
             decoder_resync_scheduled = True
     if request_followup:
-        try:
-            running_loop = asyncio.get_running_loop()
-        except RuntimeError:
-            running_loop = None
-        if running_loop is main_loop:
-            decoder_resync_event.set()
-            with mqtt_ingress_lock:
-                decoder_resync_wake_scheduled = False
-        elif schedule_wake:
-            if main_loop and main_loop.is_running():
-                main_loop.call_soon_threadsafe(_wake_decoder_resync)
-            else:
-                with mqtt_ingress_lock:
-                    decoder_resync_wake_scheduled = False
+        _schedule_decoder_resync_wake(schedule_wake)
         return
     try:
         if not main_loop or not main_loop.is_running():
@@ -538,6 +525,24 @@ def _enqueue_decoder_resync() -> None:
         with mqtt_ingress_lock:
             decoder_resync_scheduled = False
             decoder_resync_again = False
+
+
+def _schedule_decoder_resync_wake(schedule_wake: bool) -> None:
+    global decoder_resync_wake_scheduled
+    try:
+        running_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        running_loop = None
+    if running_loop is main_loop:
+        decoder_resync_event.set()
+        with mqtt_ingress_lock:
+            decoder_resync_wake_scheduled = False
+    elif schedule_wake:
+        if main_loop and main_loop.is_running():
+            main_loop.call_soon_threadsafe(_wake_decoder_resync)
+        else:
+            with mqtt_ingress_lock:
+                decoder_resync_wake_scheduled = False
 
 
 def _wake_decoder_resync() -> None:
