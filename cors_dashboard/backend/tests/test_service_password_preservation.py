@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from app import crud
 
 
 APP = Path(__file__).resolve().parents[1] / "app"
@@ -36,18 +37,16 @@ class ServicePasswordPreservationTests(unittest.TestCase):
         self.assertNotIn("password2", incoming)
 
     def test_actual_telemetry_update_keeps_passwords(self):
-        source = (APP / "crud.py").read_text()
-        block = source[source.index('    previous_service_config = _ensure_dict(existing_device.service_config)'):
-                       source.index('    # Status\n', source.index('    previous_service_config = _ensure_dict(existing_device.service_config)'))]
-        import textwrap
         stored = {"password1": "caster-secret", "password2": "backup-secret", "mountpoint1": "TV869", "serverhost1": "caster", "server1_enabled": True}
-        context = {"existing_device": SimpleNamespace(service_config=stored, server_config_lock=None),
-                   "new_service_config": {"mountpoint1": "TV869", "server1_stream_active": True},
-                   "_ensure_dict": lambda value: value, "schemas": SimpleNamespace(preserve_service_passwords=preserve),
-                   "serial": "LP_E051D80E3511", "is_out_of_sync": False,
-                   "update_values": {}, "should_update": False}
-        exec(textwrap.dedent(block), context)
-        updated = context["update_values"]["service_config"]
+        updated_config, is_relay_device = crud._merge_device_service_config(
+            "LP_E051D80E3511", stored, {"mountpoint1": "TV869", "server1_stream_active": True}
+        )
+        updates = {}
+        crud._update_device_service_config(
+            SimpleNamespace(server_config_lock=None), stored, updated_config,
+            False, is_relay_device, updates,
+        )
+        updated = updates["service_config"]
         self.assertEqual(updated["password1"], "caster-secret")
         self.assertEqual(updated["password2"], "backup-secret")
         self.assertTrue(updated["server1_stream_active"])
