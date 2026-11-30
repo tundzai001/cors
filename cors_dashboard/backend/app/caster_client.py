@@ -74,7 +74,7 @@ class CasterClient:
                 remaining = deadline - asyncio.get_running_loop().time()
                 if remaining <= 0:
                     break
-                chunk = await asyncio.wait_for(reader.read(4096), timeout=timeout)
+                chunk = await asyncio.wait_for(reader.read(4096), timeout=min(timeout, remaining))
                 if not chunk:
                     break
                 chunks.append(chunk)
@@ -113,8 +113,11 @@ class CasterClient:
             if CLIENTTABLE_DEBUG:
                 logger.info(f"--- THỰC HIỆN KẾT NỐI ĐẾN {self.host}:{self.port} ---")
             reader, writer = await self._open_command_connection(deadline)
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise asyncio.TimeoutError()
             writer.write(command.encode('ascii', errors='ignore'))
-            await writer.drain()
+            await asyncio.wait_for(writer.drain(), timeout=remaining)
             if not await self._read_command_response(reader, command, deadline, chunks):
                 return ""
             return b"".join(chunks).decode('utf-8', errors='ignore')
@@ -128,7 +131,7 @@ class CasterClient:
             if writer:
                 writer.close()
                 try:
-                    await writer.wait_closed()
+                    await asyncio.wait_for(writer.wait_closed(), timeout=1.0)
                 except Exception:
                     pass
 

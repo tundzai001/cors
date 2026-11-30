@@ -52,3 +52,27 @@ class CasterReconnectTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await self.client._send_command('GET /status HTTP/1.0\r\n\r\n')
         self.writer.write.assert_not_called()
+
+    async def test_slow_response_respects_overall_deadline(self):
+        async def stalled_read(_size):
+            await asyncio.sleep(2)
+        reader = Mock(read=AsyncMock(side_effect=stalled_read))
+        deadline = asyncio.get_running_loop().time() + 0.05
+        chunks = []
+        await asyncio.wait_for(
+            self.client._read_command_response(reader, 'GET /sourcetable HTTP/1.0', deadline, chunks),
+            timeout=0.5,
+        )
+        self.assertEqual(chunks, [])
+
+    async def test_stalled_write_is_bounded_and_not_replayed(self):
+        async def stalled_drain():
+            await asyncio.sleep(2)
+        self.writer.drain.side_effect = stalled_drain
+        with patch('app.caster_client.MAX_RESPONSE_SECONDS', 0.05), \
+             patch('app.caster_client.asyncio.open_connection', AsyncMock(return_value=(self.reader, self.writer))) as connect:
+            result = await asyncio.wait_for(self.client._send_command('GET /status HTTP/1.0\r\n\r\n'), timeout=0.5)
+        self.assertEqual(result, '')
+        connect.assert_awaited_once()
+        self.writer.write.assert_called_once()
+        self.writer.close.assert_called_once()
