@@ -677,18 +677,18 @@ async def track_visitors_endpoint(websocket: WebSocket):
     if not await visitor_manager.connect(websocket, client_ip):
         return
 
-    await ui_manager.broadcast({
-        "type": "visitor_update",
-        "count": visitor_manager.get_count(),
-        "ips": list(visitor_manager.active_ips) # Gửi danh sách IP để Admin soi (tùy chọn)
-    })
-
     try:
+        await ui_manager.broadcast({
+            "type": "visitor_update",
+            "count": visitor_manager.get_count(),
+            "ips": list(visitor_manager.active_ips)
+        })
         while True:
             # Giữ kết nối sống, nhận ping pong
             await websocket.receive_text()
     except Exception:
-        # Khi ngắt kết nối
+        return
+    finally:
         visitor_manager.disconnect(websocket, client_ip)
         # 📢 Báo lại cho Admin khi có người thoát
         await ui_manager.broadcast({
