@@ -13,6 +13,15 @@ from app import models, zalo_assistant, zalo_bot_service as bots, zalo_routes
 
 
 class TwoBotTests(unittest.IsolatedAsyncioTestCase):
+    async def test_editor_loads_target_for_both_workflows(self):
+        service = bots.ZaloBotService("tb")
+        service._load_editor_context = AsyncMock()
+        update = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()))
+        for flow, step in (("config_set", "station"), ("rover_update", "username")):
+            state = {"flow": flow, "step": step, "data": {}}
+            self.assertTrue(await service._handle_config_editor(update, "key", state, "target"))
+            service._load_editor_context.assert_awaited_with(update, flow, "target", state)
+
     async def test_webhook_hydrates_own_password_workflow_before_logging(self):
         service = bots.ZaloBotService("tb")
         workflow = {"flow": "rover_create", "step": "password", "data": {}}
