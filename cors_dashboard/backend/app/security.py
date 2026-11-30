@@ -20,6 +20,9 @@ from . import models, crud
 from .database import settings
 
 logger = logging.getLogger(__name__)
+MAX_TRACKED_FINGERPRINTS = 10000
+MAX_TRACKED_LINKS = 64
+FINGERPRINT_RETENTION_SECONDS = 3600
 
 # ==============================================================================
 # === RATE LIMITER - ANTI-VPN DDOS                                 ===
@@ -54,7 +57,8 @@ class AdvancedRateLimiter:
             "ips": set(), 
             "ua": "Unknown", 
             "first_seen": int(time.time()), 
-            "recent_count": 0
+            "recent_count": 0,
+            "last_seen": int(time.time()),
         })
 
         # === ADAPTIVE BLOCKING ===
@@ -152,8 +156,9 @@ class AdvancedRateLimiter:
         self.global_request_rate.append(now)
         fingerprint = self._generate_fingerprint(request)
         fp_entry = self.fingerprint_history[fingerprint]
-        fp_entry["ips"].add(client_ip)
-        fp_entry["ua"] = request.headers.get("User-Agent", "Unknown")
+        self._add_tracking_link(fp_entry["ips"], client_ip)
+        fp_entry["ua"] = request.headers.get("User-Agent", "Unknown")[:100]
+        fp_entry["last_seen"] = now
         if now - fp_entry["first_seen"] > 3600:
             fp_entry["recent_count"] = 1
             fp_entry["first_seen"] = int(now)
@@ -272,13 +277,13 @@ class AdvancedRateLimiter:
         if settings.get('pattern_analysis_enabled', True):
             score += self._score_request_pattern(ip, request, now)
         self.suspicious_patterns[ip] = score
-        self.fingerprint_history[fingerprint]["ips"].add(ip)
+        self._add_tracking_link(self.fingerprint_history[fingerprint]["ips"], ip)
         self._record_traffic_tick(now)
         return score
 
     def _score_fingerprint_rotation(self, ip: str, fingerprint: str) -> int:
         score = 0
-        self.fingerprint_to_ips[fingerprint].add(ip)
+        self._add_tracking_link(self.fingerprint_to_ips[fingerprint], ip)
         unique_ip_count = len(self.fingerprint_to_ips[fingerprint])
         if unique_ip_count > self.MAX_IPS_PER_FINGERPRINT:
             score += 50
@@ -287,7 +292,11 @@ class AdvancedRateLimiter:
                 f"seen from {unique_ip_count} different IPs"
             )
 
-        self.ip_fingerprints[ip].add(fingerprint)
+        if ip not in self.fingerprint_to_ips[fingerprint]:
+            return score
+        if ip not in self.ip_fingerprints and len(self.ip_fingerprints) >= MAX_TRACKED_FINGERPRINTS:
+            self.ip_fingerprints.pop(next(iter(self.ip_fingerprints)))
+        self._add_tracking_link(self.ip_fingerprints[ip], fingerprint)
         fingerprint_count = len(self.ip_fingerprints[ip])
         if fingerprint_count > self.MAX_FINGERPRINTS_PER_IP:
             score += 25
@@ -331,6 +340,21 @@ class AdvancedRateLimiter:
     # ==========================================================================
     # === FINGERPRINTING                                                     ===
     # ==========================================================================
+
+    @staticmethod
+    def _add_tracking_link(values: set, value: str) -> None:
+        if len(values) < MAX_TRACKED_LINKS:
+            values.add(value)
+
+    def _forget_fingerprint(self, fingerprint: str) -> None:
+        history = self.fingerprint_history.pop(fingerprint, {})
+        ips = set(history.get("ips", ())) | self.fingerprint_to_ips.pop(fingerprint, set())
+        for ip in ips:
+            links = self.ip_fingerprints.get(ip)
+            if links is not None:
+                links.discard(fingerprint)
+                if not links:
+                    self.ip_fingerprints.pop(ip, None)
     
     def _generate_fingerprint(self, request: Request) -> str:
         ua = request.headers.get("User-Agent", "")
@@ -344,6 +368,8 @@ class AdvancedRateLimiter:
         
         # 🆕 Lưu metadata cho fingerprint để hiển thị trên UI
         if fp not in self.fingerprint_history:
+            if len(self.fingerprint_history) >= MAX_TRACKED_FINGERPRINTS:
+                self._forget_fingerprint(next(iter(self.fingerprint_history)))
             self.fingerprint_history[fp]["first_seen"] = int(time.time())
             self.fingerprint_history[fp]["ua"] = ua[:50] + "..." if len(ua) > 50 else ua
         
@@ -610,6 +636,13 @@ class AdvancedRateLimiter:
         for ip in stale_ips:
             self._clear_tracking(ip)
         
+        expired_fingerprints = [
+            fp for fp, data in self.fingerprint_history.items()
+            if data.get("last_seen", data.get("first_seen", 0)) < now - FINGERPRINT_RETENTION_SECONDS
+        ]
+        for fp in expired_fingerprints:
+            self._forget_fingerprint(fp)
+
         # Cleanup fingerprint tracking
         stale_fps = [
             fp for fp, ips in self.fingerprint_to_ips.items()
