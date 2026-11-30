@@ -284,6 +284,7 @@ os.makedirs(BASE_DIR, exist_ok=True)
 CONFIG_PATH = os.path.join(BASE_DIR, "agent_config.json")
 LICENSE_PATH = os.path.join(BASE_DIR, "license.key")
 PENDING_LICENSE_PATH = LICENSE_PATH + '.pending'
+COMMAND_REPLAY_CACHE_PATH = os.path.join(BASE_DIR, "command_replay_cache.json")
 LOCK_FILE_PATH = os.path.join(BASE_DIR, "agent.lock")
 REMOTE_LOCK_PATH = os.path.join(BASE_DIR, "remote.lock") 
 
@@ -357,10 +358,59 @@ active_websocket_connection = None
 control_plane_fail_open_event = threading.Event()
 is_remotely_locked = False 
 command_execution_lock = asyncio.Lock()
+MQTT_MAX_PENDING_COMMANDS = max(1, min(128, int(os.getenv("MQTT_MAX_PENDING_COMMANDS", "32"))))
+mqtt_command_pending_lock = threading.Lock()
+mqtt_command_pending_count = 0
+mqtt_command_queue_drops = 0
 initialization_complete = asyncio.Event()
 remote_unlock_event = asyncio.Event()
 last_command_result = {}
-seen_command_ids = OrderedDict()
+
+
+def _load_seen_command_ids():
+    try:
+        with open(COMMAND_REPLAY_CACHE_PATH, "r", encoding="utf-8") as cache_file:
+            entries = json.load(cache_file)
+    except FileNotFoundError:
+        return OrderedDict()
+    except (OSError, ValueError):
+        logging.warning("Command replay cache could not be read; starting with an empty cache")
+        return OrderedDict()
+
+    now = int(time.time())
+    loaded = OrderedDict()
+    if isinstance(entries, list):
+        for entry in entries[-2048:]:
+            if not isinstance(entry, list) or len(entry) != 2:
+                continue
+            command_id, expiry = entry
+            if not isinstance(command_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", command_id):
+                continue
+            try:
+                expiry = int(expiry)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if expiry >= now:
+                loaded[command_id] = expiry
+    return loaded
+
+
+def _persist_seen_command_ids():
+    payload = json.dumps(list(seen_command_ids.items()), separators=(",", ":"))
+    directory = os.path.dirname(COMMAND_REPLAY_CACHE_PATH)
+    fd, temporary_path = tempfile.mkstemp(prefix=".command-replay-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as cache_file:
+            cache_file.write(payload)
+            cache_file.flush()
+            os.fsync(cache_file.fileno())
+        os.replace(temporary_path, COMMAND_REPLAY_CACHE_PATH)
+    finally:
+        if os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+
+seen_command_ids = _load_seen_command_ids()
 transport_status = {
     "mqtt_connected": False,
     "websocket_connected": False,
@@ -6802,6 +6852,11 @@ async def _accept_command_envelope(command, source, command_id, data, agent, mqt
     for old_id, old_expiry in tuple(seen_command_ids.items()):
         if old_expiry < now:
             seen_command_ids.pop(old_id, None)
+    try:
+        await asyncio.to_thread(_persist_seen_command_ids)
+    except OSError as error:
+        logging.warning("Command replay cache could not be persisted (%s)", type(error).__name__)
+        return False
     return True
 
 
@@ -6955,14 +7010,20 @@ def _mqtt_on_subscribe(client, userdata, mid, granted_qos, properties=None):
 
 
 def _mqtt_command_done(future):
+    global mqtt_command_pending_count
     try:
         future.result()
     except Exception as error:
         logging.exception(f"Process command failed: {error}", exc_info=True)
+    finally:
+        with mqtt_command_pending_lock:
+            mqtt_command_pending_count = max(0, mqtt_command_pending_count - 1)
 
 
 def _mqtt_message_callback(loop, command_topics, control_ack_topic):
     def on_message(client, userdata, message):
+        global mqtt_command_pending_count, mqtt_command_queue_drops
+        reserved = False
         try:
             data = json.loads(message.payload.decode())
             if message.topic == control_ack_topic and data.get("type") == "control_plane_ack":
@@ -6974,13 +7035,30 @@ def _mqtt_message_callback(loop, command_topics, control_ack_topic):
                 return
             if message.topic not in command_topics or bool(getattr(message, "retain", False)):
                 return
+            with mqtt_command_pending_lock:
+                if mqtt_command_pending_count >= MQTT_MAX_PENDING_COMMANDS:
+                    mqtt_command_queue_drops += 1
+                    return
+                mqtt_command_pending_count += 1
+                reserved = True
             logging.info(f"MQTT command received topic='{message.topic}' bytes={len(message.payload)}")
-            future = asyncio.run_coroutine_threadsafe(
-                process_command('mqtt', data, userdata["agent"], userdata["gnss_reader"], client),
-                loop
+            command_coro = process_command(
+                'mqtt', data, userdata["agent"], userdata["gnss_reader"], client
             )
+            try:
+                future = asyncio.run_coroutine_threadsafe(command_coro, loop)
+            except RuntimeError:
+                command_coro.close()
+                with mqtt_command_pending_lock:
+                    mqtt_command_pending_count = max(0, mqtt_command_pending_count - 1)
+                reserved = False
+                return
             future.add_done_callback(_mqtt_command_done)
+            reserved = False
         except Exception as error:
+            if reserved:
+                with mqtt_command_pending_lock:
+                    mqtt_command_pending_count = max(0, mqtt_command_pending_count - 1)
             logging.exception(f"Error processing MQTT message: {error}")
     return on_message
 

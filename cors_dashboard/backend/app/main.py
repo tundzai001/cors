@@ -671,6 +671,33 @@ async def send_command_to_pi(serial: str, command: dict) -> dict:
 # --- CASTER CLIENT FACTORY ---
 
 # === 🆕 WEBSOCKET THEO DÕI KHÁCH TRUY CẬP (PUBLIC) ===
+VISITOR_UPDATE_INTERVAL_SECONDS = 1.0
+_last_visitor_update_at = 0.0
+_visitor_update_task: asyncio.Task | None = None
+
+
+async def _send_visitor_update():
+    global _last_visitor_update_at, _visitor_update_task
+    loop = asyncio.get_running_loop()
+    delay = _last_visitor_update_at + VISITOR_UPDATE_INTERVAL_SECONDS - loop.time()
+    if delay > 0:
+        await asyncio.sleep(delay)
+    _last_visitor_update_at = loop.time()
+    try:
+        await ui_manager.broadcast({
+            "type": "visitor_update",
+            "count": visitor_manager.get_count(),
+        })
+    finally:
+        _visitor_update_task = None
+
+
+def _schedule_visitor_update():
+    global _visitor_update_task
+    if _visitor_update_task is None or _visitor_update_task.done():
+        _visitor_update_task = asyncio.create_task(_send_visitor_update())
+
+
 @app.websocket("/ws/track-visitors")
 async def track_visitors_endpoint(websocket: WebSocket):
     client_ip = websocket.client.host
@@ -678,11 +705,7 @@ async def track_visitors_endpoint(websocket: WebSocket):
         return
 
     try:
-        await ui_manager.broadcast({
-            "type": "visitor_update",
-            "count": visitor_manager.get_count(),
-            "ips": list(visitor_manager.active_ips)
-        })
+        _schedule_visitor_update()
         while True:
             # Giữ kết nối sống, nhận ping pong
             await websocket.receive_text()
@@ -690,12 +713,7 @@ async def track_visitors_endpoint(websocket: WebSocket):
         return
     finally:
         visitor_manager.disconnect(websocket, client_ip)
-        # 📢 Báo lại cho Admin khi có người thoát
-        await ui_manager.broadcast({
-            "type": "visitor_update",
-            "count": visitor_manager.get_count(),
-            "ips": list(visitor_manager.active_ips)
-        })
+        _schedule_visitor_update()
 
 # === AUTHENTICATION ===
 from .auth_routes import login_router

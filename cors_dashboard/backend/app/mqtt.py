@@ -71,6 +71,8 @@ DEVICE_METADATA_CACHE_TTL_SECONDS = max(
     float(os.getenv("DEVICE_METADATA_CACHE_TTL_SECONDS", "60")),
 )
 RTCM_SATELLITE_CACHE_TTL_MS = 10_000
+RTCM_MAX_SATELLITES_PER_UPDATE = 64
+RTCM_MAX_CACHED_SATELLITES_PER_SERIAL = 256
 NMEA_PARSER_CACHE_MAXSIZE = 2048
 nmea_parser_cache: OrderedDict[str, NMEAParser] = OrderedDict()
 
@@ -251,11 +253,16 @@ def _cache_rtcm_signal_snapshot(serial: str, decoded: dict) -> None:
     raw_satellites = decoded.get("satellites") or []
     if isinstance(raw_satellites, dict):
         raw_satellites = list(raw_satellites.values())
+    if not isinstance(raw_satellites, (list, tuple)):
+        raw_satellites = []
+    raw_satellites = raw_satellites[:RTCM_MAX_SATELLITES_PER_UPDATE]
     for index, item in enumerate(raw_satellites):
         entry = _normalize_rtcm_satellite(item, index, now_ms)
         if entry:
             key, satellite = entry
             satellite_map[key] = satellite
+    while len(satellite_map) > RTCM_MAX_CACHED_SATELLITES_PER_SERIAL:
+        satellite_map.pop(next(iter(satellite_map)))
     _prune_rtcm_satellite_cache(satellite_map, now_ms)
     fresh_satellites = list(satellite_map.values())
     live["rtcm_signal_data"] = {
@@ -821,6 +828,12 @@ async def _handle_raw_data_message(serial, payload):
         try:
             data = json.loads(payload.decode("ascii"))
             if data.get("type") == "rtcm_skyview_calculated":
+                satellites = data.get("satellites") or []
+                if isinstance(satellites, dict):
+                    satellites = list(satellites.values())
+                if not isinstance(satellites, (list, tuple)):
+                    satellites = []
+                data = {**data, "satellites": list(satellites[:RTCM_MAX_SATELLITES_PER_UPDATE])}
                 _cache_rtcm_signal_snapshot(serial, data)
                 if _expects_nmea_skyview(serial):
                     data = {**data, "satellites": []}

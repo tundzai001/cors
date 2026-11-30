@@ -921,11 +921,16 @@ def _prune_rtcm_satellites(satellite_map, now_ms):
 def _update_rtcm_satellite_map(satellite_map, satellites, now_ms):
     if isinstance(satellites, dict):
         satellites = list(satellites.values())
+    if not isinstance(satellites, (list, tuple)):
+        satellites = []
+    satellites = satellites[:mqtt_handler.RTCM_MAX_SATELLITES_PER_UPDATE]
     for index, item in enumerate(satellites):
         normalized = _normalize_rtcm_satellite(item, now_ms, index)
         if normalized:
             key, satellite = normalized
             satellite_map[key] = satellite
+    while len(satellite_map) > mqtt_handler.RTCM_MAX_CACHED_SATELLITES_PER_SERIAL:
+        satellite_map.pop(next(iter(satellite_map)))
     _prune_rtcm_satellites(satellite_map, now_ms)
 
 
@@ -933,6 +938,15 @@ async def _process_rtcm_signal_update(serial, payload):
     decoded_data = _parse_rtcm_signal_payload(payload)
     if decoded_data is None:
         return
+    satellites = decoded_data.get("satellites") or []
+    if isinstance(satellites, dict):
+        satellites = list(satellites.values())
+    if not isinstance(satellites, (list, tuple)):
+        satellites = []
+    decoded_data = {
+        **decoded_data,
+        "satellites": list(satellites[:mqtt_handler.RTCM_MAX_SATELLITES_PER_UPDATE]),
+    }
     now_ms = int(time.time() * 1000)
     live = latest_device_telemetry_cache.setdefault(str(serial), {})
     satellite_map = live.setdefault("rtcm_satellites", {})

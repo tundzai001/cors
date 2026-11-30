@@ -879,10 +879,10 @@ const AllStationsMap = memo(function AllStationsMap({ devices, currentUser }) {
                     const lon = Number.parseFloat(coords.lon);
                     bounds.push([lat, lon]);
 
-                    const displayName = device.name || 'Unknown Device';
+                    const displayName = escapeHtmlReact(device.name || 'Unknown Device');
                     const mapEffectiveStatus = getMapEffectiveStatus(device);
                     const isAdmin = currentUser?.role === 'admin';
-                    const serialHtml = isAdmin ? `<small>${device.serial}</small>` : '';
+                    const serialHtml = isAdmin ? `<small>${escapeHtmlReact(device.serial)}</small>` : '';
 
                     const popupContent = `
                         <div style="color: #333; min-width: 180px;">

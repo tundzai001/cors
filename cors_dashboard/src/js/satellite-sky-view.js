@@ -57,7 +57,7 @@ function getNormalizedPrn(sat) {
     // Handle string PRNs from RTCM decoder (e.g. "G01", "R07", "E12", "C14")
     const match = /^[A-Z]?(\d+)$/.exec(prnStr);
     const prn = match ? Number(match[1]) : Number(prnRaw);
-    if (Number.isNaN(prn)) return prnStr; // fallback to raw string
+    if (!Number.isFinite(prn)) return '—';
     const sys = getSatelliteSystem(sat);
     if (sys === 'ru' && prn >= 65 && prn <= 96) return String(prn - 64);
     if (sys === 'eu' && prn >= 301 && prn <= 336) return String(prn - 300);

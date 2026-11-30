@@ -104,9 +104,6 @@ def _device_response_list(devices: list[models.Device], current_user: models.Use
         return devices
     items = []
     for device in devices:
-        if current_user.role == auth.Role.COORDINATOR and device.user_id == current_user.id:
-            items.append(device)
-            continue
         item = schemas.Device.from_orm(device).model_dump()
         for key in ("base_config", "service_config", "system_info"):
             item[key] = schemas.redact_config_secrets(item.get(key))
