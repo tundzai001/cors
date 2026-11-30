@@ -465,14 +465,15 @@ app.include_router(seo_router)
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """
-    Xử lý lỗi 422 validation từ Pydantic và log ra chi tiết lỗi để debug.
-    """
-    exc_str = f"{exc}".replace("\n", " ").replace("   ", " ")
-    logging.error(f"❌ Validation Error: {exc_str} | Payload: {await request.body()}")
+    """Return field locations without recording potentially sensitive input."""
+    errors = exc.errors()
+    logging.warning("Request validation failed (%s error(s))", len(errors))
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": exc.errors(), "body": str(exc.body)},
+        content={"detail": [
+            {"type": error.get("type", "value_error"), "loc": error.get("loc", ()), "msg": "Invalid input"}
+            for error in errors
+        ]},
     )
 
 app.add_middleware(SecurityGateMiddleware) # SECURITY FIRST
