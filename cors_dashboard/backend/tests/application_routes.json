@@ -146,6 +146,22 @@
     },
     {
       "type": "APIRoute",
+      "path": "/api/devices/{serial}/rotate-token",
+      "methods": [
+        "GET"
+      ],
+      "name": "get_device_token_rotation"
+    },
+    {
+      "type": "APIRoute",
+      "path": "/api/devices/{serial}/rotate-token",
+      "methods": [
+        "POST"
+      ],
+      "name": "rotate_device_token"
+    },
+    {
+      "type": "APIRoute",
       "path": "/api/devices/{serial}/auto-deploy-token",
       "methods": [
         "POST"
@@ -266,6 +282,14 @@
     },
     {
       "type": "APIRoute",
+      "path": "/api/ntrip/fixed-sources",
+      "methods": [
+        "GET"
+      ],
+      "name": "ntrip_fixed_sources"
+    },
+    {
+      "type": "APIRoute",
       "path": "/api/ntrip/wake-station",
       "methods": [
         "GET"
@@ -325,6 +349,14 @@
         "POST"
       ],
       "name": "login"
+    },
+    {
+      "type": "APIRoute",
+      "path": "/api/auth/logout",
+      "methods": [
+        "POST"
+      ],
+      "name": "logout"
     },
     {
       "type": "APIRoute",

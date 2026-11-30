@@ -1,12 +1,25 @@
 import asyncio
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from app.websocket import VisitorManager
 
 
 class VisitorConnectionLimitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cancelled_visitor_releases_capacity_after_accept(self):
+        from app import main
+        manager = VisitorManager(max_connections=1, max_per_ip=1)
+        socket = SimpleNamespace(client=SimpleNamespace(host='192.0.2.1'),
+                                 accept=AsyncMock(), close=AsyncMock(), receive_text=AsyncMock())
+        broadcaster = SimpleNamespace(broadcast=AsyncMock(side_effect=[asyncio.CancelledError(), None]))
+        with patch.object(main, 'visitor_manager', manager), patch.object(main, 'ui_manager', broadcaster):
+            with self.assertRaises(asyncio.CancelledError):
+                await main.track_visitors_endpoint(socket)
+        self.assertEqual(manager.get_count(), 0)
+        self.assertEqual(manager.active_sockets, [])
+        self.assertEqual(manager.pending_connections, 0)
+
     async def test_pending_accepts_are_counted_and_cancelled_slots_release(self):
         manager = VisitorManager(max_connections=2, max_per_ip=1)
         started = asyncio.Event()
