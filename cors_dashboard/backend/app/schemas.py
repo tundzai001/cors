@@ -15,7 +15,10 @@ def redact_config_secrets(value: Any) -> Any:
         for key, item in value.items():
             normalized = str(key).strip().lower().replace("-", "_").replace(" ", "_")
             compact = normalized.replace("_", "")
-            unnumbered = re.sub(r"\d+$", "", compact)
+            end = len(compact)
+            while end and compact[end - 1].isdecimal():
+                end -= 1
+            unnumbered = compact[:end]
             sensitive = (
                 unnumbered in {"password", "passwd", "pass", "pwd", "mk", "user", "username", "auth", "authorization", "clientid", "apikey"}
                 or any(part in compact for part in ("password", "passwd", "secret", "token", "apikey"))
@@ -101,7 +104,10 @@ def strip_status_config_secrets(value: Any) -> Any:
         for key, item in value.items():
             normalized = str(key).strip().lower().replace("-", "_").replace(" ", "_")
             compact = normalized.replace("_", "")
-            unnumbered = re.sub(r"\d+$", "", compact)
+            end = len(compact)
+            while end and compact[end - 1].isdecimal():
+                end -= 1
+            unnumbered = compact[:end]
             secret = (
                 any(part in compact for part in ("password", "passwd", "secret", "token", "apikey"))
                 or unnumbered in {"pass", "pwd", "mk"}
