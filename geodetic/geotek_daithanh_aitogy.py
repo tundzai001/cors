@@ -399,13 +399,13 @@ def _split_ntrip_header(header_data):
 
 
 def read_http_header(sock, timeout=5):
-    sock.settimeout(timeout)
     header_data = b""
-    start_time = time.time()
+    deadline = time.monotonic() + timeout
     while True:
-        if time.time() - start_time > timeout:
-            preview = header_data[:160].decode(errors="ignore")
-            raise TimeoutError(f"NTRIP header timeout: {preview!r}")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("NTRIP header timeout")
+        sock.settimeout(remaining)
         try:
             chunk = sock.recv(1024)
             if not chunk:
@@ -413,7 +413,12 @@ def read_http_header(sock, timeout=5):
             header_data += chunk
             split_header = _split_ntrip_header(header_data)
             if split_header is not None:
+                if len(split_header[0]) > 16 * 1024:
+                    raise ConnectionError("NTRIP header exceeds 16 KiB")
+                sock.settimeout(timeout)
                 return split_header
+            if len(header_data) > 16 * 1024:
+                raise ConnectionError("NTRIP header exceeds 16 KiB")
         except socket.timeout:
             raise TimeoutError("Socket timeout")
 
