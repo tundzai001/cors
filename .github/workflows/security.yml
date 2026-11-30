@@ -73,6 +73,7 @@ jobs:
           python -m unittest discover -s geodetic/tests -p test_protocol_compatibility.py
           python -m unittest discover -s geodetic/tests -p test_mqtt_credentials_probe.py
           python -m unittest discover -s geodetic/tests -p test_ntrip_header_limits.py
+          cd cors_dashboard/backend && python -m unittest tests.test_ntrip_control_legacy_peer
       - name: Run backend regression tests with coverage
         working-directory: cors_dashboard/backend
         env:
