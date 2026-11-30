@@ -454,6 +454,19 @@ class RoverAccountResponse(RoverAccountBase):
     
     class Config: from_attributes = True
 
+
+def rover_account_for_user(rover, user) -> dict:
+    result = RoverAccountResponse.model_validate(rover).model_dump()
+    if str(getattr(user, "role", "")).lower() == "viewer":
+        result["password"] = ""
+    return result
+
+
+def rover_result_for_user(rover, user):
+    if str(getattr(user, "role", "")).lower() == "viewer":
+        return rover_account_for_user(rover, user)
+    return rover
+
 class RoverMultiCreate(BaseModel):
     username: str
     password: str
