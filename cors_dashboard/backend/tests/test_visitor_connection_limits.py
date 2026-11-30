@@ -11,9 +11,11 @@ class VisitorConnectionLimitTests(unittest.IsolatedAsyncioTestCase):
         from app import main
         manager = VisitorManager(max_connections=1, max_per_ip=1)
         socket = SimpleNamespace(client=SimpleNamespace(host='192.0.2.1'),
-                                 accept=AsyncMock(), close=AsyncMock(), receive_text=AsyncMock())
-        broadcaster = SimpleNamespace(broadcast=AsyncMock(side_effect=[asyncio.CancelledError(), None]))
-        with patch.object(main, 'visitor_manager', manager), patch.object(main, 'ui_manager', broadcaster):
+                                 accept=AsyncMock(), close=AsyncMock(),
+                                 receive_text=AsyncMock(side_effect=asyncio.CancelledError()))
+        with patch.object(main, 'visitor_manager', manager), \
+             patch.object(main, '_schedule_visitor_update'), \
+             patch.object(main, 'ui_manager', SimpleNamespace(broadcast=AsyncMock())):
             with self.assertRaises(asyncio.CancelledError):
                 await main.track_visitors_endpoint(socket)
         self.assertEqual(manager.get_count(), 0)
