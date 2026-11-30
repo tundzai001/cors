@@ -94,6 +94,7 @@ JSON_NAV_SYSTEM_CODES = {
     "beidou": "C", "cn": "C", "c": "C",
     "qzss": "J", "jp": "J", "j": "J",
 }
+JSON_MSM_SYSTEM_CODES = {"G": "us", "R": "ru", "E": "eu", "C": "cn", "J": "jp"}
 
 
 def _message_type_info(message_type: int) -> tuple[MsmTypeInfo, int] | None:
@@ -578,21 +579,16 @@ class RTCMSignalDecoder:
         with self._lock:
             return self._decode_json_unlocked(serial, data)
 
-    def _json_satellite_geometry(self, serial, system_code, prn, now_ms, now_s, base_pos):
+    def _json_satellite_geometry(self, serial, system_code, prn, now_s):
         satellite_id = f"RTCM:{system_code}:{prn}"
-        cached = self._azel_cache[serial].get(satellite_id)
-        if cached and now_s - cached[0] < 10.0:
-            return cached[1], cached[2], True
-        if not base_pos:
-            return 0.0, 0.0, False
-        satellite_pos = self._satpos(system_code, prn, now_ms)
-        if not satellite_pos:
-            return 0.0, 0.0, False
-        azimuth, elevation = self._satazel(satellite_pos, base_pos)
-        self._azel_cache[serial][satellite_id] = (now_s, azimuth, elevation)
-        return azimuth, elevation, True
+        msm_id = f"RTCM:{JSON_MSM_SYSTEM_CODES[system_code]}:{prn}"
+        for key in (satellite_id, msm_id):
+            cached = self._azel_cache[serial].get(key)
+            if cached and 0 <= now_s - cached[0] < 10.0:
+                return cached[1], cached[2], True
+        return 0.0, 0.0, False
 
-    def _decode_json_satellite(self, serial, system_code, satellite, now_ms, now_s, base_pos):
+    def _decode_json_satellite(self, serial, system_code, satellite, now_ms, now_s):
         if not isinstance(satellite, dict):
             return None
         try:
@@ -606,7 +602,7 @@ class RTCMSignalDecoder:
         if not valid_prn or not math.isfinite(snr) or not 0 <= snr <= 99:
             return None
         azimuth, elevation, has_geometry = self._json_satellite_geometry(
-            serial, system_code, prn, now_ms, now_s, base_pos
+            serial, system_code, prn, now_s
         )
         return {
             "id": f"RTCM:{system_code}:{prn}",
@@ -634,14 +630,13 @@ class RTCMSignalDecoder:
         sys_code = JSON_NAV_SYSTEM_CODES.get(str(nav_system or "").strip().lower())
         if not sys_code:
             return None
-        now_ms = int(time.time() * 1000)
-        now_s = now_ms / 1000.0
-        base_pos = self._base_positions.get(serial)
+        now_s = time.time()
+        now_ms = int(now_s * 1000)
         if serial not in self._azel_cache:
             self._azel_cache[serial] = {}
         satellites_out = []
         for sat in sats_in[:64]:
-            decoded = self._decode_json_satellite(serial, sys_code, sat, now_ms, now_s, base_pos)
+            decoded = self._decode_json_satellite(serial, sys_code, sat, now_ms, now_s)
             if decoded is not None:
                 satellites_out.append(decoded)
         self._prune_satellite_caches(serial)
