@@ -108,7 +108,7 @@ jobs:
         run: |
           PYTHONPATH=geodetic/tests python -m coverage run --data-file=/tmp/agent.coverage --source=geodetic -m unittest \
             test_control_plane_failover test_interference_config test_mqtt_credentials_probe \
-            test_ntrip_header_limits test_prefix7_decoder test_protocol_compatibility test_scoped_device_lock
+            test_gnss_security test_ntrip_header_limits test_prefix7_decoder test_protocol_compatibility test_scoped_device_lock
           python -m coverage xml --data-file=/tmp/agent.coverage \
             --include='geodetic/agent_universal.py,geodetic/geotek_daithanh_aitogy.py' \
             -o geodetic/coverage.xml
