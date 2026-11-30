@@ -3,6 +3,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
+from fastapi import HTTPException
+
 from app import auth, caster_routes, models, rover_accounts_routes, schemas
 from app.routers import devices
 
@@ -19,6 +21,15 @@ class RoverPasswordVisibilityTests(unittest.IsolatedAsyncioTestCase):
         )
         self.viewer = SimpleNamespace(role=auth.Role.VIEWER)
         self.admin = SimpleNamespace(role=auth.Role.ADMIN)
+        self.coordinator_view = SimpleNamespace(
+            role=auth.Role.COORDINATOR, can_view_rovers=True, can_create_rovers=False
+        )
+        self.coordinator_create = SimpleNamespace(
+            role=auth.Role.COORDINATOR, can_view_rovers=False, can_create_rovers=True
+        )
+        self.coordinator_neither = SimpleNamespace(
+            role=auth.Role.COORDINATOR, can_view_rovers=False, can_create_rovers=False
+        )
 
     async def test_database_rover_lists_hide_password_for_viewer(self):
         self.assertEqual(devices._rover_response_list([self.rover], self.viewer)[0]['password'], '')
@@ -44,9 +55,28 @@ class RoverPasswordVisibilityTests(unittest.IsolatedAsyncioTestCase):
              patch.object(caster_routes, 'device_session_scope', session):
             viewer_result = await caster_routes.get_caster_users(object(), object(), self.viewer)
             admin_result = await caster_routes.get_caster_users(object(), object(), self.admin)
+            view_result = await caster_routes.get_caster_users(object(), object(), self.coordinator_view)
+            create_result = await caster_routes.get_caster_users(object(), object(), self.coordinator_create)
         self.assertEqual(viewer_result.items[0].password, '')
         self.assertEqual(admin_result.items[0].password, 'secret')
+        self.assertEqual(view_result.items[0].password, 'secret')
+        self.assertEqual(create_result.items[0].password, 'secret')
         self.assertEqual(user['password'], 'secret')
+
+    def test_coordinator_password_visibility_follows_rover_capabilities(self):
+        for coordinator in (self.coordinator_view, self.coordinator_create):
+            with self.subTest(coordinator=coordinator):
+                self.assertEqual(
+                    schemas.rover_account_for_user(self.rover, coordinator)['password'], 'secret'
+                )
+                self.assertIs(schemas.rover_result_for_user(self.rover, coordinator), self.rover)
+                self.assertIs(caster_routes._require_caster_user_access(coordinator), coordinator)
+
+        self.assertEqual(schemas.rover_account_for_user(self.rover, self.coordinator_neither)['password'], '')
+        self.assertIsInstance(schemas.rover_result_for_user(self.rover, self.coordinator_neither), dict)
+        with self.assertRaises(HTTPException) as error:
+            caster_routes._require_caster_user_access(self.coordinator_neither)
+        self.assertEqual(getattr(error.exception, 'status_code', None), 403)
 
     def test_mutation_response_redacts_without_changing_stored_password(self):
         response = schemas.rover_result_for_user(self.rover, self.viewer)
