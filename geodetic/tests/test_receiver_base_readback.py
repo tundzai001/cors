@@ -8,6 +8,7 @@ import logging
 import math
 import statistics
 import sqlite3
+from dataclasses import dataclass
 from collections import deque
 from pathlib import Path
 from queue import Queue, Empty, Full
@@ -19,6 +20,7 @@ import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock
+from agent_test_support import load_agent
 
 SOURCE = Path(__file__).resolve().parents[1] / 'agent_universal.py'
 NAMES = {'_ubx_security_payload', '_ubx_cfg_values', '_ubx_tmode_fields', '_read_ublox_tmode', '_query_ubx_serial', '_ubx_valset_values', '_verify_ublox_values', 'GNSSReader', '_ubx_packet', '_ecef_to_llh_rad', '_base_ubx_payload',
@@ -32,11 +34,10 @@ NAMES = {'_ubx_security_payload', '_ubx_cfg_values', '_ubx_tmode_fields', '_read
 def load():
     scope = dict(asyncio=asyncio, threading=threading, Queue=Queue, Empty=Empty, Full=Full,
                  time=time, logging=logging, math=math, struct=struct, re=re, copy=copy, base64=base64, statistics=statistics, sqlite3=sqlite3, deque=deque,
+                 dataclass=dataclass,
                  PARSER_DEBUG_ENABLED=False, PARSER_DEBUG_INTERVAL_SECONDS=30,
                  dispatch_rtcm_data=Mock(), dispatch_nmea_data=Mock())
-    nodes = [n for n in ast.parse(SOURCE.read_text()).body if getattr(n, 'name', None) in NAMES]
-    assert len(nodes) == len(NAMES)
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), 'exec'), scope)
+    load_agent(NAMES, scope, SOURCE)
     scope['AUTOMATIC_RF_MONITOR'] = scope['GnssRfMonitor']()
     return scope
 

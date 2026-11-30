@@ -43,3 +43,4 @@ license*.key
 python_zalo_bot-0.1.9/
 /cors_dashboard/backend/.coverage
 /cors_dashboard/backend/coverage.xml
+/geodetic/coverage.xml

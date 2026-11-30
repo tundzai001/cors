@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock
 from test_receiver_base_readback import load, unicore, SOURCE
+from agent_test_support import load_agent
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('verification_builder', ROOT / 'cors_dashboard/backend/app/command_builder.py')
@@ -22,9 +23,8 @@ class ConfigurationVerificationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.s = load()
         names = {'_gnss_verification_expected', '_parse_unicore_loglist', '_verify_unicore_configuration', 'verify_receiver_configuration'}
-        nodes = [node for node in ast.parse(SOURCE.read_text()).body if getattr(node, 'name', None) in names]
         self.s['base64'] = base64
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), 'exec'), self.s)
+        load_agent(names, self.s, SOURCE)
         self.config = {'base_setup_method': 'FIXED_LLA', 'coords': {'lat': '21.123456789', 'lon': '105.123456789', 'alt': '30'},
                        'accuracy': '0.01', 'altitude_reference': 'ELLIPSOID',
                        'gnss_options': {'ports': ['UART1', 'UART2', 'USB'], 'output_mode': 'rtcm_only', 'msm_level': 'both'}}

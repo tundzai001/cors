@@ -18,17 +18,14 @@ import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock
+from agent_test_support import load_agent
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENT = ROOT / 'geodetic/agent_universal.py'
 
 
 def load(names, scope):
-    nodes = [node for node in ast.parse(AGENT.read_text()).body
-             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name in names]
-    assert len(nodes) == len(names)
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(AGENT), 'exec'), scope)
-    return scope
+    return load_agent(names, scope, AGENT)
 
 
 async def yield_only(seconds):

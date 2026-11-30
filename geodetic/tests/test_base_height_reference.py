@@ -9,6 +9,7 @@ import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
+from agent_test_support import load_agent
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('height_command_builder', ROOT / 'cors_dashboard/backend/app/command_builder.py')
@@ -19,12 +20,8 @@ spec.loader.exec_module(builder)
 def relay_scope():
     names = {'_first_value', '_as_float', '_as_int', '_extract_remote_payload',
              'build_lte_unicore_commands', '_mqtt_source_persistable_config', 'normalize_lte_gnss_options'}
-    nodes = [n for n in ast.parse((ROOT / 'geodetic/geotek_daithanh_aitogy.py').read_text()).body
-             if isinstance(n, ast.FunctionDef) and n.name in names
-             or isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'MQTT_SOURCE_CONFIG_FIELDS' for t in n.targets)]
     scope = {'re': re, 'logging': logging}
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), 'relay', 'exec'), scope)
-    return scope
+    return load_agent(names, scope, ROOT / 'geodetic/geotek_daithanh_aitogy.py')
 
 
 class BaseHeightTests(unittest.TestCase):

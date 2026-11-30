@@ -9,6 +9,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
+from agent_test_support import load_agent
 
 
 class MachineSerialTests(unittest.TestCase):
@@ -25,7 +26,7 @@ class MachineSerialTests(unittest.TestCase):
 
         scope = dict(os=os, re=re, logging=logging, uuid=uuid, BASE_DIR=directory,
                      IS_WINDOWS=False, IS_RASPBERRY_PI=True, open=read_file)
-        exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), 'exec'), scope)
+        load_agent({'get_machine_serial'}, scope, source)
         return scope['get_machine_serial'], uuid
 
     def test_linux_fallback_id_survives_agent_restart(self):
