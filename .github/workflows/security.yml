@@ -93,6 +93,14 @@ jobs:
             tests.test_coordinates tests.test_satellites tests.test_rtcm_json_skyview tests.test_ionosphere tests.test_fixed_coordinate_precision \
             tests.test_reference_network tests.test_rtcm_stream_state tests.test_status_reconciler tests.test_multiple_caster_schema
           python -m coverage xml -o coverage.xml
+      - name: Run agent regression tests with coverage
+        run: |
+          PYTHONPATH=geodetic/tests python -m coverage run --data-file=/tmp/agent.coverage --source=geodetic -m unittest \
+            test_control_plane_failover test_interference_config test_mqtt_credentials_probe \
+            test_ntrip_header_limits test_prefix7_decoder test_protocol_compatibility test_scoped_device_lock
+          python -m coverage xml --data-file=/tmp/agent.coverage \
+            --include='geodetic/agent_universal.py,geodetic/geotek_daithanh_aitogy.py' \
+            -o geodetic/coverage.xml
       - name: Install PlatformIO
         run: |
           python -m venv /tmp/platformio
