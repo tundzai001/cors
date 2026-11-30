@@ -15,11 +15,12 @@ def redact_config_secrets(value: Any) -> Any:
         for key, item in value.items():
             normalized = str(key).strip().lower().replace("-", "_").replace(" ", "_")
             compact = normalized.replace("_", "")
+            unnumbered = re.sub(r"\d+$", "", compact)
             sensitive = (
-                compact in {"password", "passwd", "pass", "user", "username", "auth", "authorization", "clientid", "apikey"}
+                unnumbered in {"password", "passwd", "pass", "pwd", "mk", "user", "username", "auth", "authorization", "clientid", "apikey"}
                 or any(part in compact for part in ("password", "passwd", "secret", "token", "apikey"))
-                or (compact.endswith("pass") and not compact.endswith("bypass"))
-                or compact.endswith(("username", "user"))
+                or (unnumbered.endswith("pass") and not unnumbered.endswith("bypass"))
+                or unnumbered.endswith(("username", "user"))
             )
             redacted[key] = None if sensitive else redact_config_secrets(item)
         return redacted
@@ -100,10 +101,11 @@ def strip_status_config_secrets(value: Any) -> Any:
         for key, item in value.items():
             normalized = str(key).strip().lower().replace("-", "_").replace(" ", "_")
             compact = normalized.replace("_", "")
+            unnumbered = re.sub(r"\d+$", "", compact)
             secret = (
                 any(part in compact for part in ("password", "passwd", "secret", "token", "apikey"))
-                or compact == "pass"
-                or (compact.endswith("pass") and not compact.endswith("bypass"))
+                or unnumbered in {"pass", "pwd", "mk"}
+                or (unnumbered.endswith("pass") and not unnumbered.endswith("bypass"))
             )
             if not secret:
                 safe[key] = strip_status_config_secrets(item)

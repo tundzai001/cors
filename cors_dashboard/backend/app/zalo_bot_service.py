@@ -218,7 +218,7 @@ class ZaloBotService(
                 continue
             name = key[0].lower()
             if not (any(part in name for part in ("password", "secret", "token"))
-                    or name.endswith(("passwd", "pass", "mk"))):
+                    or re.search(r"(?:passwd|pass|pwd|mk)\d*$", name)):
                 continue
             value = value_pattern.match(text, key.end())
             if value:
@@ -235,7 +235,7 @@ class ZaloBotService(
             key_text = str(key)
             key_lower = key_text.lower()
             if (any(part in key_lower for part in ("token", "secret", "authorization", "password"))
-                    or re.fullmatch(r"(?:pass|passwd|mk)\d*", key_lower)):
+                    or re.search(r"(?:pass|passwd|pwd|mk)\d*$", key_lower)):
                 safe[key_text] = REDACTED_VALUE
             elif key_lower in {"text", "content", "message_text"} and isinstance(item, str):
                 safe[key_text] = ZaloBotService._redact_command_secret(item)

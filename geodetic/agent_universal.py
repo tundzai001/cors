@@ -1954,7 +1954,10 @@ def _status_safe_config(value):
         safe = {}
         for key, item in value.items():
             normalized = str(key).strip().lower().replace("-", "_")
-            if any(marker in normalized for marker in ("password", "passwd", "secret", "token")) or normalized.endswith(("_pass", "pass")):
+            unnumbered = re.sub(r"\d+$", "", normalized)
+            if (any(marker in normalized for marker in ("password", "passwd", "secret", "token", "apikey"))
+                    or unnumbered in {"pass", "pwd", "mk"}
+                    or unnumbered.endswith("pass")):
                 continue
             safe[key] = _status_safe_config(item)
         return safe
