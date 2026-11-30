@@ -1,5 +1,6 @@
 import unittest
 import json
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 from fastapi.exceptions import RequestValidationError
@@ -45,6 +46,18 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_redis_rate_limit_uses_single_atomic_operation(self):
+        from app.redis_client import RedisClient
+        redis = AsyncMock()
+        redis.eval.side_effect = range(1, 12)
+        client = RedisClient()
+        client._redis = redis
+        results = await asyncio.gather(*(client.check_rate_limit('test-ip', 10, 60) for _ in range(11)))
+        self.assertEqual(sum(results), 10)
+        self.assertEqual(redis.eval.await_count, 11)
+        redis.get.assert_not_awaited()
+        redis.pipeline.assert_not_called()
+
     async def test_validation_error_does_not_log_or_echo_submitted_secrets(self):
         from app.main import validation_exception_handler
         secret = 'synthetic-secret'

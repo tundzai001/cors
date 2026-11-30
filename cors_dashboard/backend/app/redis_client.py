@@ -93,15 +93,15 @@ class RedisClient:
                 self._fallback_limits[key] = (count + 1, expires_at)
                 return True
 
-        current = await self._redis.get(key)
-        if current and int(current) >= limit:
-            return False
-
-        pipe = self._redis.pipeline()
-        pipe.incr(key)
-        pipe.expire(key, window)
-        await pipe.execute()
-        return True
+        # Execute the check, increment and initial expiry atomically so
+        # concurrent requests cannot all pass before the counter changes.
+        count = await self._redis.eval(
+            "local n = redis.call('INCR', KEYS[1]); "
+            "if n == 1 or redis.call('TTL', KEYS[1]) < 0 then "
+            "redis.call('EXPIRE', KEYS[1], ARGV[1]) end; return n",
+            1, key, window,
+        )
+        return count <= limit
 
     async def rate_limit_retry_after(self, key: str) -> int:
         if not self._redis:
