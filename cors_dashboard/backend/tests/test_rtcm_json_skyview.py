@@ -40,6 +40,19 @@ class RtcmJsonSkyviewTests(unittest.TestCase):
         self.assertIsNotNone(decoded)
         self.assertEqual(decoded["satellites"][0]["id"], "RTCM:J:196")
 
+    def test_base_position_keeps_skyview_available_and_uses_fresh_msm_geometry(self):
+        decoder = RTCMSignalDecoder()
+        decoder._base_positions['PI_test'] = (1000000.0, 6000000.0, 2000000.0)
+        packet = {"navSystem": "GPS", "satellites": [{"prn": 8, "snr": 42}]}
+        satellite = decoder.decode_json('PI_test', packet)['satellites'][0]
+        self.assertFalse(satellite['has_geometry'])
+        self.assertEqual(satellite['snr'], 42)
+        decoder._azel_cache['PI_test']['RTCM:G:8'] = (time.time() - 11, 10.0, 20.0)
+        decoder._azel_cache['PI_test']['RTCM:us:8'] = (time.time(), 90.0, 45.0)
+        satellite = decoder.decode_json('PI_test', packet)['satellites'][0]
+        self.assertTrue(satellite['has_geometry'])
+        self.assertEqual((satellite['azimuth'], satellite['elevation']), (90.0, 45.0))
+
     def test_qzss_msm_satellite_id_maps_to_public_prn(self):
         self.assertEqual(_rtcm_msm_prn("jp", 4), 196)
         self.assertEqual(_rtcm_msm_prn("us", 4), 4)
