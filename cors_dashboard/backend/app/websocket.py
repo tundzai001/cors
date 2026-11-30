@@ -109,17 +109,27 @@ class VisitorManager:
         self.active_sockets = []
         self.max_connections = max_connections
         self.max_per_ip = max_per_ip
+        self.pending_connections = 0
+        self.pending_by_ip: dict[str, int] = {}
 
     async def connect(self, websocket: WebSocket, client_ip: str) -> bool:
-        if len(self.active_sockets) >= self.max_connections or sum(
+        if len(self.active_sockets) + self.pending_connections >= self.max_connections or sum(
             1 for socket in self.active_sockets if socket.client and socket.client.host == client_ip
-        ) >= self.max_per_ip:
+        ) + self.pending_by_ip.get(client_ip, 0) >= self.max_per_ip:
             await websocket.close(code=1013, reason="Visitor connection limit reached")
             return False
-        await websocket.accept()
-        self.active_sockets.append(websocket)
-        self.active_ips.add(client_ip)
-        return True
+        self.pending_connections += 1
+        self.pending_by_ip[client_ip] = self.pending_by_ip.get(client_ip, 0) + 1
+        try:
+            await asyncio.wait_for(websocket.accept(), timeout=5.0)
+            self.active_sockets.append(websocket)
+            self.active_ips.add(client_ip)
+            return True
+        finally:
+            self.pending_connections -= 1
+            self.pending_by_ip[client_ip] -= 1
+            if not self.pending_by_ip[client_ip]:
+                del self.pending_by_ip[client_ip]
 
     def disconnect(self, websocket: WebSocket, client_ip: str) -> None:
         if websocket in self.active_sockets:
