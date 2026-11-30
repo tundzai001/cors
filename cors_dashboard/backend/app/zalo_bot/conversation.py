@@ -555,6 +555,7 @@ class ConversationMixin:
         flow = state["flow"]
         step = state["step"]
         data = state["data"]
+        target_key = "station" if flow == "config_set" else "username"
         if step == target_key:
             try:
                 await self._load_editor_context(update, flow, answer, state)
