@@ -1,31 +1,4 @@
 import unittest
-import sys
-from unittest.mock import MagicMock
-
-import types
-class MockModule(types.ModuleType):
-    def __getattr__(self, name):
-        return MagicMock()
-
-for mod in [
-    "sqlalchemy", "sqlalchemy.exc", "sqlalchemy.ext", "sqlalchemy.ext.asyncio",
-    "sqlalchemy.orm", "sqlalchemy.sql", "sqlalchemy.future", "sqlalchemy.dialects",
-    "sqlalchemy.dialects.postgresql", "pydantic", "pydantic_settings",
-]:
-    if mod not in sys.modules:
-        m = MockModule(mod)
-        m.__path__ = []
-        sys.modules[mod] = m
-
-dummy_db = MockModule("app.database")
-dummy_db.settings = MagicMock()
-dummy_db.settings.DB_TOTAL_CONNECTION_BUDGET = 20
-dummy_db.settings.DB_AUTH_CONNECTION_BUDGET = 5
-dummy_db.settings.DB_DEVICE_CONNECTION_BUDGET = 15
-sys.modules["app.database"] = dummy_db
-sys.modules["app.models"] = MockModule("app.models")
-sys.modules["app.schemas"] = MockModule("app.schemas")
-
 from app import command_builder, crud
 
 
