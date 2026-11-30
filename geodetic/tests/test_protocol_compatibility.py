@@ -29,6 +29,16 @@ def load_functions(path, names, scope):
 
 
 class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    def test_replay_cache_entries_are_validated_and_expired_entries_are_ignored(self):
+        scope = load_functions(AGENT, {'_decode_seen_command_entry'}, {'re': re})
+        decode = scope['_decode_seen_command_entry']
+        command_id = 'command-id-123456'
+        self.assertEqual(decode([command_id, '1200'], 1000), (command_id, 1200))
+        self.assertIsNone(decode([command_id, 999], 1000))
+        self.assertIsNone(decode(['bad id', 1200], 1000))
+        self.assertIsNone(decode(['short', 1200], 1000))
+        self.assertIsNone(decode({'id': command_id}, 1000))
+
     def test_status_does_not_publish_numbered_password_aliases(self):
         for path in (AGENT, ROOT / 'geodetic/geotek_daithanh_aitogy.py'):
             scope = load_functions(path, {'_status_safe_config'}, {'re': re})

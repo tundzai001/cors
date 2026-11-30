@@ -81,7 +81,7 @@ flowchart LR
 └── tools/diagnostics/    # Công cụ phân tích RTCM/MQTT độc lập
 ```
 
-Tài liệu security vận hành: [token thiết bị](docs/device-token-rotation.md), [credential MQTT](docs/mqtt-credential-migration.md), [security scan](reports/security-scan/report.md) và [tiến độ xử lý](docs/security-scan-progress.md).
+Tài liệu security vận hành: [token thiết bị](docs/device-token-rotation.md), [credential MQTT](docs/mqtt-credential-migration.md), [TLS đồng bộ trạng thái Caster](docs/caster-status-sync.md), [security scan](reports/security-scan/report.md) và [tiến độ xử lý](docs/security-scan-progress.md).
 
 <p align="center">
   <a href="https://base.aitogy.com/">🌐 Mở website</a> &nbsp;·&nbsp;

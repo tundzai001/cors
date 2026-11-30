@@ -131,14 +131,22 @@ class VisitorManager:
                 self.connection_attempts.popitem(last=False)
         return allowed
 
-    async def connect(self, websocket: WebSocket, client_ip: str) -> bool:
+    def _connection_rejection_reason(self, client_ip: str) -> str | None:
         if not self._allow_connection_attempt(client_ip):
-            await websocket.close(code=1013, reason="Visitor connection rate limit reached")
-            return False
-        if len(self.active_sockets) + self.pending_connections >= self.max_connections or sum(
-            1 for socket in self.active_sockets if socket.client and socket.client.host == client_ip
-        ) + self.pending_by_ip.get(client_ip, 0) >= self.max_per_ip:
-            await websocket.close(code=1013, reason="Visitor connection limit reached")
+            return "Visitor connection rate limit reached"
+        active_for_ip = sum(
+            1 for socket in self.active_sockets
+            if socket.client and socket.client.host == client_ip
+        )
+        if (len(self.active_sockets) + self.pending_connections >= self.max_connections
+                or active_for_ip + self.pending_by_ip.get(client_ip, 0) >= self.max_per_ip):
+            return "Visitor connection limit reached"
+        return None
+
+    async def connect(self, websocket: WebSocket, client_ip: str) -> bool:
+        rejection_reason = self._connection_rejection_reason(client_ip)
+        if rejection_reason:
+            await websocket.close(code=1013, reason=rejection_reason)
             return False
         self.pending_connections += 1
         self.pending_by_ip[client_ip] = self.pending_by_ip.get(client_ip, 0) + 1

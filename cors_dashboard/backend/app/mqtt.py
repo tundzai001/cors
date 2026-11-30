@@ -340,6 +340,8 @@ external_command_pending = {}
 external_command_drain_scheduled = False
 decoder_resync_scheduled = False
 decoder_resync_again = False
+decoder_resync_wake_scheduled = False
+decoder_resync_event = asyncio.Event()
 MQTT_INGRESS_MAX_PENDING = max(100, int(os.getenv("MQTT_INGRESS_MAX_PENDING", "2000")))
 MQTT_INGRESS_CONCURRENCY = max(1, int(os.getenv("MQTT_INGRESS_CONCURRENCY", "8")))
 MQTT_INGRESS_CONTROL_TYPES = frozenset({
@@ -500,12 +502,34 @@ def _start_external_command_drain() -> None:
 
 
 def _enqueue_decoder_resync() -> None:
-    global decoder_resync_scheduled, decoder_resync_again
+    global decoder_resync_scheduled, decoder_resync_again, decoder_resync_wake_scheduled
+    request_followup = False
+    schedule_wake = False
     with mqtt_ingress_lock:
         if decoder_resync_scheduled:
             decoder_resync_again = True
-            return
-        decoder_resync_scheduled = True
+            request_followup = True
+            if not decoder_resync_wake_scheduled:
+                decoder_resync_wake_scheduled = True
+                schedule_wake = True
+        else:
+            decoder_resync_scheduled = True
+    if request_followup:
+        try:
+            running_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            running_loop = None
+        if running_loop is main_loop:
+            decoder_resync_event.set()
+            with mqtt_ingress_lock:
+                decoder_resync_wake_scheduled = False
+        elif schedule_wake:
+            if main_loop and main_loop.is_running():
+                main_loop.call_soon_threadsafe(_wake_decoder_resync)
+            else:
+                with mqtt_ingress_lock:
+                    decoder_resync_wake_scheduled = False
+        return
     try:
         if not main_loop or not main_loop.is_running():
             raise RuntimeError(ASYNCIO_LOOP_NOT_RUNNING)
@@ -514,6 +538,13 @@ def _enqueue_decoder_resync() -> None:
         with mqtt_ingress_lock:
             decoder_resync_scheduled = False
             decoder_resync_again = False
+
+
+def _wake_decoder_resync() -> None:
+    global decoder_resync_wake_scheduled
+    decoder_resync_event.set()
+    with mqtt_ingress_lock:
+        decoder_resync_wake_scheduled = False
 
 
 def _start_decoder_resync() -> None:
@@ -536,12 +567,27 @@ async def _drain_decoder_resync() -> None:
                     released = True
                     return
                 decoder_resync_again = False
-            await asyncio.sleep(1)
+            await _wait_for_decoder_resync_cooldown()
     finally:
         if not released:
             with mqtt_ingress_lock:
                 decoder_resync_scheduled = False
                 decoder_resync_again = False
+
+
+async def _wait_for_decoder_resync_cooldown() -> None:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 1.0
+    decoder_resync_event.clear()
+    while not IS_SHUTTING_DOWN:
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return
+        try:
+            await asyncio.wait_for(decoder_resync_event.wait(), timeout=remaining)
+        except asyncio.TimeoutError:
+            return
+        decoder_resync_event.clear()
 
 
 async def _drain_external_commands() -> None:
@@ -820,24 +866,32 @@ def _record_device_sync(serial, device, is_synced, errors):
     return sync_changed
 
 # ==============================================================================
-# MAIN MESSAGE HANDLER (ĐàTỐI ƯU HÓA - KHÔNG MỞ DB MỖI MESSAGE)
+# MAIN MESSAGE HANDLER
 # ==============================================================================
+
+def _bound_rtcm_skyview_calculated(data):
+    satellites = data.get("satellites") or []
+    if isinstance(satellites, dict):
+        satellites = list(satellites.values())
+    if not isinstance(satellites, (list, tuple)):
+        satellites = []
+    return {**data, "satellites": list(satellites[:RTCM_MAX_SATELLITES_PER_UPDATE])}
+
+
+async def _broadcast_rtcm_skyview_calculated(serial, data):
+    data = _bound_rtcm_skyview_calculated(data)
+    _cache_rtcm_signal_snapshot(serial, data)
+    if _expects_nmea_skyview(serial):
+        data = {**data, "satellites": []}
+    await manager.broadcast({"type": "rtcm_signal_update", "serial": serial, "data": data})
+
 
 async def _handle_raw_data_message(serial, payload):
     if payload.startswith(b"{"):
         try:
             data = json.loads(payload.decode("ascii"))
             if data.get("type") == "rtcm_skyview_calculated":
-                satellites = data.get("satellites") or []
-                if isinstance(satellites, dict):
-                    satellites = list(satellites.values())
-                if not isinstance(satellites, (list, tuple)):
-                    satellites = []
-                data = {**data, "satellites": list(satellites[:RTCM_MAX_SATELLITES_PER_UPDATE])}
-                _cache_rtcm_signal_snapshot(serial, data)
-                if _expects_nmea_skyview(serial):
-                    data = {**data, "satellites": []}
-                await manager.broadcast({"type": "rtcm_signal_update", "serial": serial, "data": data})
+                await _broadcast_rtcm_skyview_calculated(serial, data)
                 return
             if data.get("type") == "rtcm_skyview":
                 decoded = rtcm_signal_decoder.decode_json(serial, data)

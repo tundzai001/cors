@@ -367,6 +367,19 @@ remote_unlock_event = asyncio.Event()
 last_command_result = {}
 
 
+def _decode_seen_command_entry(entry, now):
+    if not isinstance(entry, list) or len(entry) != 2:
+        return None
+    command_id, expiry = entry
+    if not isinstance(command_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", command_id):
+        return None
+    try:
+        expiry = int(expiry)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return (command_id, expiry) if expiry >= now else None
+
+
 def _load_seen_command_ids():
     try:
         with open(COMMAND_REPLAY_CACHE_PATH, "r", encoding="utf-8") as cache_file:
@@ -381,17 +394,9 @@ def _load_seen_command_ids():
     loaded = OrderedDict()
     if isinstance(entries, list):
         for entry in entries[-2048:]:
-            if not isinstance(entry, list) or len(entry) != 2:
-                continue
-            command_id, expiry = entry
-            if not isinstance(command_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,100}", command_id):
-                continue
-            try:
-                expiry = int(expiry)
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if expiry >= now:
-                loaded[command_id] = expiry
+            decoded = _decode_seen_command_entry(entry, now)
+            if decoded is not None:
+                loaded[decoded[0]] = decoded[1]
     return loaded
 
 

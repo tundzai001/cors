@@ -109,7 +109,7 @@ async def _visible_caster_users(users, auth_db, devices_db, current_user):
     ]
 
 
-async def _require_caster_user_access(
+def _require_caster_user_access(
     current_user: models.User = Depends(auth.get_current_user),
 ) -> models.User:
     role = str(getattr(current_user, "role", "") or "").strip().lower()
