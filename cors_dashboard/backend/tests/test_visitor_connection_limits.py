@@ -7,6 +7,17 @@ from app.websocket import VisitorManager
 
 
 class VisitorConnectionLimitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_connection_attempt_rate_is_limited_per_ip(self):
+        manager = VisitorManager(max_connections=3, max_per_ip=3, max_attempts_per_minute=1)
+        first = SimpleNamespace(client=SimpleNamespace(host='192.0.2.1'),
+                                accept=AsyncMock(), close=AsyncMock())
+        second = SimpleNamespace(client=SimpleNamespace(host='192.0.2.1'),
+                                 accept=AsyncMock(), close=AsyncMock())
+        self.assertTrue(await manager.connect(first, '192.0.2.1'))
+        self.assertFalse(await manager.connect(second, '192.0.2.1'))
+        second.close.assert_awaited_once()
+        second.accept.assert_not_awaited()
+
     async def test_cancelled_visitor_releases_capacity_after_accept(self):
         from app import main
         manager = VisitorManager(max_connections=1, max_per_ip=1)

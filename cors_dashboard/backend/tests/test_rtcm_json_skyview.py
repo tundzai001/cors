@@ -1,10 +1,18 @@
 import unittest
 import time
 
+from app.mqtt import _bound_rtcm_skyview_calculated
 from app.rtcm_signal_decoder import RTCMSignalDecoder, _rtcm_msm_prn
 
 
 class RtcmJsonSkyviewTests(unittest.TestCase):
+    def test_calculated_skyview_payload_is_bounded(self):
+        satellites = {str(index): {"prn": index} for index in range(100)}
+        bounded = _bound_rtcm_skyview_calculated({"type": "rtcm_skyview_calculated", "satellites": satellites})
+        self.assertEqual(len(bounded["satellites"]), 64)
+        self.assertEqual(bounded["satellites"][0], {"prn": 0})
+        self.assertEqual(_bound_rtcm_skyview_calculated({"satellites": "invalid"})["satellites"], [])
+
     def test_agent_constellation_names_are_case_insensitive(self):
         for nav_system, code in (
             ("GPS", "G"),
