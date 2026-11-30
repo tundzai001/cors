@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict, deque
 
 from fastapi import WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
@@ -104,15 +105,36 @@ manager = ConnectionManager()
 
 
 class VisitorManager:
-    def __init__(self, *, max_connections: int = 2000, max_per_ip: int = 20) -> None:
+    def __init__(self, *, max_connections: int = 2000, max_per_ip: int = 20,
+                 max_attempts_per_minute: int = 60, max_tracked_ips: int = 4096) -> None:
         self.active_ips = set()
         self.active_sockets = []
         self.max_connections = max_connections
         self.max_per_ip = max_per_ip
+        self.max_attempts_per_minute = max_attempts_per_minute
+        self.max_tracked_ips = max_tracked_ips
+        self.connection_attempts: OrderedDict[str, deque[float]] = OrderedDict()
         self.pending_connections = 0
         self.pending_by_ip: dict[str, int] = {}
 
+    def _allow_connection_attempt(self, client_ip: str) -> bool:
+        now = asyncio.get_running_loop().time()
+        attempts = self.connection_attempts.pop(client_ip, deque())
+        while attempts and now - attempts[0] >= 60.0:
+            attempts.popleft()
+        allowed = len(attempts) < self.max_attempts_per_minute
+        if allowed:
+            attempts.append(now)
+        if attempts:
+            self.connection_attempts[client_ip] = attempts
+            while len(self.connection_attempts) > self.max_tracked_ips:
+                self.connection_attempts.popitem(last=False)
+        return allowed
+
     async def connect(self, websocket: WebSocket, client_ip: str) -> bool:
+        if not self._allow_connection_attempt(client_ip):
+            await websocket.close(code=1013, reason="Visitor connection rate limit reached")
+            return False
         if len(self.active_sockets) + self.pending_connections >= self.max_connections or sum(
             1 for socket in self.active_sockets if socket.client and socket.client.host == client_ip
         ) + self.pending_by_ip.get(client_ip, 0) >= self.max_per_ip:

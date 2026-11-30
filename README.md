@@ -81,7 +81,7 @@ flowchart LR
 └── tools/diagnostics/    # Công cụ phân tích RTCM/MQTT độc lập
 ```
 
-Tài liệu chính: [đặc tả agent](docs/specs/ESP_AGENT_REPLACEMENT_SPEC.md) · [báo cáo security scan](reports/security-scan/report.md).
+Tài liệu security vận hành: [token thiết bị](docs/device-token-rotation.md), [credential MQTT](docs/mqtt-credential-migration.md), [security scan](reports/security-scan/report.md) và [tiến độ xử lý](docs/security-scan-progress.md).
 
 <p align="center">
   <a href="https://base.aitogy.com/">🌐 Mở website</a> &nbsp;·&nbsp;

@@ -463,15 +463,23 @@ class RoverAccountResponse(RoverAccountBase):
     class Config: from_attributes = True
 
 
+def _can_view_rover_password(user) -> bool:
+    role = str(getattr(user, "role", "")).strip().lower()
+    return role == "admin" or (
+        role == "coordinator"
+        and (bool(getattr(user, "can_view_rovers", False)) or bool(getattr(user, "can_create_rovers", False)))
+    )
+
+
 def rover_account_for_user(rover, user) -> dict:
     result = RoverAccountResponse.model_validate(rover).model_dump()
-    if str(getattr(user, "role", "")).lower() == "viewer":
+    if not _can_view_rover_password(user):
         result["password"] = ""
     return result
 
 
 def rover_result_for_user(rover, user):
-    if str(getattr(user, "role", "")).lower() == "viewer":
+    if not _can_view_rover_password(user):
         return rover_account_for_user(rover, user)
     return rover
 

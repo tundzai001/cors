@@ -40,7 +40,8 @@ MQTT đóng vai trò xương sống cho việc trao đổi cấu hình, gửi l�
 ## 3. Kết nối WebSocket (Kênh Dự phòng - Fallback)
 
 Được thiết lập đồng thời với MQTT để đảm bảo không rớt lệnh.
-- **Endpoint**: `ws://{BACKEND_HOST}:8000/ws/pi/{MACHINE_SERIAL}?token={auth_token}`
+- **Endpoint**: `wss://{BACKEND_WS_HOST}:443/ws/pi/{MACHINE_SERIAL}?token={auth_token}`
+- **TLS bắt buộc theo mặc định**: Cài chứng chỉ hợp lệ cho `BACKEND_WS_HOST` ở backend/reverse proxy. Agent chỉ cho phép `ws://` khi bật tường minh `ALLOW_INSECURE_AGENT_WS=1`; không bật tùy chọn này trên mạng không tin cậy vì token nằm trong URL.
 - Chỉ khi Backend gọi hàm check MQTT bị fail, nó mới đẩy lệnh điều khiển qua kênh WebSocket này. Pi sẽ phản hồi y hệt như nhận từ MQTT.
 
 ---

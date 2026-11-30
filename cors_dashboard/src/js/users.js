@@ -301,8 +301,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const assigned = new Set(assignedUsernames.map(String));
         roverChecklist.innerHTML = allRovers.map(rover => `
             <label class="form-check d-flex align-items-center gap-2 mb-2">
-                <input class="form-check-input rover-checkbox" type="checkbox" value="${rover.username}" ${assigned.has(String(rover.username)) ? 'checked' : ''}>
-                <span><strong>${rover.username}</strong></span>
+                <input class="form-check-input rover-checkbox" type="checkbox" value="${escapeHtml(rover.username)}" ${assigned.has(String(rover.username)) ? 'checked' : ''}>
+                <span><strong>${escapeHtml(rover.username)}</strong></span>
             </label>
         `).join('');
     }

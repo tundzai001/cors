@@ -109,6 +109,22 @@ async def _visible_caster_users(users, auth_db, devices_db, current_user):
     ]
 
 
+async def _require_caster_user_access(
+    current_user: models.User = Depends(auth.get_current_user),
+) -> models.User:
+    role = str(getattr(current_user, "role", "") or "").strip().lower()
+    if role == auth.Role.ADMIN:
+        return current_user
+    if role == auth.Role.VIEWER and getattr(current_user, "can_view_rovers", False):
+        return current_user
+    if role == auth.Role.COORDINATOR and (
+        getattr(current_user, "can_view_rovers", False)
+        or getattr(current_user, "can_create_rovers", False)
+    ):
+        return current_user
+    raise HTTPException(status_code=403, detail="Bạn không có quyền xem rover.")
+
+
 async def _caster_user_lookup_maps(auth_db):
     rover_result = await auth_db.execute(select(models.RoverAccount))
     rover_map = {
@@ -208,7 +224,7 @@ def _build_caster_rover_item(user, rover_map, blocklist_map, version_map, sessio
 async def get_caster_users(
     auth_db: AsyncSession = Depends(get_auth_db),
     devices_db: AsyncSession = Depends(get_db),
-    current_user: models.User = Depends(auth.require_permission(auth.Permission.VIEW_ROVERS)),
+    current_user: models.User = Depends(_require_caster_user_access),
 ):
     """Aggregate total users from all scanned casters with enrichment."""
     users = await _collect_caster_users()
@@ -222,11 +238,19 @@ async def get_caster_users(
     items = []
     in_db_count = 0
     blocked_count = 0
+    role = str(getattr(current_user, "role", "") or "").strip().lower()
+    can_view_password = role == auth.Role.ADMIN or (
+        role == auth.Role.COORDINATOR
+        and (
+            bool(getattr(current_user, "can_view_rovers", False))
+            or bool(getattr(current_user, "can_create_rovers", False))
+        )
+    )
     for user in users:
         item, in_db, is_blocked = _build_caster_rover_item(
             user, rover_map, blocklist_map, version_map, sessions
         )
-        if current_user.role == auth.Role.VIEWER:
+        if not can_view_password:
             item.password = ""
         items.append(item)
         in_db_count += in_db
