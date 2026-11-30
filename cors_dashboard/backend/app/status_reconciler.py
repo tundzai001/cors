@@ -247,6 +247,8 @@ class StatusReconciler:
     @staticmethod
     def _accepted_status_sequence(fields, previous):
         stored_sequence = fields["sequence"]
+        if previous and fields["boot_id"] == previous.boot_id and stored_sequence is None:
+            stored_sequence = previous.sequence
         if previous and fields["boot_id"] == previous.boot_id and fields["event"] in {"lwt", "cleanup"}:
             stored_sequence = previous.sequence
         if previous and fields["source_name"] in {"heartbeat", "disconnect"}:

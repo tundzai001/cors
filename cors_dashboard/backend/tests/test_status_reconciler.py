@@ -106,6 +106,15 @@ class StatusReconcilerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(normalize_station_snapshot({'status': 'online', 'timestamp': float('inf')},
                                                     now=self.now)['status'], 'online')
 
+    async def test_invalid_sequence_does_not_clear_previous_sequence(self):
+        reconciler = StatusReconciler()
+        await reconciler.accept(self.payload('current', 10, self.now), source='mqtt', received_at=self.now)
+        await reconciler.accept(self.payload('current', float('inf'), self.now + 1),
+                                source='mqtt', received_at=self.now + 1)
+        stale = await reconciler.accept(self.payload('current', 9, self.now + 2),
+                                        source='mqtt', received_at=self.now + 2)
+        self.assertEqual(stale.reason, 'out_of_order_sequence')
+
 
 if __name__ == '__main__':
     unittest.main()
