@@ -80,6 +80,19 @@ class StatusReconcilerTests(unittest.IsolatedAsyncioTestCase):
                                              source='mqtt', received_at=self.now + 2)
         self.assertTrue(subsequent.accepted, subsequent.reason)
 
+    async def test_oversized_status_and_event_do_not_replace_station_state(self):
+        reconciler = StatusReconciler()
+        first = await reconciler.accept(self.payload('current', 1, self.now),
+                                        source='mqtt', received_at=self.now)
+        self.assertTrue(first.accepted)
+        for oversized in ({'status': 'x' * 129}, {'status_event': 'x' * 129}):
+            decision = await reconciler.accept({**self.payload('current', 2, self.now + 1), **oversized},
+                                               source='mqtt', received_at=self.now + 1)
+            self.assertEqual(decision.reason, 'invalid_status')
+        subsequent = await reconciler.accept(self.payload('current', 2, self.now + 2),
+                                             source='mqtt', received_at=self.now + 2)
+        self.assertTrue(subsequent.accepted, subsequent.reason)
+
 
 if __name__ == '__main__':
     unittest.main()

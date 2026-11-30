@@ -16,6 +16,7 @@ SOURCE_PRIORITY = {
     "websocket": 30,
 }
 MAX_STATUS_BOOT_ID_LENGTH = 128
+MAX_STATUS_VALUE_LENGTH = 128
 
 
 def _as_timestamp(value: Any) -> Optional[float]:
@@ -126,6 +127,8 @@ class StatusReconciler:
         event = str(payload.get("status_event") or "").strip().lower()
         if not status:
             return self._reject("missing_status")
+        if len(status) > MAX_STATUS_VALUE_LENGTH or len(event) > MAX_STATUS_VALUE_LENGTH:
+            return self._reject("invalid_status")
         if agent_timestamp is not None and agent_timestamp > now + 120:
             return self._reject("future_agent_timestamp")
         return {
