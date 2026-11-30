@@ -1,8 +1,10 @@
 import unittest
 import json
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
 
 from app.command_builder import build_base_survey_in_command
@@ -46,6 +48,19 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_coordinator_cannot_self_grant_rover_or_station_capabilities(self):
+        from app.routers.users import _validate_user_update_permissions
+
+        coordinator = SimpleNamespace(id=7, role='coordinator', can_view_mobile_bases=False)
+        for update in (
+            {'can_create_rovers': True},
+            {'extra_mountpoints': ['BASE']},
+            {'allowed_bases': ['BASE']},
+        ):
+            with self.subTest(update=update), self.assertRaises(HTTPException) as error:
+                await _validate_user_update_permissions(coordinator, coordinator, update, object())
+            self.assertEqual(error.exception.status_code, 403)
+
     async def test_redis_rate_limit_uses_single_atomic_operation(self):
         from app.redis_client import RedisClient
         redis = AsyncMock()
