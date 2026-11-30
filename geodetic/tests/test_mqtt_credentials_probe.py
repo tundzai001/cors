@@ -1,4 +1,5 @@
 import importlib.util
+import ssl
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -19,7 +20,7 @@ class CredentialProbeTests(unittest.TestCase):
                 client, None, None, SimpleNamespace(is_failure=not accepted), None)
             result = MODULE.probe_mqtt_auth(client, 'broker.example', 8883, 'user', 'password')
             self.assertEqual(result, accepted)
-            client.tls_set_context.assert_called_once()
+            client.tls_set.assert_called_once_with(cert_reqs=ssl.CERT_REQUIRED)
             client.publish.assert_not_called()
             client.subscribe.assert_not_called()
             client.will_set.assert_not_called()

@@ -17,7 +17,7 @@ def probe_mqtt_auth(client, host, port, username, password, timeout=10):
 
     client.on_connect = on_connect
     client.username_pw_set(username, password)
-    client.tls_set_context(ssl.create_default_context())
+    client.tls_set(cert_reqs=ssl.CERT_REQUIRED)
     client.connect_async(host, port, keepalive=30)
     client.loop_start()
     try:
@@ -47,7 +47,7 @@ def main():
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='cors-probe-' + uuid.uuid4().hex)
     try:
         accepted = probe_mqtt_auth(client, args.host, args.port, username, password, args.timeout)
-    except (OSError, TimeoutError) as exc:
+    except OSError as exc:
         print(f'TLS connection failed: {type(exc).__name__}')
         return 1
     print('Authentication accepted' if accepted else 'Authentication rejected')
