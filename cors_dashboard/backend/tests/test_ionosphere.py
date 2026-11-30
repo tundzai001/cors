@@ -138,16 +138,22 @@ class IonosphereServiceTests(unittest.IsolatedAsyncioTestCase):
         resp_dir = Mock(status_code=200, text=html_dir, raise_for_status=Mock())
         resp_geo = Mock(status_code=200, json=Mock(return_value=sample_geo), raise_for_status=Mock())
 
+        requested_urls = []
+
         async def mock_get(url, *args, **kwargs):
+            requested_urls.append(url)
             if "geojson_2d_urt.json" in url:
                 return resp_empty
+            if url.endswith(".geojson"):
+                return resp_geo
             if "geojson_2d_urt/" in url:
                 return resp_dir
-            return resp_geo
+            raise AssertionError(f"Unexpected URL: {url}")
 
         with patch("httpx.AsyncClient.get", side_effect=mock_get):
             data = await self.service.get_latest(format_type="compact", force_refresh=True)
             self.assertEqual(data["time_tag"], sample_geo["time_tag"])
+            self.assertTrue(any(url.endswith(".geojson") for url in requested_urls))
 
     async def test_candidate_failover_when_latest_file_errors(self):
         sample_geo = self._sample_glotec_geojson()
