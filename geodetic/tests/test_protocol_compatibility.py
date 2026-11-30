@@ -179,6 +179,7 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
             time=SimpleNamespace(time=lambda: 1000), re=re, logging=logging,
             _record_command_result=record, send_status=AsyncMock(),
             seen_command_ids=OrderedDict(),
+            _persist_seen_command_ids=Mock(),
             _validate_command_payload=lambda *args: (False, 'stop after envelope validation'),
         ))
         await agent_scope['process_command']('mqtt', envelope, object(), None, mqtt)
