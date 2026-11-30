@@ -35,7 +35,9 @@ class NtripHeaderLimitsTests(unittest.TestCase):
             self.assertEqual(sock.timeouts[-1], 5)
 
     def test_oversized_header_and_expired_timeout_are_rejected(self):
+        oversized_socket = FakeSocket([b'x' * 1024] * 17)
         with self.assertRaises(ConnectionError):
-            scope['read_http_header'](FakeSocket([b'x' * 1024] * 17))
+            scope['read_http_header'](oversized_socket)
+        expired_socket = FakeSocket([])
         with self.assertRaises(TimeoutError):
-            scope['read_http_header'](FakeSocket([]), timeout=0)
+            scope['read_http_header'](expired_socket, timeout=0)
