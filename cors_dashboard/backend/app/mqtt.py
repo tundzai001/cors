@@ -331,6 +331,8 @@ EXTERNAL_COMMAND_CONCURRENCY = max(1, int(os.getenv("MQTT_EXTERNAL_COMMAND_CONCU
 EXTERNAL_COMMAND_MAX_BYTES = 64 * 1024
 external_command_pending = {}
 external_command_drain_scheduled = False
+decoder_resync_scheduled = False
+decoder_resync_again = False
 MQTT_INGRESS_MAX_PENDING = max(100, int(os.getenv("MQTT_INGRESS_MAX_PENDING", "2000")))
 MQTT_INGRESS_CONCURRENCY = max(1, int(os.getenv("MQTT_INGRESS_CONCURRENCY", "8")))
 MQTT_INGRESS_CONTROL_TYPES = frozenset({
@@ -490,6 +492,51 @@ def _start_external_command_drain() -> None:
     schedule_background(_drain_external_commands())
 
 
+def _enqueue_decoder_resync() -> None:
+    global decoder_resync_scheduled, decoder_resync_again
+    with mqtt_ingress_lock:
+        if decoder_resync_scheduled:
+            decoder_resync_again = True
+            return
+        decoder_resync_scheduled = True
+    try:
+        if not main_loop or not main_loop.is_running():
+            raise RuntimeError(ASYNCIO_LOOP_NOT_RUNNING)
+        main_loop.call_soon_threadsafe(_start_decoder_resync)
+    except RuntimeError:
+        with mqtt_ingress_lock:
+            decoder_resync_scheduled = False
+            decoder_resync_again = False
+
+
+def _start_decoder_resync() -> None:
+    schedule_background(_drain_decoder_resync())
+
+
+async def _drain_decoder_resync() -> None:
+    global decoder_resync_scheduled, decoder_resync_again
+    from .esp_base_manager import resync_decoder_workers
+    released = False
+    try:
+        while not IS_SHUTTING_DOWN:
+            try:
+                await resync_decoder_workers()
+            except Exception as error:
+                logging.warning("Decoder resync failed (%s); retry on next request", type(error).__name__)
+            with mqtt_ingress_lock:
+                if not decoder_resync_again:
+                    decoder_resync_scheduled = False
+                    released = True
+                    return
+                decoder_resync_again = False
+            await asyncio.sleep(1)
+    finally:
+        if not released:
+            with mqtt_ingress_lock:
+                decoder_resync_scheduled = False
+                decoder_resync_again = False
+
+
 async def _drain_external_commands() -> None:
     global external_command_drain_scheduled
     while not IS_SHUTTING_DOWN:
@@ -596,8 +643,7 @@ def on_message(client, userdata, msg):
 
     if msg.topic == "pi/decoder/esp_base/sync_request":
         if main_loop and main_loop.is_running():
-            from .esp_base_manager import resync_decoder_workers
-            main_loop.call_soon_threadsafe(lambda: schedule_background(resync_decoder_workers()))
+            _enqueue_decoder_resync()
         return
 
     if msg.topic.startswith("ntrip/rtcm/"):
