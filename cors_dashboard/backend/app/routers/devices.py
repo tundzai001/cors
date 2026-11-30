@@ -114,8 +114,8 @@ def _device_response_list(devices: list[models.Device], current_user: models.Use
     return items
 
 
-def _rover_response_list(rovers: list[models.RoverAccount], _current_user: models.User) -> list:
-    items = [schemas.RoverAccountResponse.from_orm(rover).model_dump() for rover in rovers]
+def _rover_response_list(rovers: list[models.RoverAccount], current_user: models.User) -> list:
+    items = [schemas.rover_account_for_user(rover, current_user) for rover in rovers]
     return items
 
 
@@ -838,7 +838,7 @@ async def create_rover_for_base(
             auto_save_fixed_points=getattr(rover_data, 'auto_save_fixed_points', False),
         ),
     )
-    return new_rover
+    return schemas.rover_result_for_user(new_rover, current_user)
 
 async def _validate_rover_update_scope(rover, update_req, devices_db, db, current_user):
     if update_req.auto_save_sessions is not None and current_user.role != auth.Role.ADMIN:
@@ -1098,7 +1098,8 @@ async def update_rover(
         logger.exception("Caster Multi-Update Error: %s", error)
         raise HTTPException(status_code=502, detail=f"Lỗi cập nhật Caster: {str(error)}")
     update_data = _rover_update_data(update_req, values, updated_hosts)
-    return await crud.update_rover_account(db, rover_id, update_data)
+    updated_rover = await crud.update_rover_account(db, rover_id, update_data)
+    return schemas.rover_result_for_user(updated_rover, current_user)
 
 @router.delete("/api/rovers/{rover_id}", responses={403: {"description": "Forbidden"}, 404: {"description": "Not Found"}})
 async def delete_rover(

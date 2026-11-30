@@ -97,7 +97,7 @@ async def get_all_rovers_global(
     all_devices = {d.serial.strip().upper(): d.name for d in all_devices_result.scalars().all() if d.serial}
 
     for rover in rovers:
-        rover_dict = schemas.RoverAccountResponse.from_orm(rover).model_dump()
+        rover_dict = schemas.rover_account_for_user(rover, current_user)
 
         # Xử lý base_serial có thể là "SN1,SN2"
         serials = (rover.base_serial or "").split(',')
@@ -319,7 +319,8 @@ async def sync_rover_by_username(
         rover = await _update_synced_rover(rover, update_req, db)
     else:
         rover = await _create_synced_rover(username, update_req, current_user, db)
-    return await _sync_rover_casters(username, update_req, rover, current_user, target_hosts, config, db)
+    result = await _sync_rover_casters(username, update_req, rover, current_user, target_hosts, config, db)
+    return schemas.rover_result_for_user(result, current_user)
 
 
 async def _get_coordinator_visible_serials(request, devices_db, current_user):
@@ -524,5 +525,5 @@ async def create_multi_base_rover(
             auto_save_fixed_points=getattr(request, 'auto_save_fixed_points', False) if is_admin else False,
         ),
     )
-    return new_rover
+    return schemas.rover_result_for_user(new_rover, current_user)
 

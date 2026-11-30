@@ -226,6 +226,8 @@ async def get_caster_users(
         item, in_db, is_blocked = _build_caster_rover_item(
             user, rover_map, blocklist_map, version_map, sessions
         )
+        if current_user.role == auth.Role.VIEWER:
+            item.password = ""
         items.append(item)
         in_db_count += in_db
         blocked_count += is_blocked
