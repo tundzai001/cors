@@ -3,6 +3,7 @@ import unittest
 from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.zalo_bot_service import ZaloBotService
+from app.schemas import redact_config_secrets, strip_status_config_secrets
 
 
 class SecurityReportRegressionTests(unittest.TestCase):
@@ -16,12 +17,24 @@ class SecurityReportRegressionTests(unittest.TestCase):
         self.assertTrue(all(is_device_token(token) for token in tokens))
 
     def test_zalo_diagnostics_redacts_password_aliases(self):
-        for alias in ("pass", "passwd", "mk", "pass1", "password2"):
+        for alias in ("pass", "passwd", "mk", "pass1", "password2", "mqtt_pass1", "s2_mk"):
             with self.subTest(alias=alias):
                 result = ZaloBotService._safe_debug_value({"nested": {alias: "synthetic-secret"}})
                 self.assertEqual(result["nested"][alias], "<redacted>")
 
     def test_zalo_commands_redact_space_and_equals_forms(self):
-        for command in ("/configset station pass synthetic-secret", "/roverupdate rover mk=synthetic-secret"):
+        for command in ("/configset station pass synthetic-secret", "/roverupdate rover mk=synthetic-secret",
+                        "/configset station pass1 synthetic-secret", "/configset station mqtt_pass1=synthetic-secret"):
             with self.subTest(command=command):
                 self.assertNotIn("synthetic-secret", ZaloBotService._redact_command_secret(command))
+
+    def test_numbered_credential_aliases_are_redacted(self):
+        config = {"pass1": "secret", "pwd2": "secret", "mk3": "secret", "username1": "user", "bypass1": True}
+        visible = redact_config_secrets(config)
+        for key in ("pass1", "pwd2", "mk3", "username1"):
+            self.assertIsNone(visible[key])
+        self.assertTrue(visible["bypass1"])
+        telemetry = strip_status_config_secrets(config)
+        for key in ("pass1", "pwd2", "mk3"):
+            self.assertNotIn(key, telemetry)
+        self.assertTrue(telemetry["bypass1"])

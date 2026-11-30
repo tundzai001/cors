@@ -29,6 +29,14 @@ def load_functions(path, names, scope):
 
 
 class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    def test_status_does_not_publish_numbered_password_aliases(self):
+        for path in (AGENT, ROOT / 'geodetic/geotek_daithanh_aitogy.py'):
+            scope = load_functions(path, {'_status_safe_config'}, {'re': re})
+            config = {'nested': [{'pass1': 'secret', 'pwd2': 'secret', 'mk3': 'secret',
+                                  'password4': 'secret', 'mountpoint1': 'BASE'}]}
+            result = scope['_status_safe_config'](config)
+            self.assertEqual(result, {'nested': [{'mountpoint1': 'BASE'}]})
+
     async def test_rotation_stages_token_without_restarting_or_stopping_services(self):
         with tempfile.TemporaryDirectory() as directory:
             license_path = str(Path(directory) / 'license.key')
