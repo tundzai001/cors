@@ -22,9 +22,9 @@ MAX_STATUS_VALUE_LENGTH = 128
 def _as_timestamp(value: Any) -> Optional[float]:
     try:
         timestamp = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    if timestamp <= 0:
+    if not math.isfinite(timestamp) or timestamp <= 0:
         return None
     if timestamp > 10_000_000_000:
         timestamp /= 1000.0
@@ -50,9 +50,9 @@ def normalize_station_snapshot(item: dict, *, now: Optional[float] = None) -> di
 def _as_sequence(value: Any) -> Optional[int]:
     try:
         sequence = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    return sequence if sequence >= 0 else None
+    return sequence if 0 <= sequence <= 2**63 - 1 else None
 
 
 @dataclass

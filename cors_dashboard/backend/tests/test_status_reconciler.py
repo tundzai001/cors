@@ -1,6 +1,6 @@
 import unittest
 
-from app.status_reconciler import StatusReconciler
+from app.status_reconciler import StatusReconciler, normalize_station_snapshot
 
 
 class StatusReconcilerTests(unittest.IsolatedAsyncioTestCase):
@@ -92,6 +92,19 @@ class StatusReconcilerTests(unittest.IsolatedAsyncioTestCase):
         subsequent = await reconciler.accept(self.payload('current', 2, self.now + 2),
                                              source='mqtt', received_at=self.now + 2)
         self.assertTrue(subsequent.accepted, subsequent.reason)
+
+    async def test_non_finite_status_numbers_do_not_interrupt_valid_updates(self):
+        reconciler = StatusReconciler()
+        for value in (float('inf'), float('nan'), 10 ** 1000):
+            decision = await reconciler.accept(self.payload('current', value, value),
+                                               source='mqtt', received_at=self.now)
+            self.assertTrue(decision.accepted, decision.reason)
+            self.assertIsNone(decision.payload['agent_timestamp'])
+        valid = await reconciler.accept(self.payload('current', 1, self.now),
+                                        source='mqtt', received_at=self.now + 1)
+        self.assertTrue(valid.accepted, valid.reason)
+        self.assertEqual(normalize_station_snapshot({'status': 'online', 'timestamp': float('inf')},
+                                                    now=self.now)['status'], 'online')
 
 
 if __name__ == '__main__':
