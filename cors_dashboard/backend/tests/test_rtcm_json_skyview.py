@@ -3,7 +3,7 @@ import time
 from unittest.mock import patch
 
 from app.mqtt import _bound_rtcm_skyview_calculated
-from app.rtcm_signal_decoder import RTCMSignalDecoder, _rtcm_msm_prn
+from app.rtcm_signal_decoder import RTCMSignalDecoder, _rtcm_msm_prn, crc24q
 from app.utils import NMEAParser
 from app import mqtt
 from app import rtcm_signal_decoder as decoder_module
@@ -43,6 +43,24 @@ class RtcmJsonSkyviewTests(unittest.TestCase):
         for cache in (decoder._buffers, decoder._base_positions, decoder._ephemeris_data, decoder._azel_cache):
             self.assertNotIn('A', cache)
             self.assertIn('B', cache)
+
+    def test_decoder_bounds_packets_and_satellites_per_call(self):
+        header_and_payload = b'\xd3\x00\x02\xfa\x00'
+        frame = header_and_payload + crc24q(header_and_payload).to_bytes(3, 'big')
+        decoder = RTCMSignalDecoder()
+        with patch.object(decoder_module, 'MAX_PACKETS_PER_DECODE', 2):
+            decoded = decoder.decode_sync('BASE', frame * 5)
+        self.assertEqual(len(decoded['packets']), 2)
+        self.assertEqual(decoded['bufferedBytes'], len(frame) * 3)
+
+        packets, satellites = [], {}
+        values = [{'id': f'RTCM:G:{index}', 'snr': 42} for index in range(4)]
+        with patch.object(decoder_module, 'MAX_SATELLITES_PER_DECODE', 2):
+            decoder._collect_decoded_packet(
+                1077, {'navSystem': 'GPS', 'msmLevel': 7, 'satellites': values},
+                packets, satellites,
+            )
+        self.assertEqual(len(satellites), 2)
 
     def test_nmea_station_buffers_are_isolated_and_bounded(self):
         def sentence(body):
@@ -98,6 +116,17 @@ class RtcmJsonSkyviewTests(unittest.TestCase):
         self.assertEqual(len(bounded["satellites"]), 64)
         self.assertEqual(bounded["satellites"][0], {"prn": 0})
         self.assertEqual(_bound_rtcm_skyview_calculated({"satellites": "invalid"})["satellites"], [])
+
+    def test_rtcm_skyview_cache_is_capped_per_serial(self):
+        satellites = [{'id': f'RTCM:G:{index}', 'prn': index} for index in range(20)]
+        with patch.dict(mqtt.device_telemetry_cache, {}, clear=True), \
+             patch.object(mqtt, 'RTCM_MAX_CACHED_SATELLITES_PER_SERIAL', 10):
+            mqtt._cache_rtcm_signal_snapshot('BASE', {'satellites': satellites})
+            cached = mqtt.device_telemetry_cache['BASE']['rtcm_satellites']
+
+        self.assertEqual(len(cached), 10)
+        self.assertNotIn('RTCM:G:0', cached)
+        self.assertIn('RTCM:G:19', cached)
 
     def test_agent_constellation_names_are_case_insensitive(self):
         for nav_system, code in (

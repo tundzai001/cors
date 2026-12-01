@@ -107,6 +107,19 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_failed_attempts_on_admin_username_still_hit_rate_limit(self):
+        limiter = AdvancedRateLimiter(max_attempts=5, window_minutes=1,
+                                      block_duration_minutes=1, permanent_block_threshold=10)
+        ip = "192.0.2.19"
+        with patch.object(limiter, "_apply_temporary_block", AsyncMock()) as block:
+            for _ in range(4):
+                await limiter._apply_attempt_policy(object(), ip, "admin", 1000, 0, False)
+            with self.assertRaises(HTTPException) as error:
+                await limiter._apply_attempt_policy(object(), ip, "admin", 1000, 0, False)
+
+        self.assertEqual(error.exception.status_code, 429)
+        block.assert_awaited_once()
+
     async def test_ui_websocket_rtcm_leases_are_scoped_to_authenticated_user(self):
         socket = SimpleNamespace(send_json=AsyncMock())
         start = {'action': 'start_rtcm', 'mountpoint': 'BASE', 'client_instance_id': 'phone'}

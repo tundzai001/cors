@@ -115,6 +115,21 @@ class StatusReconcilerTests(unittest.IsolatedAsyncioTestCase):
                                         source='mqtt', received_at=self.now + 2)
         self.assertEqual(stale.reason, 'out_of_order_sequence')
 
+    async def test_attacker_selected_serial_state_is_lru_bounded(self):
+        reconciler = StatusReconciler(max_states=100)
+        for index in range(101):
+            serial = f'BASE-{index:03d}'
+            decision = await reconciler.accept(
+                {'serial': serial, 'status': 'online', 'status_boot_id': f'boot-{index}',
+                 'status_sequence': 1, 'agent_timestamp': self.now + index},
+                source='mqtt', received_at=self.now + index,
+            )
+            self.assertTrue(decision.accepted, decision.reason)
+
+        self.assertEqual(len(reconciler._states), 100)
+        self.assertIsNone(await reconciler.current_status('BASE-000'))
+        self.assertEqual(await reconciler.current_status('BASE-100'), 'online')
+
 
 if __name__ == '__main__':
     unittest.main()
