@@ -158,16 +158,34 @@ def _schedule_caster_status(serial, config, status_change, server_id):
 
 
 def _caster_status_target(host, port):
-    if not host or not port:
+    if not host:
         return host
-    if "://" in host:
-        from urllib.parse import urlsplit
+    from urllib.parse import urlsplit
 
-        parsed = urlsplit(host)
+    configured = str(host).strip()
+    parsed = urlsplit(configured if "://" in configured else f"http://{configured}")
+    hostname = (parsed.hostname or "").lower()
+    is_production_domain = (
+        hostname == "aitogy.com.vn"
+        or hostname.endswith(".aitogy.com.vn")
+        or hostname == "aitogy.click"
+        or hostname.endswith(".aitogy.click")
+    )
+
+    if is_production_domain and parsed.scheme in ("http", "https") and not parsed.username and not parsed.password:
+        target_port = parsed.port or port
+        netloc = hostname if not target_port else f"{hostname}:{target_port}"
+        return parsed._replace(
+            scheme="http", netloc=netloc, path="", query="", fragment=""
+        ).geturl()
+
+    if not port:
+        return host
+    if "://" in configured:
         if parsed.port is None:
             return parsed._replace(netloc=f"{parsed.netloc}:{port}").geturl()
-        return host
-    return host if ":" in host else f"{host}:{port}"
+        return configured
+    return configured if ":" in configured else f"{configured}:{port}"
 
 
 def _notify_casters_on_status_change(serial: str, device: models.Device, status_change: dict) -> None:
