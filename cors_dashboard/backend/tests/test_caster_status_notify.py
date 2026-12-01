@@ -10,10 +10,10 @@ from app.caster_status import _RejectCasterRedirects, _caster_status_target, _se
 
 
 class CasterStatusNotifyTests(unittest.IsolatedAsyncioTestCase):
-    def test_configured_scheme_keeps_the_ntrip_port(self):
-        self.assertEqual(_caster_status_target("https://aitogy.com.vn", 2101), "https://aitogy.com.vn:2101")
-        self.assertEqual(_caster_status_target("aitogy.click", 2101), "aitogy.click:2101")
-        self.assertEqual(_caster_status_target("https://aitogy.com.vn:8443", 2101), "https://aitogy.com.vn:8443")
+    def test_production_caster_domains_always_use_http(self):
+        self.assertEqual(_caster_status_target("https://aitogy.com.vn", 2101), "http://aitogy.com.vn:2101")
+        self.assertEqual(_caster_status_target("aitogy.click", 2101), "http://aitogy.click:2101")
+        self.assertEqual(_caster_status_target("https://aitogy.com.vn:8443", 2101), "http://aitogy.com.vn:8443")
 
     async def test_ntrip_ports_receive_http_status(self):
         payload = {"mountpoint": "HN01", "state": "streaming", "enabled": True}
