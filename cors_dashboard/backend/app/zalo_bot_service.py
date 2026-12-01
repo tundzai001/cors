@@ -206,7 +206,7 @@ class ZaloBotService(
     def _redact_command_secret(text: str) -> str:
         # Numeric editor fields can appear in slash commands, natural-language
         # requests, or quick replies without an explicit command prefix.
-        pattern = re.compile(r"(?<!\S)(1|7|15|23)(\s*=\s*|\s+)(\"[^\"]*\"|'[^']*'|\S+)")
+        pattern = re.compile(r"(?<!\S)(1|7|15|23)(\s*=\s*|\s+)(?:\"[^\"]*\"|'[^']*'|\S+)")
         text = pattern.sub(lambda match: match.group(1) + match.group(2) + REDACTED_VALUE, text)
         text = re.sub(r"(?i)(/register)(\s+)\S+", rf"\1\2{REDACTED_VALUE}", text)
         text = re.sub(r"(?i)(/link)(\s+)\S+", rf"\1\2{REDACTED_VALUE}", text)
