@@ -5,6 +5,13 @@ phiên bản mã cũ. Bảng dưới chỉ ghi những mục đã đối chiếu
 số issue Sonar để suy ra toàn bộ báo cáo đã được xử lý. “Đã sửa trong mã” chưa
 có nghĩa là bản sửa đã được triển khai và kiểm chứng trên trạm thực tế.
 
+Ghi chú vận hành: status-sync của caster `aitogy.com.vn` và `aitogy.click` chỉ
+dùng HTTP trên cổng NTRIP theo cấu hình production hiện tại. Mã luôn chuẩn hóa
+URL về HTTP, kể cả khi cấu hình cũ lưu `https://`; Sonar `python:S5332` vẫn báo
+cảnh báo tại hai URL này vì endpoint chưa hỗ trợ TLS. Không đổi scheme sang
+HTTPS cho tới khi dịch vụ caster được cấu hình TLS; gọi HTTPS trực tiếp vào cổng
+HTTP sẽ lỗi `WRONG_VERSION_NUMBER`.
+
 | Mục trong báo cáo | Trạng thái | Kiểm chứng |
 | --- | --- | --- |
 | [Công thức trong CSV Rover](../reports/security-scan/findings/front-e-005/front-e-005.md) | Đã trung hòa tiền tố công thức trong từng ô CSV; vẫn giữ escape dấu ngoặc kép. | `tests/frontend/rover-csv.test.js`. |
