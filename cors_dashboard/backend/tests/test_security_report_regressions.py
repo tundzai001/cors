@@ -69,12 +69,14 @@ class SecurityReportRegressionTests(unittest.TestCase):
             "/roverupdate rover 1=secret-one 4=2",
             "sửa rover rover 1 secret-one 4=2",
             "7=secret-one",
+            "/configset station 7=\"secret four\" 4=2101",
         ):
             with self.subTest(command=command):
                 redacted = ZaloBotService._redact_command_secret(command)
                 self.assertNotIn("secret-one", redacted)
                 self.assertNotIn("secret-two", redacted)
                 self.assertNotIn("secret-three", redacted)
+                self.assertNotIn("secret four", redacted)
                 if "4=" in command:
                     self.assertIn("4=", redacted)
                 debug = ZaloBotService._safe_debug_value({"edited_message": {"text": command}})

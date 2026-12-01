@@ -4131,6 +4131,17 @@ def _fresh_control_command(payload):
     return command_id, expires_at, now
 
 
+def _decode_control_command_entry(entry, now):
+    if not isinstance(entry, list) or len(entry) != 2:
+        return None
+    command_id, expiry = entry
+    if not isinstance(command_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,100}', command_id):
+        return None
+    if not isinstance(expiry, int) or not now <= expiry <= now + 360:
+        return None
+    return command_id, expiry
+
+
 def _load_control_command_ids():
     try:
         with open(CONTROL_REPLAY_PATH, 'r', encoding='utf-8') as cache_file:
@@ -4142,15 +4153,13 @@ def _load_control_command_ids():
         return OrderedDict()
     now = int(time.time())
     result = OrderedDict()
-    if isinstance(entries, list):
-        for entry in entries[-2048:]:
-            if not isinstance(entry, list) or len(entry) != 2:
-                continue
-            command_id, expiry = entry
-            if not isinstance(command_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,100}', command_id):
-                continue
-            if isinstance(expiry, int) and now <= expiry <= now + 360:
-                result[command_id] = expiry
+    if not isinstance(entries, list):
+        return result
+    for entry in entries[-2048:]:
+        decoded = _decode_control_command_entry(entry, now)
+        if decoded is not None:
+            command_id, expiry = decoded
+            result[command_id] = expiry
     return result
 
 

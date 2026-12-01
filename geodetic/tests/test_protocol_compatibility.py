@@ -64,7 +64,8 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
     def test_geotek_replay_ids_survive_restart_and_disk_failure_rejects_command(self):
         with tempfile.TemporaryDirectory() as directory:
             scope = load_functions(ROOT / 'geodetic/geotek_daithanh_aitogy.py',
-                                   {'_load_control_command_ids', '_save_control_command_ids',
+                                   {'_decode_control_command_entry', '_load_control_command_ids',
+                                    '_save_control_command_ids',
                                     '_prune_control_command_ids', '_remember_control_command'},
                                    {'os': os, 'tempfile': tempfile, 'json': json, 're': re, 'logging': logging,
                                     'OrderedDict': OrderedDict, 'time': SimpleNamespace(time=lambda: 1000),
@@ -78,6 +79,25 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(os, 'replace', side_effect=OSError('disk unavailable')):
                 self.assertFalse(scope['_remember_control_command']('another-id-123456', 1200, 1000, restored, lock))
             self.assertNotIn('another-id-123456', restored)
+
+    def test_geotek_replay_cache_loader_discards_invalid_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache_path = Path(directory) / 'replay.json'
+            cache_path.write_text(json.dumps([
+                ['valid-command-id-1234', 1200],
+                ['bad id', 1200],
+                ['expired-command-id-1234', 999],
+                ['far-future-command-id-1234', 2000],
+                ['missing-expiry'],
+            ]), encoding='utf-8')
+            scope = load_functions(
+                ROOT / 'geodetic/geotek_daithanh_aitogy.py',
+                {'_decode_control_command_entry', '_load_control_command_ids'},
+                {'os': os, 'json': json, 're': re, 'logging': logging,
+                 'OrderedDict': OrderedDict, 'time': SimpleNamespace(time=lambda: 1000),
+                 'CONTROL_REPLAY_PATH': str(cache_path)},
+            )
+            self.assertEqual(scope['_load_control_command_ids'](), OrderedDict([('valid-command-id-1234', 1200)]))
 
     def test_replay_cache_entries_are_validated_and_expired_entries_are_ignored(self):
         scope = load_functions(AGENT, {'_decode_seen_command_entry'}, {'re': re})
