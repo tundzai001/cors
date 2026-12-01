@@ -212,6 +212,17 @@ class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved['auth_license_bypass_by'], 'admin')
         self.assertNotIn('auth_license_bypass_at', saved)
 
+    async def test_security_page_middleware_blocks_framing(self):
+        from starlette.responses import Response
+
+        request = SimpleNamespace(
+            state=SimpleNamespace(), url=SimpleNamespace(path="/security"), method="GET"
+        )
+        response = await main.RequestIDMiddleware(object()).dispatch(request, AsyncMock(return_value=Response()))
+        self.assertEqual(response.headers["x-frame-options"], "DENY")
+        self.assertEqual(response.headers["content-security-policy"], "frame-ancestors 'none'")
+        self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+
     async def test_user_management_coordinator_cannot_read_admin_settings_or_logs(self):
         coordinator = SimpleNamespace(role="coordinator", username="coord", can_create_users=True)
         db = object()
