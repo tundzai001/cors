@@ -20,7 +20,7 @@ def load_functions(filename, names, scope):
     nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in names]
     if len(nodes) != len(names):
         raise AssertionError(f'Missing functions: {names}')
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), filename, 'exec'), scope)
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(APP / filename), 'exec'), scope)
     return scope
 
 

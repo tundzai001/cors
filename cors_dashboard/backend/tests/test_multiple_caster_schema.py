@@ -29,7 +29,8 @@ class MultipleCasterSchemaTests(unittest.TestCase):
                 schemas.ServiceConfig(removed_servers=[sid])
 
     def test_third_caster_is_available_to_rover_routing(self):
-        tree = ast.parse((Path(__file__).resolve().parents[1] / 'app/ntrip_control.py').read_text())
+        source = Path(__file__).resolve().parents[1] / 'app/ntrip_control.py'
+        tree = ast.parse(source.read_text())
         names = {'_extract_station_mountpoints', '_device_has_enabled_mountpoint', '_resolve_preferred_server_id_for_mountpoint'}
         nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
         scope = dict(models=SimpleNamespace(Device=object), Optional=Optional, List=List,
@@ -37,7 +38,7 @@ class MultipleCasterSchemaTests(unittest.TestCase):
                      _device_service_config=lambda device: device.service_config,
                      _normalize_mountpoint=lambda value: str(value or '').strip('/').lower(),
                      settings=SimpleNamespace(ENABLE_PREFERRED_HOST=False), logger=logging.getLogger(__name__))
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'ntrip_control.py', 'exec'), scope)
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), scope)
         config = {'server3_enabled': True, 'serverhost3': 'third.test', 'mountpoint3': 'THIRD'}
         device = SimpleNamespace(service_config=config)
         self.assertEqual(scope['_extract_station_mountpoints'](device), ['THIRD'])
