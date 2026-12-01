@@ -182,6 +182,22 @@ const getMapEffectiveStatus = (device) => (
     || String(device?.status || 'offline').toLowerCase()
 );
 
+function getCorsStationPopupContent(device, currentUser, status = getMapEffectiveStatus(device)) {
+    const displayName = escapeHtmlReact(device.name || 'Unknown Device');
+    const statusLabel = escapeHtmlReact(STATUS_TEXT_MAP[status] || status);
+    const serialHtml = currentUser?.role === 'admin'
+        ? `<small>${escapeHtmlReact(device.serial)}</small>`
+        : '';
+
+    return `
+        <div style="color: #333; min-width: 180px;">
+            <strong>Trạm Base: ${displayName}</strong> <br>
+            <span class="badge ${STATUS_CLASS_MAP[status] || 'bg-secondary'}">${statusLabel}</span><br>
+            ${serialHtml}
+        </div>
+    `;
+}
+
 
 // ===============================================================================
 // === FORM COMPONENTS
@@ -879,18 +895,8 @@ const AllStationsMap = memo(function AllStationsMap({ devices, currentUser }) {
                     const lon = Number.parseFloat(coords.lon);
                     bounds.push([lat, lon]);
 
-                    const displayName = escapeHtmlReact(device.name || 'Unknown Device');
                     const mapEffectiveStatus = getMapEffectiveStatus(device);
-                    const isAdmin = currentUser?.role === 'admin';
-                    const serialHtml = isAdmin ? `<small>${escapeHtmlReact(device.serial)}</small>` : '';
-
-                    const popupContent = `
-                        <div style="color: #333; min-width: 180px;">
-                            <strong>Trạm Base: ${displayName}</strong> <br>
-                            <span class="badge ${STATUS_CLASS_MAP[mapEffectiveStatus] || 'bg-secondary'}">${STATUS_TEXT_MAP[mapEffectiveStatus] || mapEffectiveStatus}</span><br>
-                            ${serialHtml}
-                        </div>
-                    `;
+                    const popupContent = getCorsStationPopupContent(device, currentUser, mapEffectiveStatus);
 
                     if (corsMarkers[device.serial]) {
                         corsMarkers[device.serial].setLatLng([lat, lon]);
