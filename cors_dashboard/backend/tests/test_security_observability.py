@@ -6,8 +6,10 @@ import logging
 from collections import defaultdict, deque
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Optional
 import unittest
 from unittest.mock import AsyncMock
+from fastapi import HTTPException, status
 
 APP = Path(__file__).resolve().parents[1] / 'app'
 
@@ -20,7 +22,7 @@ def methods(filename, classname, names, scope):
               '_generate_fingerprint', '_score_fingerprint_rotation', '_forget_fingerprint',
               '_get_block_duration', '_cleanup_old_attempts', '_clear_tracking', '_cached_stats',
               '_vpn_suspect_stats', '_traffic_history_stats', '_build_security_stats',
-              'cleanup_stale_data'} if classname == 'AdvancedRateLimiter' else set())
+              '_apply_attempt_policy', 'cleanup_stale_data'} if classname == 'AdvancedRateLimiter' else set())
     cls.body = [node for node in cls.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                 and node.name in names | extra]
     cls.bases = []
@@ -34,7 +36,8 @@ class SecurityObservabilityTests(unittest.IsolatedAsyncioTestCase):
         scope = {'time': self.clock, 'asyncio': asyncio, 'defaultdict': defaultdict, 'deque': deque,
                  'hashlib': hashlib, 'MAX_TRACKED_FINGERPRINTS': 10000, 'MAX_TRACKED_LINKS': 64,
                  'FINGERPRINT_RETENTION_SECONDS': 3600, 'logger': logging.getLogger(__name__),
-                 'Request': object}
+                 'Request': object, 'AsyncSession': object, 'Optional': Optional,
+                 'HTTPException': HTTPException, 'status': status}
         cls = methods('security.py', 'AdvancedRateLimiter', {'record_http_request','record_block_event','merge_runtime_stats'}, scope)
         self.limiter = cls(max_attempts=5, window_minutes=5, block_duration_minutes=1,
                            permanent_block_threshold=6)
@@ -130,6 +133,39 @@ class SecurityObservabilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(self.limiter.ip_attempts['ip']), [800, 950])
         self.limiter._clear_tracking('ip')
         self.assertNotIn('ip', self.limiter.ip_attempts)
+
+    async def test_login_policy_clears_success_and_enforces_threat_and_attempt_limits(self):
+        self.limiter.ip_attempts['success'].append(900)
+        await self.limiter._apply_attempt_policy(None, 'success', 'admin', 1000, 0, True)
+        self.assertNotIn('success', self.limiter.ip_attempts)
+
+        self.limiter.SUSPICIOUS_SCORE_THRESHOLD = 40
+        self.limiter.attack_mode = True
+        self.limiter.block_ip = AsyncMock()
+        with self.assertRaises(HTTPException) as threat:
+            await self.limiter._apply_attempt_policy(None, 'threat', 'user', 1000, 30, False)
+        self.assertEqual(threat.exception.status_code, status.HTTP_403_FORBIDDEN)
+        self.limiter.block_ip.assert_awaited_once()
+        self.assertIn('45', self.limiter.block_ip.await_args.kwargs['reason'])
+
+        self.limiter.attack_mode = False
+        self.limiter.block_ip = AsyncMock()
+        self.limiter.MAX_ATTEMPTS = 5
+        self.limiter.PERMANENT_THRESHOLD = 2
+        await self.limiter._apply_attempt_policy(None, 'permanent', 'user', 1000, 0, False)
+        with self.assertRaises(HTTPException) as permanent:
+            await self.limiter._apply_attempt_policy(None, 'permanent', 'user', 1001, 0, False)
+        self.assertEqual(permanent.exception.status_code, status.HTTP_403_FORBIDDEN)
+        self.limiter.block_ip.assert_awaited_once()
+
+        self.limiter.MAX_ATTEMPTS = 2
+        self.limiter.PERMANENT_THRESHOLD = 5
+        self.limiter._apply_temporary_block = AsyncMock()
+        await self.limiter._apply_attempt_policy(None, 'temporary', 'user', 1000, 0, False)
+        with self.assertRaises(HTTPException) as temporary:
+            await self.limiter._apply_attempt_policy(None, 'temporary', 'user', 1001, 0, False)
+        self.assertEqual(temporary.exception.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.limiter._apply_temporary_block.assert_awaited_once()
 
     def test_http_counts_are_per_second_and_decay_to_zero(self):
         for _ in range(4): self.limiter.record_http_request('192.0.2.1', 999)
