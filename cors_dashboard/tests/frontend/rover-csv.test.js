@@ -4,9 +4,13 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../../src/js/rovers-global.js'), 'utf8');
-const helper = source.slice(source.indexOf('    function safeRoverCsvCell('), source.indexOf('    function formatDuration('));
-const safeCell = vm.runInNewContext(`(${helper.trim()})`);
+const sourcePath = path.resolve(__dirname, '../../src/js/rovers-global.js');
+const source = fs.readFileSync(sourcePath, 'utf8');
+const start = source.indexOf('    function safeRoverCsvCell(');
+const end = source.indexOf('    function formatDuration(', start);
+const lineOffset = source.slice(0, start).split('\n').length - 1;
+const helper = `${'\n'.repeat(lineOffset)}(${source.slice(start, end).trim()})`;
+const safeCell = vm.runInNewContext(helper, {}, { filename: sourcePath });
 
 test('neutralizes spreadsheet formulas and escapes CSV quotes', () => {
     for (const value of ['=1+1', ' +1', '@formula', '-1', '\tvalue', '\rvalue']) {

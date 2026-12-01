@@ -4,7 +4,8 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'main.js'), 'utf8');
+const sourcePath = path.resolve(__dirname, '..', '..', 'src', 'js', 'main.js');
+const source = fs.readFileSync(sourcePath, 'utf8');
 const page = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'index.html'), 'utf8');
 const authScript = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).find(script => script.includes('Instant Auth Check'));
@@ -45,7 +46,7 @@ function app() {
         cancelAnimationFrame: (id) => frames.delete(id),
     });
     vm.runInContext(authScript, context);
-    vm.runInContext(source, context);
+    vm.runInContext(source, context, { filename: sourcePath });
     context.renders = renders;
     vm.runInContext('mapRoot = { render: tree => renders.push(tree) }', context);
     return {

@@ -4,8 +4,20 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../../src/js/rovers-global.js'), 'utf8');
-const section = (start, end) => source.slice(source.indexOf(`    function ${start}(`), source.indexOf(`    function ${end}(`));
+const sourcePath = path.resolve(__dirname, '../../src/js/rovers-global.js');
+const source = fs.readFileSync(sourcePath, 'utf8');
+const section = (start, end, async = false) => {
+    const marker = `    ${async ? 'async ' : ''}function ${start}(`;
+    const startIndex = source.indexOf(marker);
+    const endIndex = source.indexOf(`    function ${end}(`, startIndex);
+    const lineOffset = source.slice(0, startIndex).split('\n').length - 1;
+    return {
+        code: `${'\n'.repeat(lineOffset)}${source.slice(startIndex, endIndex)}`,
+    };
+};
+const evaluate = (code, context) => vm.runInNewContext(code.code, context, {
+    filename: sourcePath,
+});
 
 test('caster fields are rendered as text in live mountpoint selectors', () => {
     const injected = '"<img src=x onerror=alert(1)>';
@@ -23,7 +35,9 @@ test('caster fields are rendered as text in live mountpoint selectors', () => {
         getAllCasterSources: () => [{ host: injected, mountpoint: injected, identifier: injected }],
         applyLiveMpFilter() {},
     };
-    vm.runInNewContext(`${section('escapeHtml', 'normalizeUsername')}\n${section('renderAdminLiveMountpoints', 'renderCoordinatorExtraMountpoints')}\nrenderAdminLiveMountpoints();`, context);
+    evaluate(section('escapeHtml', 'normalizeUsername'), context);
+    evaluate(section('renderAdminLiveMountpoints', 'renderCoordinatorExtraMountpoints'), context);
+    context.renderAdminLiveMountpoints();
     for (const html of [list.innerHTML, filter.innerHTML]) {
         assert.ok(html.includes('&lt;img'));
         assert.ok(html.includes('&quot;'));
@@ -34,19 +48,16 @@ test('caster fields are rendered as text in live mountpoint selectors', () => {
 test('caster blocklist escapes all untrusted text and data attributes', async () => {
     const injected = '"<img src=x onerror=alert(1)>';
     const container = { innerHTML: '', querySelectorAll: () => [] };
-    const blocklist = source.slice(
-        source.indexOf('    async function renderBlocklistMapping('),
-        source.indexOf('    function shouldSkipMountpointRefresh('),
-    );
     const context = {
         document: { getElementById: id => id === 'blocklist-mapping-container' ? container : null },
         API_HEADERS: {},
         apiFetchRaw: async () => ({ ok: true, json: async () => [{
             username: injected, mountpoint: injected, blocked_at: 0, blocked_by: injected, reason: injected,
         }] }),
-        escapeHtml: vm.runInNewContext(`(${section('escapeHtml', 'normalizeUsername').trim()})`),
     };
-    await vm.runInNewContext(`${blocklist}\nrenderBlocklistMapping()`, context);
+    evaluate(section('escapeHtml', 'normalizeUsername'), context);
+    evaluate(section('renderBlocklistMapping', 'shouldSkipMountpointRefresh', true), context);
+    await context.renderBlocklistMapping();
     assert.ok(container.innerHTML.includes('&lt;img'));
     assert.ok(container.innerHTML.includes('&quot;'));
     assert.ok(!container.innerHTML.includes('<img'));
