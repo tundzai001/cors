@@ -212,6 +212,24 @@ class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved['auth_license_bypass_by'], 'admin')
         self.assertNotIn('auth_license_bypass_at', saved)
 
+    def test_ntrip_control_alias_routes_keep_control_token_dependency(self):
+        protected = {
+            ("GET", "/api/ntrip/wake-listen"), ("GET", "/api/ntrip/wake-station"),
+            ("POST", "/api/ntrip/wake-station"), ("GET", "/api/ntrip/stop-listen"),
+            ("GET", "/api/ntrip/stop-station"), ("POST", "/api/ntrip/stop-station"),
+        }
+        routes = {
+            (method, route.path): route
+            for route in main.app.routes
+            if hasattr(route, "dependant") and hasattr(route, "methods")
+            for method in route.methods
+        }
+        for key in protected:
+            with self.subTest(route=key):
+                self.assertIn(key, routes)
+                dependencies = {dependency.call for dependency in routes[key].dependant.dependencies}
+                self.assertIn(main._require_ntrip_control_token, dependencies)
+
     async def test_security_page_middleware_blocks_framing(self):
         from starlette.responses import Response
 
