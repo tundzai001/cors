@@ -6,10 +6,15 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import MagicMock, patch
 
-from app.caster_status import _RejectCasterRedirects, _send_status_to_caster
+from app.caster_status import _RejectCasterRedirects, _caster_status_target, _send_status_to_caster
 
 
 class CasterStatusNotifyTests(unittest.IsolatedAsyncioTestCase):
+    def test_configured_scheme_keeps_the_ntrip_port(self):
+        self.assertEqual(_caster_status_target("https://aitogy.com.vn", 2101), "https://aitogy.com.vn:2101")
+        self.assertEqual(_caster_status_target("aitogy.click", 2101), "aitogy.click:2101")
+        self.assertEqual(_caster_status_target("https://aitogy.com.vn:8443", 2101), "https://aitogy.com.vn:8443")
+
     async def test_ntrip_ports_receive_http_status(self):
         payload = {"mountpoint": "HN01", "state": "streaming", "enabled": True}
         response = MagicMock()
