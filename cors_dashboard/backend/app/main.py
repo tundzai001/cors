@@ -940,7 +940,7 @@ async def heartbeat_rtcm_session(
             raise HTTPException(status_code=404, detail="Session not found or expired")
 
         expected_prefix = f"user:{current_user.id}"
-        if not str(session.client_id).startswith(expected_prefix):
+        if str(session.client_id) != expected_prefix and not str(session.client_id).startswith(expected_prefix + ':'):
             raise HTTPException(status_code=403, detail="Session does not belong to this user")
         visible_serials = await _rtcm_visible_serials(auth_db, db, current_user)
         if visible_serials is not None and str(session.serial).strip().upper() not in visible_serials:
@@ -984,7 +984,7 @@ async def release_rtcm_session(
             raise HTTPException(status_code=404, detail="Session not found or already released")
 
         expected_prefix = f"user:{current_user.id}"
-        if not str(session.client_id).startswith(expected_prefix):
+        if str(session.client_id) != expected_prefix and not str(session.client_id).startswith(expected_prefix + ':'):
             raise HTTPException(status_code=403, detail="Session does not belong to this user")
 
         serial = str(session.serial)
@@ -1062,7 +1062,10 @@ async def ntrip_stop_forward(
 
         device = await crud.get_device_by_serial(db, req.serial)
         active_mountpoint = _extract_active_mountpoint(device)
-        if active_mountpoint:
+        if active_mountpoint and any(
+            _normalize_mountpoint(mountpoint) == _normalize_mountpoint(active_mountpoint)
+            for _, mountpoint in active_rows
+        ):
             remaining_for_active_mountpoint = await _count_active_mountpoint_sessions(
                 db,
                 req.serial,

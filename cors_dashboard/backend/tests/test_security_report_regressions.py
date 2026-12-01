@@ -2,7 +2,7 @@ import unittest
 import json
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -76,6 +76,49 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rtcm_activation_rejects_station_outside_scope_before_mutation(self):
+        user = SimpleNamespace(id=7, role='viewer')
+        db = SimpleNamespace(execute=AsyncMock(), commit=AsyncMock())
+        with patch.object(main.crud, 'get_device_by_serial', AsyncMock(return_value=object())), \
+             patch.object(main, '_rtcm_visible_serials', AsyncMock(return_value={'OWN'})), \
+             patch.object(main, '_set_station_stream', AsyncMock()) as set_stream:
+            with self.assertRaises(HTTPException) as error:
+                await main.activate_rtcm_station('OTHER', schemas.RTCMStationActivateRequest(), db, object(), user)
+        self.assertEqual(error.exception.status_code, 403)
+        db.execute.assert_not_awaited()
+        set_stream.assert_not_awaited()
+
+    async def test_rtcm_session_user_prefix_cannot_match_another_user(self):
+        user = SimpleNamespace(id=7)
+        for client_id in ('user:70', 'user:70:phone', 'user:7other'):
+            with self.subTest(client_id=client_id):
+                session = SimpleNamespace(client_id=client_id, expires_at=9999999999, serial='OTHER')
+                db = SimpleNamespace(get=AsyncMock(return_value=session), execute=AsyncMock(), commit=AsyncMock())
+                with self.assertRaises(HTTPException) as heartbeat_error:
+                    await main.heartbeat_rtcm_session('session', schemas.RTCMSessionHeartbeatRequest(), db, object(), user)
+                self.assertEqual(heartbeat_error.exception.status_code, 403)
+                with self.assertRaises(HTTPException) as release_error:
+                    await main.release_rtcm_session('session', db, user)
+                self.assertEqual(release_error.exception.status_code, 403)
+                db.execute.assert_not_awaited()
+                db.commit.assert_not_awaited()
+
+    async def test_ntrip_stop_only_deactivates_mountpoint_of_released_session(self):
+        user = SimpleNamespace(id=7)
+        request = schemas.RTCMNtripStopRequest(serial='STATION', client_instance_id='phone')
+        for rows, should_stop in (([], False), ([('session', 'OTHER')], False), ([('session', 'ACTIVE')], True)):
+            with self.subTest(rows=rows):
+                result = MagicMock()
+                result.all.return_value = rows
+                db = SimpleNamespace(execute=AsyncMock(return_value=result), commit=AsyncMock())
+                with patch.object(main, '_count_active_station_sessions', AsyncMock(return_value=0)), \
+                     patch.object(main, '_count_active_mountpoint_sessions', AsyncMock(return_value=0)), \
+                     patch.object(main.crud, 'get_device_by_serial', AsyncMock(return_value=object())), \
+                     patch.object(main, '_extract_active_mountpoint', return_value='ACTIVE'), \
+                     patch.object(main, '_set_station_stream', AsyncMock()) as stop:
+                    await main.ntrip_stop_forward(request, db, user)
+                self.assertEqual(stop.await_count, int(should_stop))
+
     async def test_device_status_cannot_override_managed_license_bypass(self):
         serial = 'LP_001122334455'
         forged = {'auth_license_bypass': True, 'auth_license_bypass_by': 'attacker',

@@ -17,6 +17,21 @@ class RouteOwnershipTests(unittest.IsolatedAsyncioTestCase):
         self.state.start()
         self.addCleanup(self.state.stop)
 
+    async def test_stop_does_not_deactivate_without_matching_lease(self):
+        for entries, should_stop in (([], False), ([('session', 'other', 'caster.test')], False),
+                                     ([('session', 'active', 'caster.test')], True)):
+            with self.subTest(entries=entries):
+                db = AsyncMock()
+                db.execute.return_value = rows(entries)
+                with patch.object(control, 'device_session_scope') as scope, \
+                     patch.object(control.crud, 'get_device_by_serial', AsyncMock(return_value=object())), \
+                     patch.object(control, '_extract_active_mountpoint', return_value='active'), \
+                     patch.object(control, '_count_active_mountpoint_sessions', AsyncMock(return_value=0)), \
+                     patch.object(control, '_set_station_stream', AsyncMock()) as stop:
+                    scope.return_value.__aenter__.return_value = db
+                    await control._ntrip_mqtt_stop('station', 'client', caster_host='caster.test')
+                self.assertEqual(stop.await_count, int(should_stop))
+
     async def test_enabled_owner_wins_over_disabled_duplicate_in_either_row_order(self):
         old = ('old', {'mountpoint1': 'SinQuyen2', 'server1_enabled': False}, {})
         live = ('live', {'mountpoint1': 'SinQuyen2', 'server1_enabled': True}, {})
