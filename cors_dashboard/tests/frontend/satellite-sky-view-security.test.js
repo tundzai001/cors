@@ -12,7 +12,7 @@ function evaluateFunction(name, nextName, context) {
     const end = source.indexOf(`function ${nextName}(`, start);
     const lineOffset = source.slice(0, start).split('\n').length - 1;
     const code = `${'\n'.repeat(lineOffset)}${source.slice(start, end)}`;
-    vm.runInNewContext(code, context, { filename: 'satellite-sky-view-extract.js' });
+    vm.runInNewContext(code, context, { filename: sourcePath });
 }
 
 test('satellite PRN normalization rejects non-finite and HTML-like values', () => {

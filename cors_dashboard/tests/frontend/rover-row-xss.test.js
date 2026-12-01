@@ -5,7 +5,8 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 test('Rover table escapes user-controlled row fields', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../../src/js/rovers-global.js'), 'utf8');
+    const sourcePath = path.resolve(__dirname, '../../src/js/rovers-global.js');
+    const source = fs.readFileSync(sourcePath, 'utf8');
     const start = source.indexOf('function createRoverRowElement(');
     const end = source.indexOf('function patchEditedRoverRow(', start);
     assert.notEqual(start, -1);
@@ -27,7 +28,10 @@ test('Rover table escapes user-controlled row fields', () => {
         selectedRoverKeys: new Set(),
         getRoverKey: () => 'key',
     };
-    vm.runInNewContext(source.slice(start, end), context);
+    const lineOffset = source.slice(0, start).split('\n').length - 1;
+    vm.runInNewContext(`${'\n'.repeat(lineOffset)}${source.slice(start, end)}`, context, {
+        filename: sourcePath,
+    });
     const injected = '<img src=x onerror=alert(1)>';
     const row = context.createRoverRowElement({
         username: injected, password: injected, mountpoints: [injected], type: 'db', caster_infos: [],

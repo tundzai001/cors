@@ -5,7 +5,8 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 test('authenticated station popup escapes name, serial, and unknown status', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../../src/js/react-components.js'), 'utf8');
+    const sourcePath = path.resolve(__dirname, '../../src/js/react-components.js');
+    const source = fs.readFileSync(sourcePath, 'utf8');
     const escapeStart = source.indexOf('function escapeHtmlReact(');
     const escapeEnd = source.indexOf('// === PREMIUM UI COMPONENTS', escapeStart);
     const popupStart = source.indexOf('function getCorsStationPopupContent(');
@@ -20,8 +21,14 @@ test('authenticated station popup escapes name, serial, and unknown status', () 
         STATUS_CLASS_MAP: {online: 'bg-success'},
         getMapEffectiveStatus: device => device.status,
     };
-    vm.runInNewContext(source.slice(escapeStart, escapeEnd), context);
-    vm.runInNewContext(source.slice(popupStart, popupEnd), context);
+    const escapeOffset = source.slice(0, escapeStart).split('\n').length - 1;
+    const popupOffset = source.slice(0, popupStart).split('\n').length - 1;
+    vm.runInNewContext(`${'\n'.repeat(escapeOffset)}${source.slice(escapeStart, escapeEnd)}`, context, {
+        filename: sourcePath,
+    });
+    vm.runInNewContext(`${'\n'.repeat(popupOffset)}${source.slice(popupStart, popupEnd)}`, context, {
+        filename: sourcePath,
+    });
 
     const injected = '<img src=x onerror=alert(1)>';
     const html = context.getCorsStationPopupContent(

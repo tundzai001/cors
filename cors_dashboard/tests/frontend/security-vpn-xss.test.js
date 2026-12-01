@@ -5,7 +5,8 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 test('VPN intelligence escapes fingerprint, user agent, and risk label', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../../src/js/security.js'), 'utf8');
+    const sourcePath = path.resolve(__dirname, '../../src/js/security.js');
+    const source = fs.readFileSync(sourcePath, 'utf8');
     const start = source.indexOf('function renderVpnIntelligence(');
     const end = source.indexOf('function handleAttackMode(', start);
     assert.notEqual(start, -1);
@@ -18,7 +19,10 @@ test('VPN intelligence escapes fingerprint, user agent, and risk label', () => {
         })[char]),
         document: { createElement: () => ({ innerHTML: '' }) },
     };
-    vm.runInNewContext(source.slice(start, end), context);
+    const lineOffset = source.slice(0, start).split('\n').length - 1;
+    vm.runInNewContext(`${'\n'.repeat(lineOffset)}${source.slice(start, end)}`, context, {
+        filename: sourcePath,
+    });
     const injected = '<img src=x onerror=alert(1)>';
     context.renderVpnIntelligence([{ fingerprint: injected, user_agent: injected, risk_level: injected, ip_count: 1 }]);
     assert.equal(rows.length, 1);
