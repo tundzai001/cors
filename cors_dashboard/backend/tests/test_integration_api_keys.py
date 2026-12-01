@@ -1,16 +1,12 @@
-import ast
 import hashlib
-import logging
 import sqlite3
 import time
 import unittest
-from typing import Any, Optional
-from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import HTTPException, Response
-from app import auth, models
+from app import auth, map_routes, models
 from app.status_reconciler import normalize_station_snapshot
 
 from app.routers.api_keys import ApiKeyPolicy, _validate_policy, project_station_items, require_integration_key, require_station_edit, SavedApiKey, _key_metadata, create_api_key, reveal_api_key, save_existing_api_key, RevealApiKey, _token_cipher, reveal_rate_limiter
@@ -100,32 +96,21 @@ class IntegrationApiKeyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(normalize_station_snapshot({"status": "offline", "timestamp": now, "offline_since": now - 500}, now=now)["offline_since"], now - 500)
 
     async def test_map_cache_hit_and_miss_both_return_effective_offline(self):
-        source = Path(__file__).parents[1] / "app" / "map_routes.py"
-        function = next(node for node in ast.parse(source.read_text()).body if isinstance(node, ast.AsyncFunctionDef) and node.name == "_get_map_station_items")
-        namespace = {
-            "Any": Any, "Optional": Optional, "Response": Response, "AsyncSession": object, "Depends": lambda _: None, "get_db": None,
-            "time": time, "models": models, "select": __import__("sqlalchemy").select,
-            "logging": logging, "logger": logging.getLogger(__name__),
-            "schemas": SimpleNamespace(redact_config_secrets=lambda value: value),
-            "normalize_station_snapshot": normalize_station_snapshot, "PUBLIC_MAP_CACHE_TTL_SECONDS": 30,
-            "_device_total_bps": lambda device: device.bps,
-            "crud": SimpleNamespace(is_blocked_device_serial=lambda serial: False),
-        }
-        exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), namespace)
         old_timestamp = int(time.time()) - 1000
         item = {"serial": "A", "status": "awaiting_license", "timestamp": old_timestamp, "bps": 1250, "ntrip_connected": True}
         device = SimpleNamespace(**item, name="Alpha", base_config={"lat": 21, "lon": 105}, service_config={}, ntrip_status={}, offline_since=None, is_provisioned=False)
         db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: [device]))))
         for cached in (True, False):
-            namespace["public_map_cache"] = [dict(item)] if cached else None
-            namespace["public_map_cache_updated_monotonic"] = time.monotonic()
             response = Response()
-            result = await namespace["_get_map_station_items"](response, db)
-            with self.subTest(cached=cached):
+            with self.subTest(cached=cached), patch.multiple(
+                map_routes, public_map_cache=[dict(item)] if cached else None,
+                public_map_cache_updated_monotonic=time.monotonic(),
+            ):
+                result = await map_routes._get_map_station_items(response, db)
                 self.assertEqual(response.headers["X-Data-Cache"], "HIT" if cached else "MISS")
                 self.assertEqual(result[0]["status"], "offline")
                 self.assertEqual(result[0]["offline_since"], old_timestamp + 180)
-                self.assertEqual(namespace["public_map_cache"][0]["status"], "awaiting_license")
+                self.assertEqual(map_routes.public_map_cache[0]["status"], "awaiting_license")
 
     async def test_saved_key_is_encrypted_and_reveal_is_admin_only(self):
         db = SimpleNamespace(add=Mock(), commit=AsyncMock(), refresh=AsyncMock())
