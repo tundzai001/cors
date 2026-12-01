@@ -1,3 +1,5 @@
+import { GnssConfigVerification } from './gnss-configuration.js';
+
 function getBaseStartupMessage(baseStartup, receiverOffline) {
     if (receiverOffline) return 'Thiết bị offline; trạng thái bên dưới là lần nhận gần nhất.';
     const messages = {
@@ -177,6 +179,7 @@ function BaseReceiverStatusCard(props) {
     const {
         baseStartup, receiverOffline, savedMethodLabel, disabled, isReadingReceiver, supportsReceiverReadback,
         handleReadReceiver, receiverLabel, savedMethod, isSubmitting, device, pendingReadbackRevision,
+        surveyStatus, surveyState, surveyStartedAt, surveyElapsedSeconds,
     } = props;
     const readbackProps = { ...props };
     return <div className="card bg-dark border-secondary mb-3">
