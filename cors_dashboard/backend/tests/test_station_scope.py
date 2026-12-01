@@ -69,8 +69,9 @@ class StationScopeTests(unittest.IsolatedAsyncioTestCase):
              patch.object(users.ui_manager, "broadcast", new=AsyncMock()):
             response = await users.create_user(data, auth_db, devices_db,
                                                SimpleNamespace(id=1, username="admin", role="admin"))
-        self.assertTrue(create.await_args.kwargs["can_create_users"])
-        self.assertEqual(create.await_args.kwargs["view_only_bases"], ["VIEW"])
+        options = create.await_args.kwargs['options']
+        self.assertTrue(options.can_create_users)
+        self.assertEqual(options.view_only_bases, ['VIEW'])
         self.assertEqual(device.user_id, 10)
         self.assertTrue(response.can_create_users)
 
