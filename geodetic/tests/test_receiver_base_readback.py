@@ -449,9 +449,21 @@ assert.strictEqual(context.window.CorsReceiverCoordinates.fromReceiver(positions
     async def test_command_reports_error_instead_of_false_success(self):
         nodes = [node for node in ast.parse(SOURCE.read_text()).body
                  if getattr(node, 'name', None) == '_process_command']
+        async def check_base_status(context):
+            await scope['refresh_receiver_base_status'](context['agent'], context['gnss_reader'])
+
         scope = dict(self.s, AgentManager=object, mqtt=SimpleNamespace(Client=object),
                      seen_command_ids={}, current_state='ONLINE', _record_command_result=Mock(),
                      send_status=AsyncMock(), is_remote_locked=lambda: False,
+                     _extract_command_payload=AsyncMock(side_effect=lambda data, *_args: (
+                         data['command'], data.get('payload') or {}, data.get('command_id', '')
+                     )),
+                     _accept_command_envelope=AsyncMock(return_value=True),
+                     _validate_received_command=AsyncMock(return_value=True),
+                     _handle_device_lock_commands=AsyncMock(return_value=False),
+                     _reject_when_device_locked=AsyncMock(return_value=False),
+                     _start_command_execution=AsyncMock(return_value=('ONLINE', False, True)),
+                     _COMMAND_HANDLERS={'CHECK_BASE_STATUS': check_base_status},
                      _validate_command_payload=lambda *args: (True, ''),
                      _runtime_serial_baud=lambda *args: 38400)
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), 'exec'), scope)
