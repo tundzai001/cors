@@ -842,17 +842,17 @@ async def _validate_rover_update_scope(rover, update_req, devices_db, db, curren
         raise HTTPException(status_code=403, detail="Chỉ admin được cấu hình lưu phiên Rover.")
     if update_req.auto_save_fixed_points is not None and current_user.role != auth.Role.ADMIN:
         raise HTTPException(status_code=403, detail="Chỉ admin được cấu hình tự lưu điểm Fixed.")
-    if update_req.selected_serials and current_user.role != auth.Role.ADMIN:
+    serials = update_req.selected_serials or (rover.base_serial.split(",") if rover.base_serial else [])
+    if current_user.role != auth.Role.ADMIN and (update_req.selected_serials or update_req.mountpoints is not None):
         manageable = await crud.get_rover_manageable_base_serials(devices_db, current_user, db)
         selected = {
             str(serial).strip().upper()
-            for serial in update_req.selected_serials
+            for serial in serials
             if str(serial).strip()
         }
         if not selected.issubset(manageable):
             raise HTTPException(status_code=403, detail="Rover chỉ được gán vào trạm trong phạm vi của bạn.")
     if current_user.role != auth.Role.ADMIN and update_req.mountpoints is not None:
-        serials = update_req.selected_serials or (rover.base_serial.split(",") if rover.base_serial else [])
         allowed = await crud.rover_mountpoints_within_scope(
             devices_db, current_user, serials, update_req.mountpoints
         )
