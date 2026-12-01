@@ -17,7 +17,10 @@ def methods(filename, classname, names, scope):
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == classname)
     extra = ({'__init__', '_score_request_pattern', '_record_request_activity',
               '_check_global_attack_pattern', '_record_traffic_tick', '_add_tracking_link',
-              '_generate_fingerprint'} if classname == 'AdvancedRateLimiter' else set())
+              '_generate_fingerprint', '_score_fingerprint_rotation', '_forget_fingerprint',
+              '_get_block_duration', '_cleanup_old_attempts', '_clear_tracking', '_cached_stats',
+              '_vpn_suspect_stats', '_traffic_history_stats', '_build_security_stats',
+              'cleanup_stale_data'} if classname == 'AdvancedRateLimiter' else set())
     cls.body = [node for node in cls.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                 and node.name in names | extra]
     cls.bases = []
@@ -54,6 +57,79 @@ class SecurityObservabilityTests(unittest.IsolatedAsyncioTestCase):
         self.limiter._record_request_activity(request, 1000, '192.0.2.20')
         self.limiter._check_global_attack_pattern(1000)
         self.assertEqual(list(self.limiter.global_request_rate), [1000])
+        self.limiter.global_request_rate.clear()
+        self.limiter.GLOBAL_RATE_THRESHOLD = 2
+        self.limiter.ATTACK_MODE_DURATION = 10
+        for now in (1000, 1001, 1002):
+            self.limiter._check_global_attack_pattern(now)
+        self.assertTrue(self.limiter.attack_mode)
+        self.limiter._check_global_attack_pattern(1013)
+        self.assertFalse(self.limiter.attack_mode)
+
+    def test_fingerprint_rotation_scores_and_tracking_links_stay_bounded(self):
+        self.limiter.MAX_IPS_PER_FINGERPRINT = 2
+        self.limiter.MAX_FINGERPRINTS_PER_IP = 1
+        self.assertEqual(self.limiter._score_fingerprint_rotation('192.0.2.1', 'same'), 0)
+        self.assertEqual(self.limiter._score_fingerprint_rotation('192.0.2.2', 'same'), 0)
+        self.assertEqual(self.limiter._score_fingerprint_rotation('192.0.2.3', 'same'), 50)
+        self.assertEqual(self.limiter._score_fingerprint_rotation('192.0.2.3', 'other'), 25)
+        self.assertEqual(self.limiter._score_fingerprint_rotation('192.0.2.3', 'third'), 25)
+        links = set()
+        for index in range(80):
+            self.limiter._add_tracking_link(links, str(index))
+        self.assertEqual(len(links), 64)
+
+    def test_cleanup_removes_stale_attempts_and_fingerprint_links(self):
+        self.clock.time = lambda: 10000
+        self.limiter.ip_attempts.update({'stale': deque([100]), 'fresh': deque([9950])})
+        self.limiter.ip_fingerprints['stale'].add('old-fingerprint')
+        self.limiter.fingerprint_to_ips['old-fingerprint'].add('stale')
+        self.limiter.fingerprint_history['old-fingerprint'] = {
+            'ips': {'stale'}, 'first_seen': 100, 'last_seen': 100,
+        }
+        self.limiter.fingerprint_to_ips['empty'] = set()
+        self.limiter.cleanup_stale_data()
+        self.assertNotIn('stale', self.limiter.ip_attempts)
+        self.assertIn('fresh', self.limiter.ip_attempts)
+        self.assertNotIn('old-fingerprint', self.limiter.fingerprint_history)
+        self.assertNotIn('stale', self.limiter.ip_fingerprints)
+        self.assertNotIn('empty', self.limiter.fingerprint_to_ips)
+
+    def test_security_stats_cache_suspects_and_traffic_are_bounded(self):
+        self.limiter._stats_cache['stats'] = {
+            'value': {'count': 3}, 'ts': 998, 'attack_mode': False,
+        }
+        self.assertEqual(self.limiter._cached_stats('stats', 1000, 5)['_cache_age_seconds'], 2)
+        self.assertIsNone(self.limiter._cached_stats('stats', 1003, 5))
+        self.limiter.fingerprint_history.update({
+            'low': {'ips': {'1', '2'}, 'recent_count': 10},
+            'medium': {'ips': {'1', '2', '3'}, 'recent_count': 0},
+            'high': {'ips': {'1', '2', '3', '4', '5'}, 'recent_count': 0},
+            'critical': {'ips': {'1', '2', '3', '4'}, 'recent_count': 40},
+        })
+        suspects = self.limiter._vpn_suspect_stats()
+        self.assertEqual([item['fingerprint'] for item in suspects], ['critical', 'high', 'medium'])
+        self.assertEqual([item['risk_level'] for item in suspects], ['CRITICAL', 'HIGH', 'MEDIUM'])
+        self.assertEqual([item['suggested_mitigation'] for item in suspects], ['challenge', 'challenge', 'monitor'])
+        self.limiter.traffic_history = deque([1, 2, 3], maxlen=60)
+        self.assertEqual(self.limiter._traffic_history_stats()[-3:], [1, 2, 3])
+        self.assertEqual(len(self.limiter._traffic_history_stats()), 60)
+        self.limiter.suspicious_patterns = {'low': 20, 'high': 21}
+        stats = self.limiter._build_security_stats(1000, [], [])
+        self.assertEqual(stats['suspicious_ips'], [{'ip': 'high', 'score': 21}])
+
+    def test_block_duration_escalation_and_old_attempt_cleanup(self):
+        self.limiter.BLOCK_DURATION_SECONDS = 60
+        self.limiter.block_escalation.update({'first': 0, 'second': 2, 'last': 99})
+        self.assertEqual(self.limiter._get_block_duration('first'), 60)
+        self.assertEqual(self.limiter._get_block_duration('second'), 720)
+        self.assertEqual(self.limiter._get_block_duration('last'), 2880)
+        self.limiter.WINDOW_SECONDS = 300
+        self.limiter.ip_attempts['ip'] = deque([600, 800, 950])
+        self.limiter._cleanup_old_attempts('ip', 1000)
+        self.assertEqual(list(self.limiter.ip_attempts['ip']), [800, 950])
+        self.limiter._clear_tracking('ip')
+        self.assertNotIn('ip', self.limiter.ip_attempts)
 
     def test_http_counts_are_per_second_and_decay_to_zero(self):
         for _ in range(4): self.limiter.record_http_request('192.0.2.1', 999)
