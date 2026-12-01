@@ -16,7 +16,7 @@ const section = (start, end, async = false) => {
     };
 };
 const evaluate = (code, context) => vm.runInNewContext(code.code, context, {
-    filename: sourcePath,
+    filename: 'rover-mountpoint-extract.js',
 });
 
 test('caster fields are rendered as text in live mountpoint selectors', () => {

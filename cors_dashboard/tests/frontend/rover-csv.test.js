@@ -10,7 +10,7 @@ const start = source.indexOf('    function safeRoverCsvCell(');
 const end = source.indexOf('    function formatDuration(', start);
 const lineOffset = source.slice(0, start).split('\n').length - 1;
 const helper = `${'\n'.repeat(lineOffset)}(${source.slice(start, end).trim()})`;
-const safeCell = vm.runInNewContext(helper, {}, { filename: sourcePath });
+const safeCell = vm.runInNewContext(helper, {}, { filename: 'rover-csv-extract.js' });
 
 test('neutralizes spreadsheet formulas and escapes CSV quotes', () => {
     for (const value of ['=1+1', ' +1', '@formula', '-1', '\tvalue', '\rvalue']) {
