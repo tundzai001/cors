@@ -13,7 +13,7 @@ nodes = [node for node in tree.body if
          isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SERVICE_PASSWORD_FIELDS" for t in node.targets)
          or isinstance(node, ast.FunctionDef) and node.name in ("preserve_service_passwords", "service_config_deployment_payload", "service_password_fields", "service_server_ids")]
 scope = {'re': re}
-exec(compile(ast.Module(body=nodes, type_ignores=[]), "schemas.py", "exec"), scope)
+exec(compile(ast.Module(body=nodes, type_ignores=[]), str(APP / "schemas.py"), "exec"), scope)
 preserve = scope["preserve_service_passwords"]
 
 
@@ -95,7 +95,7 @@ class ServicePasswordPreservationTests(unittest.TestCase):
                        "mqtt_handler": SimpleNamespace(device_sync_cache={}),
                        "_preserve_relay_config_metadata": lambda serial, old, updated: updated}
             nodes = [incoming, blank_filter, *mode_assignments, assignment("service_config_payload"), assignment("pi_command")]
-            exec(compile(ast.Module(body=nodes, type_ignores=[]), "main.py", "exec"), context)
+            exec(compile(ast.Module(body=nodes, type_ignores=[]), str(APP / "device_command_routes.py"), "exec"), context)
             self.assertFalse(context["station_mode_changed"])
             saved = context["service_config_payload"]
             sent = context["pi_command"]["payload"]

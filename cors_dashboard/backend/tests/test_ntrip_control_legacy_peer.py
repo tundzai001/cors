@@ -24,7 +24,7 @@ class LegacyCasterControlTests(unittest.IsolatedAsyncioTestCase):
         nodes = [n for n in helper_tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'is_configured_caster_peer']
         scope = dict(asyncio=asyncio, ipaddress=ipaddress, socket=socket, time=time,
                      configured_caster_hosts=lambda: ['192.0.2.73'], _caster_peer_cache={})
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'helpers.py', 'exec'), scope)
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(APP / 'caster_helpers.py'), 'exec'), scope)
         self.assertTrue(await scope['is_configured_caster_peer']('192.0.2.73'))
         self.assertFalse(await scope['is_configured_caster_peer']('192.0.2.90'))
         self.assertFalse(await scope['is_configured_caster_peer']('unknown'))
@@ -33,7 +33,7 @@ class LegacyCasterControlTests(unittest.IsolatedAsyncioTestCase):
         scope.update(Request=object, Optional=Optional, Header=lambda *args, **kwargs: None,
                      settings=SimpleNamespace(NTRIP_CONTROL_TOKEN=''), os=SimpleNamespace(getenv=lambda *args: ''),
                      HTTPException=HTTPException, hmac=hmac)
-        exec(compile(ast.Module(body=[function], type_ignores=[]), 'main.py', 'exec'), scope)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(APP / 'main.py'), 'exec'), scope)
         check = scope['_require_ntrip_control_token']
         await check(SimpleNamespace(client=SimpleNamespace(host='192.0.2.73')), None)
         untrusted_peer = SimpleNamespace(host='192.0.2.90')

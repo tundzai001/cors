@@ -15,7 +15,7 @@ def methods(filename, classname, names, scope):
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == classname)
     cls.body = [node for node in cls.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names]
     cls.bases = []
-    exec(compile(ast.Module(body=[cls], type_ignores=[]), filename, 'exec'), scope)
+    exec(compile(ast.Module(body=[cls], type_ignores=[]), str(APP / filename), 'exec'), scope)
     return scope[classname]
 
 
