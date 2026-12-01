@@ -40,6 +40,22 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(decode(['short', 1200], 1000))
         self.assertIsNone(decode({'id': command_id}, 1000))
 
+    def test_replay_cache_persists_and_restores_unexpired_command_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'command_replay_cache.json'
+            scope = load_functions(AGENT, {'_decode_seen_command_entry', '_load_seen_command_ids',
+                                           '_persist_seen_command_ids'}, dict(
+                re=re, json=json, os=os, tempfile=tempfile, logging=logging, OrderedDict=OrderedDict,
+                time=SimpleNamespace(time=lambda: 1000),
+                COMMAND_REPLAY_CACHE_PATH=str(path),
+                seen_command_ids=OrderedDict([('command-id-123456', 1300)]),
+            ))
+            scope['_persist_seen_command_ids']()
+            scope['seen_command_ids'] = OrderedDict()
+            restored = scope['_load_seen_command_ids']()
+            self.assertEqual(restored, OrderedDict([('command-id-123456', 1300)]))
+            self.assertEqual(list(Path(directory).iterdir()), [path])
+
     def test_status_does_not_publish_numbered_password_aliases(self):
         for path in (AGENT, ROOT / 'geodetic/geotek_daithanh_aitogy.py'):
             scope = load_functions(path, {'_status_safe_config'}, {'re': re})
