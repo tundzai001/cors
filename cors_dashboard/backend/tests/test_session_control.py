@@ -7,6 +7,7 @@ import time
 import os
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
+from starlette.requests import Request
 
 from app import auth, models, schemas
 
@@ -33,14 +34,14 @@ class SessionControlTests(unittest.IsolatedAsyncioTestCase):
                     db = SimpleNamespace(execute=AsyncMock(), commit=AsyncMock())
                     before = int(time.time())
                     with patch("app.crud.get_user_by_username", AsyncMock(return_value=viewer)):
-                        self.assertIs(await auth.get_current_user(credentials=credentials, db=db), viewer)
+                        self.assertIs(await auth.get_current_user(request=Request({"type": "http", "headers": []}), credentials=credentials, db=db), viewer)
                         statement = db.execute.await_args.args[0]
                         recorded = statement.compile().params["last_active_at"]
                         self.assertGreaterEqual(recorded, before)
                         self.assertLessEqual(recorded, int(time.time()))
                         db.commit.assert_awaited_once()
                         # Repeated requests keep the existing database-write throttle.
-                        await auth.get_current_user(credentials=credentials, db=db)
+                        await auth.get_current_user(request=Request({"type": "http", "headers": []}), credentials=credentials, db=db)
                         db.execute.assert_awaited_once()
         finally:
             time.tzset()
@@ -70,7 +71,7 @@ class SessionControlTests(unittest.IsolatedAsyncioTestCase):
         credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
 
         with self.assertRaises(HTTPException) as ctx:
-            await auth.get_current_user(credentials=credentials, db=db)
+            await auth.get_current_user(request=Request({"type": "http", "headers": []}), credentials=credentials, db=db)
         self.assertEqual(ctx.exception.status_code, 401)
         self.assertIn("bị hủy", ctx.exception.detail)
 
@@ -85,7 +86,7 @@ class SessionControlTests(unittest.IsolatedAsyncioTestCase):
         credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
 
         with self.assertRaises(HTTPException) as ctx:
-            await auth.get_current_user(credentials=credentials, db=db)
+            await auth.get_current_user(request=Request({"type": "http", "headers": []}), credentials=credentials, db=db)
         self.assertEqual(ctx.exception.status_code, 403)
         self.assertIn("bị chặn", ctx.exception.detail)
 
@@ -121,12 +122,12 @@ class SessionControlTests(unittest.IsolatedAsyncioTestCase):
             # Machine 1 is blocked:
             cred_1 = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token_1)
             with self.assertRaises(HTTPException) as ctx_1:
-                await auth.get_current_user(credentials=cred_1, db=db)
+                await auth.get_current_user(request=Request({"type": "http", "headers": []}), credentials=cred_1, db=db)
             self.assertEqual(ctx_1.exception.status_code, 401) # Session revoked
 
             # Machine 2 on the SAME IP continues to work!
             cred_2 = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token_2)
-            user_res = await auth.get_current_user(credentials=cred_2, db=db)
+            user_res = await auth.get_current_user(request=Request({"type": "http", "headers": []}), credentials=cred_2, db=db)
             self.assertEqual(user_res.username, "user2")
 
     async def test_admin_revoke_and_block_endpoints(self):
@@ -295,7 +296,7 @@ class SessionControlTests(unittest.IsolatedAsyncioTestCase):
                     token = auth.create_access_token({"sub": "viewer", "sid": "stale"})
                     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
                     with patch("app.crud.get_user_by_username", AsyncMock(return_value=viewer)):
-                        authenticated = await auth.get_current_user(credentials=credentials, db=db)
+                        authenticated = await auth.get_current_user(request=Request({"type": "http", "headers": []}), credentials=credentials, db=db)
                         await session_heartbeat(request=request, current_user=authenticated, db=db)
                     response = await get_admin_sessions(request=request, auth_db=db, current_user=admin)
                     self.assertEqual([s["session_id"] for s in response["active_sessions"]], ["stale"])
