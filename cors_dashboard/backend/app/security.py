@@ -35,7 +35,8 @@ class AdvancedRateLimiter:
         self.ip_attempts: Dict[str, deque] = defaultdict(lambda: deque(maxlen=50))
         self.ip_fingerprints: Dict[str, set] = defaultdict(set)
         self.suspicious_patterns: Dict[str, int] = defaultdict(int)
-        self.request_intervals: Dict[str, deque] = defaultdict(lambda: deque(maxlen=10))
+        # Keep one sample beyond the burst threshold so the >10 branch is reachable.
+        self.request_intervals: Dict[str, deque] = defaultdict(lambda: deque(maxlen=11))
         
         # === 🆕 ADVANCED ANTI-VPN TRACKING ===
         self.fingerprint_to_ips: Dict[str, Set[str]] = defaultdict(set)  # Fingerprint → IPs
@@ -153,7 +154,6 @@ class AdvancedRateLimiter:
         else:
             self.traffic_history[-1] += 1
 
-        self.global_request_rate.append(now)
         fingerprint = self._generate_fingerprint(request)
         fp_entry = self.fingerprint_history[fingerprint]
         self._add_tracking_link(fp_entry["ips"], client_ip)
