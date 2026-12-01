@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 from app import main
 from app.map_routes import _public_map_item
-from app.operations_routes import _ops_events_query
+from app.operations_routes import _build_ops_alerts, _ops_events_query
 
 
 class OperationsEventScopeTests(unittest.IsolatedAsyncioTestCase):
@@ -33,6 +33,20 @@ class OperationsEventScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('caster-secret', repr(result))
         self.assertNotIn('stream-secret', repr(result))
         self.assertNotIn('status-secret', repr(result))
+
+    async def test_global_caster_alerts_are_admin_only(self):
+        auth_db, devices_db = object(), object()
+        with patch("app.operations_routes._admin_caster_alerts", AsyncMock(return_value=[{"id": "global"}])) as caster_alerts, \
+             patch("app.operations_routes._admin_rover_block_alerts", AsyncMock(return_value=[])), \
+             patch("app.operations_routes._ops_alert_states", AsyncMock(return_value={})), \
+             patch("app.operations_routes.time.time", return_value=100):
+            for role in ("viewer", "coordinator"):
+                alerts = await _build_ops_alerts(auth_db, devices_db, SimpleNamespace(role=role), [], [])
+                self.assertEqual(alerts, [])
+            caster_alerts.assert_not_awaited()
+            alerts = await _build_ops_alerts(auth_db, devices_db, SimpleNamespace(role="admin"), [], [])
+        self.assertEqual([alert["id"] for alert in alerts], ["global"])
+        caster_alerts.assert_awaited_once_with(100)
 
     async def test_requested_serial_stays_inside_visible_scope(self):
         db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(
