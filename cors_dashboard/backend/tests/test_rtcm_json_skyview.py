@@ -10,6 +10,25 @@ from app import rtcm_signal_decoder as decoder_module
 
 
 class RtcmJsonSkyviewTests(unittest.TestCase):
+    def test_glonass_ephemeris_rejects_invalid_ranges_before_cache(self):
+        def decode(prn=1, frequency=0, pos_x=51_200_000, vel_x=0):
+            uints = iter((prn, frequency + 7, 12, 0, 0, 0, 12))
+            ints = iter((vel_x, pos_x, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+            reader = type("Reader", (), {
+                "read_uint": lambda self, width: next(uints),
+                "read_int": lambda self, width: next(ints),
+                "skip": lambda self, width: None,
+            })()
+            decoder = RTCMSignalDecoder()
+            with patch.object(decoder_module, "BitReader", return_value=reader):
+                decoder._decode_1020(bytes(44), "BASE")
+            return decoder._ephemeris_data.get("BASE", {})
+
+        self.assertIn("RTCM:ru:1", decode())
+        for values in ({"prn": 0}, {"prn": 25}, {"frequency": 7}, {"pos_x": 0}, {"vel_x": 30_000_000}):
+            with self.subTest(values=values):
+                self.assertEqual(decode(**values), {})
+
     def test_decoder_evicts_all_state_for_old_serial(self):
         decoder = RTCMSignalDecoder()
         with patch.object(decoder_module, 'MAX_SERIAL_STATES', 2):
