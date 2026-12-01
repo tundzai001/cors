@@ -151,6 +151,23 @@ class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await station_runtime._ui_websocket_station_allowed(socket, context, 'OWN.MP'))
         socket.send_json.assert_not_awaited()
 
+    async def test_rtcm_ntrip_start_wrapper_delegates_to_scoped_activation(self):
+        user = SimpleNamespace(id=7, role="viewer")
+        request = schemas.RTCMNtripStartRequest(
+            serial="OWN", client_instance_id="phone", ttl_seconds=45, mountpoint="BASE"
+        )
+        expected = {"status": "active"}
+        with patch.object(main, "activate_rtcm_station", AsyncMock(return_value=expected)) as activate:
+            result = await main.ntrip_start_forward(request, object(), object(), user)
+        self.assertIs(result, expected)
+        activate.assert_awaited_once()
+        args = activate.await_args.kwargs
+        self.assertEqual(args["serial"], "OWN")
+        self.assertEqual(args["current_user"], user)
+        self.assertEqual(args["req"].client_instance_id, "phone")
+        self.assertEqual(args["req"].ttl_seconds, 45)
+        self.assertEqual(args["req"].mountpoint, "BASE")
+
     async def test_rtcm_activation_rejects_station_outside_scope_before_mutation(self):
         user = SimpleNamespace(id=7, role='viewer')
         db = SimpleNamespace(execute=AsyncMock(), commit=AsyncMock())
