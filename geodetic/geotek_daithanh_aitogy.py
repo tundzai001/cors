@@ -16,6 +16,7 @@ import base64
 import select
 import os
 import re
+import tempfile
 from collections import OrderedDict
 import ctypes
 import gc
@@ -229,6 +230,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(SCRIPT_DIR, "geotek_config.json")
 DB_PATH = os.path.join(SCRIPT_DIR, "geotek_db.json")
 LICENSE_PATH = os.path.join(SCRIPT_DIR, "license.key")
+CONTROL_REPLAY_PATH = os.path.join(SCRIPT_DIR, "geotek_command_replay_cache.json")
 
 # Initialize Managers
 config_mgr = ConfigManager(CONFIG_PATH)
@@ -4129,17 +4131,59 @@ def _fresh_control_command(payload):
     return command_id, expires_at, now
 
 
+def _load_control_command_ids():
+    try:
+        with open(CONTROL_REPLAY_PATH, 'r', encoding='utf-8') as cache_file:
+            entries = json.load(cache_file)
+    except FileNotFoundError:
+        return OrderedDict()
+    except (OSError, ValueError):
+        logging.warning('Geotek command replay cache could not be read; starting empty')
+        return OrderedDict()
+    now = int(time.time())
+    result = OrderedDict()
+    if isinstance(entries, list):
+        for entry in entries[-2048:]:
+            if not isinstance(entry, list) or len(entry) != 2:
+                continue
+            command_id, expiry = entry
+            if not isinstance(command_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,100}', command_id):
+                continue
+            if isinstance(expiry, int) and now <= expiry <= now + 360:
+                result[command_id] = expiry
+    return result
+
+
+def _save_control_command_ids(seen_command_ids):
+    fd, temporary = tempfile.mkstemp(prefix='.geotek-replay-', dir=SCRIPT_DIR)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as cache_file:
+            json.dump(list(seen_command_ids.items()), cache_file, separators=(',', ':'))
+            cache_file.flush()
+            os.fsync(cache_file.fileno())
+        os.replace(temporary, CONTROL_REPLAY_PATH)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
 def _remember_control_command(command_id, expires_at, now, seen_command_ids, command_lock):
     with command_lock:
         if command_id in seen_command_ids:
             logging.warning("Rejected replayed MQTT command id")
             return False
         seen_command_ids[command_id] = expires_at
-        while len(seen_command_ids) > 2048:
-            seen_command_ids.popitem(last=False)
-    for old_id, old_expiry in tuple(seen_command_ids.items()):
+        for old_id, old_expiry in tuple(seen_command_ids.items()):
             if old_expiry < now:
                 seen_command_ids.pop(old_id, None)
+        while len(seen_command_ids) > 2048:
+            seen_command_ids.popitem(last=False)
+        try:
+            _save_control_command_ids(seen_command_ids)
+        except OSError:
+            seen_command_ids.pop(command_id, None)
+            logging.exception('Cannot persist Geotek command replay cache; rejecting command')
+            return False
     return True
 
 
@@ -4204,7 +4248,7 @@ def setup_mqtt(worker_map):
 
     if MQTT_USER and MQTT_PASS:
         client.username_pw_set(MQTT_USER, MQTT_PASS)
-    seen_command_ids = OrderedDict()
+    seen_command_ids = _load_control_command_ids()
     command_lock = threading.Lock()
     active_execution_serials = set()
 
