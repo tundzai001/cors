@@ -1,3 +1,5 @@
+const { useState, useRef, useEffect } = React;
+
 const STATUS_TEXT_MAP = {
     'online': 'ONLINE',
     'offline': 'OFFLINE',
