@@ -5,10 +5,11 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 test('station details render receiver status and GNSS verification for supported chips', () => {
+    let forceSurvey = false, stateIndex = 0;
     const React = {
         memo: component => component,
         createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat(Infinity) }),
-        useState: value => [value, () => {}],
+        useState: value => [forceSurvey && stateIndex++ === 1 ? 'SURVEY_IN' : value, () => {}],
         useRef: value => ({ current: value }),
         useEffect() {},
     };
@@ -33,4 +34,16 @@ test('station details render receiver status and GNSS verification for supported
         assert.ok(verification, `${chip} verification component is present`);
         assert.doesNotThrow(() => verification.type(verification.props));
     }
+    forceSurvey = true;
+    const tree = context.window.BaseConfigForm({
+        device: { serial: 'TEST', detected_chip_type: 'Ublox', status: 'online', system_info: {}, base_config: {} },
+        currentUser: { role: 'admin' },
+    });
+    const projection = find(tree, 'Vn2000Result');
+    assert.ok(projection, 'VN-2000 result component is present');
+    forceSurvey = false;
+    assert.doesNotThrow(() => projection.type({ report: {
+        transform_applied: true, central_meridian_deg: 105, k0: 0.9999,
+        projected_coord: { north: 2300000, east: 500000, h: 10 },
+    } }));
 });
