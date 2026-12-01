@@ -478,13 +478,11 @@ def _enqueue_external_command(topic: str, payload: bytes) -> None:
     key = (str(topic), hashlib.sha256(raw_payload).digest())
     should_schedule = False
     with mqtt_ingress_lock:
-        if key in external_command_pending:
-            return
-        if len(external_command_pending) >= EXTERNAL_COMMAND_MAX_PENDING:
+        if key not in external_command_pending and len(external_command_pending) >= EXTERNAL_COMMAND_MAX_PENDING:
             logging.warning("Dropped external MQTT command because the bounded queue is full")
-            return
-        external_command_pending[key] = (str(topic), raw_payload)
-        if not external_command_drain_scheduled:
+        elif key not in external_command_pending:
+            external_command_pending[key] = (str(topic), raw_payload)
+        if external_command_pending and not external_command_drain_scheduled:
             external_command_drain_scheduled = True
             should_schedule = True
     if should_schedule:
