@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
+from httpx import ASGITransport, AsyncClient
 
 from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
@@ -273,6 +274,22 @@ class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(key, routes)
                 dependencies = {dependency.call for dependency in routes[key].dependant.dependencies}
                 self.assertIn(main._require_ntrip_control_token, dependencies)
+
+    async def test_stop_force_routes_reject_missing_control_token_before_dispatch(self):
+        requests = (
+            ("GET", "/api/ntrip/stop-listen?mountpoint=BASE&force=true", None),
+            ("GET", "/api/ntrip/stop-station?mountpoint=BASE&force=true", None),
+            ("POST", "/api/ntrip/stop-station", {"mountpoint": "BASE", "force": True}),
+        )
+        with patch.object(main.settings, "NTRIP_CONTROL_TOKEN", "test-control-token-" + "x" * 32), \
+             patch.object(main, "_do_ntrip_stop", AsyncMock()) as stop:
+            async with AsyncClient(transport=ASGITransport(app=main.app), base_url="http://test") as client:
+                for method, path, payload in requests:
+                    with self.subTest(method=method, path=path):
+                        response = await client.request(method, path, json=payload)
+                        self.assertEqual(response.status_code, 401)
+
+        stop.assert_not_awaited()
 
     async def test_security_page_middleware_blocks_framing(self):
         from starlette.responses import Response
