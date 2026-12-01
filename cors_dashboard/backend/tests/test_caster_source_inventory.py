@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, patch
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -40,6 +41,16 @@ class CasterSourceInventoryTests(unittest.IsolatedAsyncioTestCase):
     async def rows(self):
         result = await self.db.execute(select(models.CasterSource))
         return result.scalars().all()
+
+    async def test_new_source_password_is_required_and_nonempty(self):
+        source = {'identifier': 'Station', 'mountpoint': 'BASE'}
+        with self.assertRaises(ValidationError):
+            schemas.CasterSourceCreateRequest(**source)
+        with self.assertRaises(ValidationError):
+            schemas.CasterSourceCreateRequest(**source, password='')
+
+        request = schemas.CasterSourceCreateRequest(**source, password='private')
+        self.assertEqual(request.password, 'private')
 
     async def test_import_is_durable_idempotent_and_keeps_credentials(self):
         await store.save_sources(self.db, 'caster.test', 2101, [self.source, self.source], 100)
