@@ -1,0 +1,10 @@
+{
+  "name": "cors-security-tests",
+  "private": true,
+  "scripts": {
+    "test:frontend:coverage": "c8 --reporter=text --reporter=lcov node --test cors_dashboard/tests/frontend/*.test.js"
+  },
+  "devDependencies": {
+    "c8": "9.1.0"
+  }
+}

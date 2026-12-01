@@ -66,8 +66,12 @@ jobs:
             echo '::error::Add SONAR_TOKEN as a repository Actions secret, then rerun this job.'
             exit 1
           fi
-      - name: Run frontend security regression tests
-        run: node --test cors_dashboard/tests/frontend/*.test.js
+      - name: Install frontend coverage tool and audit its dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+      - name: Run frontend security regression tests with coverage
+        run: npm run test:frontend:coverage
       - name: Run agent protocol compatibility tests
         run: |
           python -m unittest discover -s geodetic/tests -p test_protocol_compatibility.py
