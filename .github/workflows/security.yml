@@ -95,7 +95,7 @@ jobs:
           python -m coverage run --source=app -m unittest \
             tests.test_administrative_catalog tests.test_analytics tests.test_api_keys_admin_access tests.test_application_wiring \
             tests.test_blocked_device_serials tests.test_boot_auto_base_sync tests.test_caster_host_allowlist tests.test_caster_reconnect \
-            tests.test_caster_source_inventory tests.test_caster_status_notify tests.test_caster_sleep_sync tests.test_chip_type_preservation tests.test_client_device \
+            tests.test_caster_source_inventory tests.test_caster_status_notify tests.test_caster_sleep_sync tests.test_rtcm_keepalive_safety tests.test_chip_type_preservation tests.test_client_device \
             tests.test_config_sync_redaction tests.test_control_plane_ack tests.test_coordinates tests.test_coordinator_rover_scope tests.test_decoder_resync_limits \
             tests.test_dependency_security tests.test_device_token_rotation tests.test_discovered_device_auth tests.test_esp_decoder_observations \
             tests.test_esp_serial tests.test_favicon tests.test_fixed_coordinate_precision tests.test_gnss_options_preservation \

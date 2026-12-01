@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
-from typing import List, Optional
+from typing import Optional
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -66,16 +66,13 @@ class KeepaliveSnapshotTests(unittest.TestCase):
 
 class MonitorSnapshotTests(unittest.IsolatedAsyncioTestCase):
     async def test_partial_clienttable_is_not_a_successful_empty_table(self):
-        tree = ast.parse((APP / 'caster_client.py').read_text())
-        caster_class = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'CasterClient')
-        method = next(n for n in caster_class.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'get_clienttable')
-        scope = dict(List=List, Optional=Optional, logger=logging.getLogger('test'), CLIENTTABLE_DEBUG=False)
-        exec(compile(ast.Module(body=[method], type_ignores=[]), 'caster_client.py', 'exec'), scope)
-        caster = SimpleNamespace(admin_user='admin', admin_password='test',
-                                 _send_command=AsyncMock(return_value='CLIENTTABLE 200 OK\r\n'))
-        self.assertIsNone(await scope['get_clienttable'](caster))
+        from app.caster_client import CasterClient
+
+        caster = CasterClient('caster', 2101, admin_user='admin', admin_password='test')
+        caster._send_command = AsyncMock(return_value='CLIENTTABLE 200 OK\r\n')
+        self.assertIsNone(await caster.get_clienttable())
         caster._send_command.return_value = 'CLIENTTABLE 200 OK\r\nENDCLIENTTABLE\r\n'
-        self.assertEqual(await scope['get_clienttable'](caster), [])
+        self.assertEqual(await caster.get_clienttable(), [])
 
     async def test_failed_query_is_not_a_healthy_empty_snapshot(self):
         fake_module = ModuleType('app.caster_client')
@@ -84,7 +81,7 @@ class MonitorSnapshotTests(unittest.IsolatedAsyncioTestCase):
         save = AsyncMock()
         history = AsyncMock()
         import time
-        scope = load_functions('caster_monitor.py', {'_sync_single_caster'}, dict(
+        scope = load_functions('caster_monitor.py', {'_exclude_decoder_clients', '_sync_single_caster'}, dict(
             asyncio=asyncio, time=time, logger=logging.getLogger('test'),
             global_caster_cache_lock=asyncio.Lock(), _set_caster_cache=save,
             _get_caster_cache=AsyncMock(return_value=None),
@@ -117,7 +114,7 @@ class KeepaliveWorkerTests(unittest.IsolatedAsyncioTestCase):
         fake_module.CasterClient = lambda *args, **kwargs: caster
         save, history = AsyncMock(), AsyncMock()
         import time
-        scope = load_functions('caster_monitor.py', {'_sync_single_caster'}, dict(
+        scope = load_functions('caster_monitor.py', {'_exclude_decoder_clients', '_sync_single_caster'}, dict(
             asyncio=asyncio, time=time, logger=logging.getLogger('test'),
             global_caster_cache_lock=asyncio.Lock(), _set_caster_cache=save,
             _get_caster_cache=AsyncMock(return_value=None),
@@ -167,7 +164,13 @@ class KeepaliveWorkerTests(unittest.IsolatedAsyncioTestCase):
             _normalize_keepalive_client_id=lambda value: str(value or '').removeprefix('ntrip-mqtt:').lower(),
             _deactivate_idle_rtcm_mountpoint=AsyncMock(),
         )
-        load_functions('ntrip_control.py', {'rtcm_ntrip_clienttable_keepalive_task'}, scope)
+        load_functions('ntrip_control.py', {
+            '_fetch_active_rtcm_sessions', '_cache_has_keepalive_client',
+            '_find_keepalive_client_host', '_update_keepalive_session_host',
+            '_keepalive_session_outcome', '_persist_rtcm_keepalive_results',
+            '_deactivate_empty_rtcm_mountpoints', '_remove_missing_rtcm_keepalive_sessions',
+            '_collect_rtcm_keepalive_outcomes', 'rtcm_ntrip_clienttable_keepalive_task',
+        }, scope)
         with self.assertRaises(asyncio.CancelledError):
             await scope['rtcm_ntrip_clienttable_keepalive_task']()
         self.assertEqual(updates, [dict(expires_at=190, last_heartbeat_at=100)])
