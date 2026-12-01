@@ -181,6 +181,44 @@ test('GNSS options respect admin, receiver type, LTE, and existing coordinator s
     assert.equal(api.getLteConstellationError(true, { gps: false, glo: true }), '');
 });
 
+test('Base method payloads preserve Fixed, Survey-In, and Auto CORS parameters', () => {
+    const api = loadBaseConfigurationState();
+    const invalidFixed = api.buildBaseMethodParams({
+        submittedMethod: 'FIXED_LLA', latitude: '', longitude: '', finalChipType: 'Ublox',
+        altitude: '0', autoProgress: {}, fixedAccuracyM: '0.01',
+    });
+    assert.match(invalidFixed.error, /vĩ độ/);
+
+    const fixed = api.buildBaseMethodParams({
+        submittedMethod: 'FIXED_LLA', latitude: '10', longitude: '105', altitude: '8.5',
+        finalChipType: 'Ublox', autoProgress: {}, fixedAccuracyM: '0.02',
+    });
+    assert.equal(fixed.params.base_setup_method, 'FIXED_LLA');
+    assert.equal(fixed.coordinates.lat, '10.000000000');
+    assert.equal(fixed.params.accuracy, '0.02');
+
+    const survey = api.buildBaseMethodParams({
+        submittedMethod: 'SURVEY_IN', svinDuration: '180', svinAccuracyM: '2.5',
+    });
+    assert.equal(survey.params.survey_in_duration, 180);
+    assert.equal(survey.params.survey_in_accuracy, 2.5);
+
+    const autoError = api.buildBaseMethodParams({
+        submittedMethod: 'AUTO_CORS', corsSourceMode: 'manual', supportsAutoBaseNearest: true,
+        corsHost: '', corsPort: '2101', corsUsername: 'rover', corsPassword: 'secret',
+        selectedMountpoint: 'BASE', projectionMeridian: '', projectionScale: '',
+    });
+    assert.match(autoError.error, /đủ thông tin/);
+    const auto = api.buildBaseMethodParams({
+        submittedMethod: 'AUTO_CORS', corsSourceMode: 'nearest', supportsAutoBaseNearest: true,
+        projectionMeridian: '', projectionScale: '',
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(auto.params)), { base_setup_method: 'AUTO_CORS' });
+
+    const other = api.buildBaseMethodParams({ submittedMethod: 'OTHER' });
+    assert.deepEqual(JSON.parse(JSON.stringify(other.params)), { base_setup_method: 'OTHER' });
+});
+
 test('Base form restores drafts and persisted receiver settings without changing credentials', () => {
     const api = loadBaseConfigurationState();
     const { state, setters } = makeSetters();
