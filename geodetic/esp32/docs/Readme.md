@@ -1,6 +1,6 @@
 # Tài liệu AITOGY-BASE-ESP
 
-Firmware **v1.0.1**, tương thích backend **v2.3.5**, đối chiếu mã nguồn ngày **25/10/2026**. Chọn đúng receiver và đối tượng đọc:
+Chọn đúng receiver và đối tượng đọc. Tài liệu mô tả quy trình sản phẩm; trước khi chạy lệnh phụ thuộc phiên bản, xác nhận trên dashboard phiên bản agent thực tế của trạm.
 
 | Thiết bị | Khách hàng/vận hành | Kỹ thuật nội bộ |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Firmware **v1.0.1**, tương thích backend **v2.3.5**, đối chiếu mã ngu�
 
 Bản khách hàng gồm đấu dây, cấu hình mạng/CORS, fixed/survey/auto base, theo dõi trạng thái, danh mục ATG, bản tin receiver, xử lý sự cố và nghiệm thu. Bản nội bộ có toàn bộ nội dung vận hành cùng giao thức JSON, quyền/license, ACK/readback, lưu NVS, khóa/fail-open, build và giới hạn triển khai.
 
-[Hướng dẫn tích hợp CORS](base-4g.md) là tài liệu kỹ thuật bổ sung. Mật khẩu/token trong ví dụ đều là placeholder, không phải thông tin cấp cho thiết bị thực tế.
+[Hướng dẫn tích hợp CORS](base-4g.md) là tài liệu vận hành bổ sung. Mật khẩu/token trong ví dụ đều là placeholder, không phải thông tin cấp cho thiết bị thực tế. Firmware source chuẩn nằm trong thư mục này; không lấy bản thay thế hoặc log Sonar của project khác làm yêu cầu production.
 
 ## Điểm cần phân biệt
 
@@ -19,16 +19,3 @@ Bản khách hàng gồm đấu dây, cấu hình mạng/CORS, fixed/survey/auto
 - RTCM chuyển tiếp nguyên byte; ESP32 không giải mã loại bản tin/CRC/datum RTCM. Bộ đếm khung không phải kiểm định chất lượng cải chính.
 - Cấu hình từ backend và ATG cũ có mức kiểm tra ACK khác nhau. Đọc phần giới hạn trước khi kết luận receiver đã nhận lệnh.
 - Tài liệu phản ánh bản nguồn; thử nghiệm phần cứng và kiểm chứng tọa độ cần biên bản thực địa riêng.
-
-## Cập nhật và xuất PDF
-
-Sửa Markdown trước, xuất lại cả bốn PDF để không tồn tại nội dung khác nhau giữa hai định dạng:
-
-```sh
-python3 -m pip install reportlab
-python3 docs/render_catalogues.py
-```
-
-Renderer dùng Arial/Menlo trên macOS hoặc DejaVu trong `/usr/share/fonts/truetype/dejavu` trên Linux. Có thể chỉ định thư mục chứa DejaVuSans.ttf, DejaVuSans-Bold.ttf, DejaVuSans-Oblique.ttf và DejaVuSansMono.ttf bằng `--font-dir`. Mặc định PDF ghi đè tên hiện có trong docs; `--output-dir` cho phép xuất sang thư mục con bên trong docs.
-
-Sau khi xuất: mở PDF, kiểm tra chữ tiếng Việt, bảng dài qua trang, ví dụ lệnh, hình u-center và số trang. Đồng bộ Markdown, PDF, hình và renderer giữa `Desktop/tun/esp32/docs` và `cors/geodetic/esp32/docs`. Không đồng bộ thư mục build hoặc compilation database theo đường dẫn máy.

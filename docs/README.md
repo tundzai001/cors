@@ -1,0 +1,39 @@
+# Production documentation
+
+Production guides for station operators, backend administrators and deployment
+owners. Start with the system overview in the [repository README](../README.md).
+
+## Operations
+
+- [Base 4G stations](base-4g.md)
+- [Caster station-status sync](caster-status-sync.md) — the two production caster
+  domains use HTTP on the configured NTRIP port.
+- [CORS Cục status](cors-cuc-status.md)
+- [ESP32 SIM/Wi-Fi fallback](esp32-network-fallback.md)
+- [Station host lock](station-host-lock.md)
+- [Base receiver readback](universal-base-readback.md)
+- [Public map and Mapbox](mapbox-production.md)
+
+## Integrations
+
+- [API keys](api-keys.md)
+- [Public CORS commands in Zalo](zalo-public-cors.md)
+- [Zalo CORS dialogue and bot deployment](zalo-local-dialogue.md)
+- [Saved caster mountpoints](../cors_dashboard/backend/docs/caster-source-inventory.md)
+- [Administrative unit search](../cors_dashboard/backend/docs/administrative-search.md)
+
+## Security and maintenance
+
+- [Security monitoring](security-monitoring.md)
+- [Dependency security and CI](dependency-security.md)
+- [Device-token migration](device-token-rotation.md)
+- [MQTT credential migration](mqtt-credential-migration.md)
+- [Security scan findings](../reports/security-scan/report.md)
+- [Security remediation status](security-scan-progress.md)
+
+## ESP32 deployment guides
+
+- [Firmware document index](../geodetic/esp32/docs/Readme.md)
+- [Wi-Fi provisioning](../geodetic/esp32/docs/wifi-config.md)
+- [Network and Base recovery](../geodetic/esp32/docs/network-survey-recovery.md)
+- [Base 4G integration](../geodetic/esp32/docs/base-4g.md)
