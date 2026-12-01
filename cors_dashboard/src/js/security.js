@@ -318,7 +318,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div class="ops-card-meta text-truncate" style="max-width: 150px;">${escapeHtml(item.user_agent)}</div>
                 </td>
                 <td class="text-center fw-bold">${item.ip_count}</td>
-                <td class="text-end"><span class="badge ${badgeClass}">${item.risk_level}</span></td>
+                <td class="text-end"><span class="badge ${badgeClass}">${escapeHtml(item.risk_level)}</span></td>
             `;
             vpnTableBody.appendChild(tr);
         });
