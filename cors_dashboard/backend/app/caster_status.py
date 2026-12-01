@@ -196,7 +196,11 @@ async def _send_status_to_caster(caster_host: str, status_payload: dict, server_
         if parsed.scheme not in ("http", "https") or parsed.username or parsed.password:
             logger.warning("Skipping caster status sync with unsupported protocol")
             return
-        url = parsed._replace(path="/api/station-status", query="", fragment="").geturl()
+        # Both production caster domains expose the status endpoint over HTTP
+        # on the NTRIP port (2101); HTTPS there fails TLS negotiation.
+        url = parsed._replace(
+            scheme="http", path="/api/station-status", query="", fragment=""
+        ).geturl()
 
         payload_json = json_lib.dumps(status_payload).encode('utf-8')
         request = urllib.request.Request(

@@ -22,11 +22,11 @@ class CasterStatusNotifyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(request.full_url, f"http://{host}:2101/api/station-status")
                 self.assertEqual(json.loads(request.data), payload)
 
-    async def test_explicit_https_is_preserved(self):
+    async def test_https_caster_config_uses_http_status_endpoint(self):
         with patch("urllib.request.build_opener") as build:
-            await _send_status_to_caster("https://aitogy.com.vn:443", {}, "S1", "test")
+            await _send_status_to_caster("https://aitogy.com.vn:2101", {}, "S1", "test")
         send = build.return_value.open
-        self.assertEqual(send.call_args.args[0].full_url, "https://aitogy.com.vn:443/api/station-status")
+        self.assertEqual(send.call_args.args[0].full_url, "http://aitogy.com.vn:2101/api/station-status")
 
     async def test_explicit_http_is_preserved(self):
         with patch("urllib.request.build_opener") as build:
