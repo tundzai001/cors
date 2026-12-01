@@ -10,6 +10,8 @@ from fastapi.exceptions import RequestValidationError
 from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
+from app import device_command_routes
+from app import caster_routes, schemas
 from app.zalo_bot_service import ZaloBotService
 from app.schemas import redact_config_secrets, strip_status_config_secrets
 
@@ -64,6 +66,49 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_coordinator_cannot_block_or_unblock_caster_user_missing_from_database(self):
+        coordinator = SimpleNamespace(role="coordinator", username="coord")
+        with patch.object(caster_routes.crud, "get_rover_by_username", AsyncMock(return_value=None)), \
+             patch.object(caster_routes, "_create_caster_blocklist_entries", AsyncMock()) as create_blocks, \
+             patch.object(caster_routes, "_block_caster_user_on_hosts", AsyncMock()) as block_hosts:
+            with self.assertRaises(HTTPException) as block_error:
+                await caster_routes.block_caster_user(
+                    schemas.BlockRoverRequest(username="unknown"), object(), object(), coordinator
+                )
+        self.assertEqual(block_error.exception.status_code, 404)
+        create_blocks.assert_not_awaited()
+        block_hosts.assert_not_awaited()
+
+        with patch.object(caster_routes.crud, "get_rover_by_username", AsyncMock(return_value=None)), \
+             patch.object(caster_routes, "_delete_rover_block_entries", AsyncMock()) as delete_blocks:
+            with self.assertRaises(HTTPException) as unblock_error:
+                await caster_routes.unblock_caster_user(
+                    schemas.UnblockRoverRequest(username="unknown"), object(), object(), coordinator
+                )
+        self.assertEqual(unblock_error.exception.status_code, 404)
+        delete_blocks.assert_not_awaited()
+
+    async def test_device_config_templates_are_scoped_by_role_and_creator(self):
+        templates = [
+            {"id": "admin", "created_by": "admin", "service_config": {"password": "admin-secret"}},
+            {"id": "own", "created_by": "coordinator", "service_config": {"password": "own-secret"}},
+            {"id": "other", "created_by": "another", "service_config": {"password": "other-secret"}},
+        ]
+        settings = {"device_config_templates": templates}
+        with patch.object(device_command_routes.crud, "get_system_settings", AsyncMock(return_value=settings)):
+            admin = await device_command_routes.get_device_config_templates(
+                object(), SimpleNamespace(role="admin", username="admin")
+            )
+            coordinator = await device_command_routes.get_device_config_templates(
+                object(), SimpleNamespace(role="coordinator", username="coordinator")
+            )
+            viewer = await device_command_routes.get_device_config_templates(
+                object(), SimpleNamespace(role="viewer", username="viewer")
+            )
+        self.assertEqual([item["id"] for item in admin["items"]], ["admin", "own", "other"])
+        self.assertEqual([item["id"] for item in coordinator["items"]], ["own"])
+        self.assertEqual(viewer["items"], [])
+
     async def test_coordinator_cannot_self_grant_rover_or_station_capabilities(self):
         from app.routers.users import _validate_user_update_permissions
 
