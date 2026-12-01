@@ -213,7 +213,7 @@
                         <div class="station-map-popup-title">${escapeHtml(device.name || device.serial || 'Station')}</div>
                         <div class="text-muted small">${escapeHtml(device.serial || '--')}</div>
                     </div>
-                    <span class="badge" style="background:${meta.color}; color:#fff;">${meta.label}</span>
+                    <span class="badge" style="background:${meta.color}; color:#fff;">${escapeHtml(meta.label)}</span>
                 </div>
                 <div class="station-map-popup-grid">
                     <span class="station-map-popup-label">Lat/Lon</span><span class="station-map-popup-value">${coords ? `${coords.lat.toFixed(6)}, ${coords.lon.toFixed(6)}` : '--'}</span>
