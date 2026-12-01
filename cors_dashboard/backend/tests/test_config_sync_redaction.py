@@ -1,16 +1,7 @@
-"""Compare reported configuration without importing the running backend."""
-import ast
-from pathlib import Path
+"""Compare reported configuration while keeping credentials out of errors."""
 import unittest
 
-
-path = Path(__file__).resolve().parents[1] / 'app/mqtt.py'
-tree = ast.parse(path.read_text())
-function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
-                and node.name == '_compare_configs')
-scope = {}
-exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), 'exec'), scope)
-compare = scope['_compare_configs']
+from app.mqtt import _compare_configs as compare
 
 
 class ConfigSyncRedactionTests(unittest.TestCase):
