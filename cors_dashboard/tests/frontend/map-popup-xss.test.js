@@ -51,6 +51,43 @@ test('Rover popups escape caster and device supplied fields', () => {
     }
 });
 
+test('nearest station tooltip and map search escape untrusted labels', () => {
+    const injected = '<img src=x onerror=alert(1)>';
+    const react = sourceFile('../../src/js/react-components.js');
+    const tooltip = { bindTooltip(html) { this.html = html; return this; }, openTooltip() { return this; } };
+    const reactContext = {
+        getBaseCoordinates: () => ({lat: 10, lon: 20}),
+        window: {},
+    };
+    evaluateFunctions(react, reactContext, [
+        ['escapeHtmlReact', 'const MetricLineChart ='],
+        ['drawNearestStationLine', 'drawNearestStationConnections'],
+    ]);
+    const result = reactContext.drawNearestStationLine(
+        {polyline: () => ({addTo: () => tooltip})}, {}, {lat: 1, lon: 2},
+        {device: {name: injected}, dist: 1000}, 'red', 'nearest'
+    );
+    assert.ok(result.line.html.includes('&lt;img'));
+    assert.ok(!result.line.html.includes('<img'));
+
+    const search = sourceFile('../../src/js/stations-map-search.js');
+    const popup = {bindPopup(html) { this.html = html; return this; }, openPopup() { return this; }};
+    const searchContext = {
+        window: {CorsDashboardShared: {getLeaflet: () => ({
+            circleMarker: () => ({addTo: () => popup}),
+            latLngBounds: () => ({extend() {}}),
+        })}},
+        clearOverlay() {},
+    };
+    evaluateFunctions(search, searchContext, [
+        ['escapeHtml', 'toast'],
+        ['drawResult', 'findNearestFromCoords'],
+    ]);
+    searchContext.drawResult({map: {flyToBounds() {}}, nearestRef: {current: {layers: []}}, origin: [1, 2], label: injected});
+    assert.ok(popup.html.includes('&lt;img'));
+    assert.ok(!popup.html.includes('<img'));
+});
+
 test('station map popup escapes untrusted station, coordinate, and caster fields', () => {
     const injected = '<img src=x onerror=alert(1)>';
     const map = sourceFile('../../src/js/stations-map.js');
