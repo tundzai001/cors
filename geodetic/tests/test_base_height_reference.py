@@ -25,6 +25,13 @@ def relay_scope():
 
 
 class BaseHeightTests(unittest.TestCase):
+    def test_rtcm_port_rejects_receiver_command_injection(self):
+        make = relay_scope()['build_lte_unicore_commands']
+        for port in ('com2\r\nFRESET', 'com17', 'usb;FRESET'):
+            with self.subTest(port=port), self.assertRaises(ValueError):
+                make(None, {'rtcm_port': port})
+        self.assertTrue(make(None, {'rtcm_port': 'com2'}))
+
     def test_lte_keeps_fixed_coordinate_strings_on_wire_and_after_restart(self):
         coords = {'lat': '20.1234567890', 'lon': '106.9876543210', 'alt': '-30.1234567890'}
         expected = b'mode base 20.1234567890 106.9876543210 -30.1234567890\r\n'
