@@ -11,7 +11,7 @@ from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
 from app import device_command_routes
-from app import caster_routes, main, schemas
+from app import caster_routes, crud, main, models, schemas
 from app.zalo_bot_service import ZaloBotService
 from app.schemas import redact_config_secrets, strip_status_config_secrets
 from app.security import AdvancedRateLimiter
@@ -76,6 +76,24 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_device_status_cannot_override_managed_license_bypass(self):
+        serial = 'LP_001122334455'
+        forged = {'auth_license_bypass': True, 'auth_license_bypass_by': 'attacker',
+                  'auth_license_bypass_at': 123, 'cpu': {'usage_percent': 80}}
+        record = crud._build_batch_device_record({'serial': serial, 'system_info': forged.copy()})
+        self.assertEqual(record['system_info'], {'cpu': {'usage_percent': 80}})
+        device = models.Device(serial=serial, status='online', timestamp=1, is_synced=True,
+                               is_locked=False, is_provisioned=True, detected_chip_type='UNKNOWN',
+                               base_config={}, service_config={}, ntrip_status={},
+                               system_info={'auth_license_bypass': False, 'auth_license_bypass_by': 'admin'})
+        db = SimpleNamespace(execute=AsyncMock(), commit=AsyncMock(), refresh=AsyncMock())
+        with patch.object(crud, 'get_device_for_update', AsyncMock(return_value=device)):
+            await crud.update_or_create_device(db, {'serial': serial, 'status': 'online', 'system_info': forged})
+        saved = db.execute.await_args.args[0].compile().params['system_info']
+        self.assertFalse(saved['auth_license_bypass'])
+        self.assertEqual(saved['auth_license_bypass_by'], 'admin')
+        self.assertNotIn('auth_license_bypass_at', saved)
+
     async def test_user_management_coordinator_cannot_read_admin_settings_or_logs(self):
         coordinator = SimpleNamespace(role="coordinator", username="coord", can_create_users=True)
         db = object()
