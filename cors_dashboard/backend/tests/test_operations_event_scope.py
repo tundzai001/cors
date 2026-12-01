@@ -1,7 +1,10 @@
+import asyncio
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+from app import main
 from app.map_routes import _public_map_item
 from app.operations_routes import _ops_events_query
 
@@ -45,6 +48,26 @@ class OperationsEventScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("activity_logs.device_serial = 'OTHER'", sql)
         self.assertIn('activity_logs.user_id = 7', sql)
         self.assertIn('activity_logs.device_serial IS NULL', sql)
+
+    async def test_active_rtcm_sessions_are_filtered_before_client_ids_are_read(self):
+        db = SimpleNamespace(
+            execute=AsyncMock(side_effect=[
+                SimpleNamespace(),
+                SimpleNamespace(all=lambda: [("OWN",), ("OTHER",)]),
+            ]),
+            commit=AsyncMock(),
+        )
+        auth_db = object()
+        user = SimpleNamespace(role="viewer")
+        with (patch.object(main, "rtcm_session_lock", asyncio.Lock()),
+              patch.object(main, "_rtcm_visible_serials", AsyncMock(return_value={"OWN"})) as visible,
+              patch.object(main, "_count_active_station_sessions", AsyncMock(return_value=2)),
+              patch.object(main, "_fetch_active_station_client_ids", AsyncMock(return_value=["client-1"])) as clients):
+            result = await main.get_active_rtcm_stations(db, auth_db, user)
+        self.assertEqual([item.serial for item in result], ["OWN"])
+        self.assertEqual(result[0].client_ids, ["client-1"])
+        visible.assert_awaited_once_with(auth_db, db, user)
+        clients.assert_awaited_once_with(db, "OWN", unittest.mock.ANY)
 
     async def test_empty_visible_scope_without_actor_returns_no_events(self):
         db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(
