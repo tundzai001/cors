@@ -11,7 +11,7 @@ from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
 from app import device_command_routes
-from app import caster_routes, schemas
+from app import caster_routes, main, schemas
 from app.zalo_bot_service import ZaloBotService
 from app.schemas import redact_config_secrets, strip_status_config_secrets
 
@@ -66,6 +66,23 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_user_management_coordinator_cannot_read_admin_settings_or_logs(self):
+        coordinator = SimpleNamespace(role="coordinator", username="coord", can_create_users=True)
+        db = object()
+        with patch.object(main.crud, "get_system_settings", AsyncMock()) as read_settings:
+            for endpoint, args in (
+                (main.get_system_settings, (db, coordinator)),
+                (main.update_system_settings, ({"security": {}}, db, coordinator)),
+            ):
+                with self.subTest(endpoint=endpoint.__name__), self.assertRaises(HTTPException) as error:
+                    await endpoint(*args)
+                self.assertEqual(error.exception.status_code, 403)
+        read_settings.assert_not_awaited()
+
+        with self.assertRaises(HTTPException) as error:
+            await main.get_server_logs(100, None, db, coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
     async def test_coordinator_cannot_block_or_unblock_caster_user_missing_from_database(self):
         coordinator = SimpleNamespace(role="coordinator", username="coord")
         with patch.object(caster_routes.crud, "get_rover_by_username", AsyncMock(return_value=None)), \
