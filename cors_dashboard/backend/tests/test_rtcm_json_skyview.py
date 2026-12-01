@@ -1,5 +1,7 @@
 import unittest
 import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from app.mqtt import _bound_rtcm_skyview_calculated
@@ -81,6 +83,39 @@ class RtcmJsonSkyviewTests(unittest.TestCase):
             result = mqtt.parse_nmea_sentence('A', last)
             self.assertNotIn(9, [sat['prn'] for sat in result['satellites']])
             self.assertLessEqual(len(result['satellites']), 64)
+
+    def test_nmea_parser_cache_serializes_concurrent_mutations(self):
+        first_entered = threading.Event()
+        release_first = threading.Event()
+        second_entered = threading.Event()
+
+        class BlockingParser:
+            def parse(self, sentence):
+                if sentence == 'first':
+                    first_entered.set()
+                    if not release_first.wait(timeout=2):
+                        raise TimeoutError('test did not release first parse')
+                else:
+                    second_entered.set()
+                return sentence
+
+        parser = BlockingParser()
+
+        def parse_second():
+            return mqtt.parse_nmea_sentence('BASE', 'second')
+
+        with patch.dict(mqtt.nmea_parser_cache, {}, clear=True), \
+             patch.object(mqtt, 'NMEAParser', return_value=parser):
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                first = executor.submit(mqtt.parse_nmea_sentence, 'BASE', 'first')
+                self.assertTrue(first_entered.wait(timeout=1))
+                second = executor.submit(parse_second)
+                self.assertFalse(second_entered.wait(timeout=0.05))
+                release_first.set()
+                self.assertEqual(first.result(timeout=1), 'first')
+                self.assertEqual(second.result(timeout=1), 'second')
+
+        self.assertTrue(second_entered.is_set())
 
     def test_gsv_rejects_negative_prn_and_marks_tracked_satellites(self):
         parser = NMEAParser()

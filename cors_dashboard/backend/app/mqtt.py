@@ -75,20 +75,22 @@ RTCM_MAX_SATELLITES_PER_UPDATE = 64
 RTCM_MAX_CACHED_SATELLITES_PER_SERIAL = 256
 NMEA_PARSER_CACHE_MAXSIZE = 2048
 nmea_parser_cache: OrderedDict[str, NMEAParser] = OrderedDict()
+nmea_parser_cache_lock = threading.RLock()
 
 
 def parse_nmea_sentence(serial: str, sentence: str) -> dict | None:
     key = str(serial or "").strip().upper()
     if not key or len(key) > 128:
         return None
-    parser = nmea_parser_cache.get(key)
-    if parser is None:
-        parser = NMEAParser()
-        nmea_parser_cache[key] = parser
-    nmea_parser_cache.move_to_end(key)
-    while len(nmea_parser_cache) > NMEA_PARSER_CACHE_MAXSIZE:
-        nmea_parser_cache.popitem(last=False)
-    return parser.parse(sentence)
+    with nmea_parser_cache_lock:
+        parser = nmea_parser_cache.get(key)
+        if parser is None:
+            parser = NMEAParser()
+            nmea_parser_cache[key] = parser
+        nmea_parser_cache.move_to_end(key)
+        while len(nmea_parser_cache) > NMEA_PARSER_CACHE_MAXSIZE:
+            nmea_parser_cache.popitem(last=False)
+        return parser.parse(sentence)
 
 
 def cache_agent_sync_inputs(serial: str, payload: dict) -> None:
