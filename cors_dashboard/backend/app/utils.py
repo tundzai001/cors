@@ -23,7 +23,6 @@ class NMEAParser:
             return None
 
         body, checksum = sentence[1:].rsplit('*', 1)
-        checksum = checksum[:2]
         if len(checksum) != 2 or not all(char in "0123456789abcdefABCDEF" for char in checksum):
             return None
         calculated = 0
