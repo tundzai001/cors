@@ -4,6 +4,8 @@ import asyncio
 import logging
 import os
 import time
+import urllib.error
+import urllib.request
 from typing import Dict
 
 from . import models
@@ -24,6 +26,11 @@ device_status_cache: Dict[str, dict] = {}
 device_status_cache_lock = asyncio.Lock()
 _status_last_notify: Dict[str, float] = {}
 STATUS_REFRESH_SECONDS = 30.0
+
+
+class _RejectCasterRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def _stream_info_state(info: dict, switch) -> str:
@@ -172,7 +179,6 @@ async def _send_status_to_caster(caster_host: str, status_payload: dict, server_
     }
     """
     try:
-        import urllib.request
         import json as json_lib
 
         # Chỉ gửi sync status tới aitogy.com.vn hoặc aitogy.click
@@ -203,8 +209,12 @@ async def _send_status_to_caster(caster_host: str, status_payload: dict, server_
         def _post_status_sync() -> None:
             # urllib is blocking, so this function must never execute on the
             # single Uvicorn event-loop thread.
-            with urllib.request.urlopen(request, timeout=3) as response:
-                response.read()
+            try:
+                with urllib.request.build_opener(_RejectCasterRedirects()).open(request, timeout=3):
+                    pass
+            except urllib.error.HTTPError as error:
+                error.close()
+                raise
 
         async with caster_status_notify_semaphore:
             for attempt in range(3):
