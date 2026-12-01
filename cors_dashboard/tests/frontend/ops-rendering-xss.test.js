@@ -65,3 +65,33 @@ test('toast escapes HTML in mountpoint and device messages', () => {
     assert.ok(toastElement.innerHTML.includes('&lt;img'));
     assert.ok(!toastElement.innerHTML.includes('<img'));
 });
+
+test('confirmation dialog escapes station text and button labels', async () => {
+    const injected = '<img src=x onerror=alert(1)>';
+    let clickHandler;
+    const backdrop = {
+        innerHTML: '',
+        className: '',
+        addEventListener(type, handler) { if (type === 'click') clickHandler = handler; },
+        querySelector() { return { focus() {} }; },
+        remove() {},
+    };
+    const context = {
+        document: {
+            createElement: () => backdrop,
+            addEventListener() {},
+            removeEventListener() {},
+            body: { appendChild() {}, contains: () => true },
+        },
+    };
+    const file = load('../../src/js/ops-ui.js');
+    evaluate(file, context, 'escapeHtml', 'showToast');
+    const start = file.source.indexOf('function confirmAction(');
+    const end = file.source.indexOf('window.CorsUI =', start);
+    vm.runInNewContext(file.source.slice(start, end), context);
+    const result = context.confirmAction({title: injected, message: injected, confirmText: injected});
+    assert.ok(backdrop.innerHTML.includes('&lt;img'));
+    assert.ok(!backdrop.innerHTML.includes('<img'));
+    clickHandler({target: {closest: selector => selector === '.ops-confirm-cancel'}});
+    assert.equal(await result, false);
+});

@@ -11,6 +11,7 @@ from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
 from app import device_command_routes
+from app.routers import devices
 from app import caster_routes, crud, main, models, schemas, station_runtime
 from app.zalo_bot_service import ZaloBotService
 from app.schemas import redact_config_secrets, strip_status_config_secrets
@@ -18,6 +19,19 @@ from app.security import AdvancedRateLimiter
 
 
 class SecurityReportRegressionTests(unittest.TestCase):
+    def test_coordinator_device_list_redacts_owning_device_credentials(self):
+        device = SimpleNamespace(serial="OWNED-BASE")
+        config = {"serverhost1": "caster.test", "username1": "source", "password1": "synthetic-secret"}
+        serialized = {"base_config": {}, "service_config": config, "system_info": {}}
+        user = SimpleNamespace(role="coordinator")
+        with patch.object(crud, "is_blocked_device_serial", return_value=False), \
+             patch.object(devices, "_with_runtime_sync_flags", side_effect=lambda items: items), \
+             patch.object(schemas.Device, "from_orm", return_value=SimpleNamespace(model_dump=lambda: serialized)):
+            result = devices._device_response_list([device], user)
+
+        self.assertIsNone(result[0]["service_config"]["password1"])
+        self.assertNotIn("synthetic-secret", repr(result))
+
     def test_forwarded_client_ip_requires_trusted_proxy_chain(self):
         limiter = AdvancedRateLimiter(max_attempts=10, window_minutes=1, block_duration_minutes=1, permanent_block_threshold=3)
         def request(peer, forwarded):

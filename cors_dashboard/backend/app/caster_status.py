@@ -146,7 +146,7 @@ def _schedule_caster_status(serial, config, status_change, server_id):
     current = change["new"]
     host = str(config.get(f"serverhost{server_id}") or "").strip()
     port = config.get(f"port{server_id}")
-    target = f"{host}:{port}" if host and port and ":" not in host else host
+    target = _caster_status_target(host, port)
     mountpoint = str(config.get(f"mountpoint{server_id}") or "").strip()
     if target and mountpoint:
         payload = {
@@ -155,6 +155,19 @@ def _schedule_caster_status(serial, config, status_change, server_id):
             "enabled": current.get("enabled", False),
         }
         schedule_background(_send_status_to_caster(target, payload, f"S{server_id}", serial))
+
+
+def _caster_status_target(host, port):
+    if not host or not port:
+        return host
+    if "://" in host:
+        from urllib.parse import urlsplit
+
+        parsed = urlsplit(host)
+        if parsed.port is None:
+            return parsed._replace(netloc=f"{parsed.netloc}:{port}").geturl()
+        return host
+    return host if ":" in host else f"{host}:{port}"
 
 
 def _notify_casters_on_status_change(serial: str, device: models.Device, status_change: dict) -> None:
