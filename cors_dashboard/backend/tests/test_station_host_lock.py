@@ -44,10 +44,12 @@ class StationHostLockTests(unittest.IsolatedAsyncioTestCase):
         self.crud = SimpleNamespace(get_device_for_update=AsyncMock(return_value=self.device),
                                     log_system_event=AsyncMock(), get_system_settings=AsyncMock())
         source = Path(__file__).parents[1] / 'app' / 'main.py'
-        names = {'lock_device', 'unlock_device', 'configure_service_endpoint', 'configure_integration_station', 'apply_device_config_template'}
+        names = {'lock_device', 'unlock_device', 'configure_service_endpoint', 'configure_integration_station',
+                 'apply_device_config_template', '_deliver_device_lock_command', '_get_owned_device_template',
+                 '_apply_device_template', '_broadcast_template_updates'}
         definitions = [node for filename in ('main.py', 'device_command_routes.py')
                        for node in ast.parse((source.parent / filename).read_text()).body
-                       if isinstance(node, ast.AsyncFunctionDef) and node.name in names]
+                       if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names]
         self.assertEqual(len(definitions), len(names))
         self.ns = dict(app=FastAPI(), router=FastAPI(), tools_router=FastAPI(), AsyncSession=object, get_db=lambda: None, get_auth_db=lambda: None,
                        Depends=Depends, HTTPException=HTTPException, Optional=Optional, auth=auth, models=models,
