@@ -183,7 +183,7 @@ def ionosphere_text(data, question, now=None):
 
 
 _kp_cache = None
-_kp_fetched = 0
+_kp_fetched = None
 _kp_lock = asyncio.Lock()
 
 
@@ -191,7 +191,7 @@ async def geomagnetic_observation():
     """Share the public NOAA one-minute estimate; never reuse an old index as current."""
     global _kp_cache, _kp_fetched
     async with _kp_lock:
-        if time.monotonic() - _kp_fetched < 300:
+        if _kp_fetched is not None and time.monotonic() - _kp_fetched < 300:
             if _kp_cache is None or (datetime.now(timezone.utc) - _kp_cache['observed']).total_seconds() <= 1800:
                 return _kp_cache
         try:
