@@ -30,3 +30,24 @@ test('caster fields are rendered as text in live mountpoint selectors', () => {
         assert.ok(!html.includes('<img'));
     }
 });
+
+test('caster blocklist escapes all untrusted text and data attributes', async () => {
+    const injected = '"<img src=x onerror=alert(1)>';
+    const container = { innerHTML: '', querySelectorAll: () => [] };
+    const blocklist = source.slice(
+        source.indexOf('    async function renderBlocklistMapping('),
+        source.indexOf('    function shouldSkipMountpointRefresh('),
+    );
+    const context = {
+        document: { getElementById: id => id === 'blocklist-mapping-container' ? container : null },
+        API_HEADERS: {},
+        apiFetchRaw: async () => ({ ok: true, json: async () => [{
+            username: injected, mountpoint: injected, blocked_at: 0, blocked_by: injected, reason: injected,
+        }] }),
+        escapeHtml: vm.runInNewContext(`(${section('escapeHtml', 'normalizeUsername').trim()})`),
+    };
+    await vm.runInNewContext(`${blocklist}\nrenderBlocklistMapping()`, context);
+    assert.ok(container.innerHTML.includes('&lt;img'));
+    assert.ok(container.innerHTML.includes('&quot;'));
+    assert.ok(!container.innerHTML.includes('<img'));
+});
