@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 import unittest
+import time
 from unittest.mock import AsyncMock, Mock, patch
 
 from sqlalchemy import create_engine
@@ -185,7 +186,8 @@ class PublicCorsTests(unittest.IsolatedAsyncioTestCase):
                     update = self.update(payload["message"]["text"])
                     updates.append(update)
                     return update
-                with patch.object(bot_module, "ZALO_AVAILABLE", True), patch.object(bot_module.settings, "ENABLE_ZALO_BOT", True), patch.object(
+                with patch('app.zalo_bot.common._get_env_preferring_dotenv', return_value='14.238.1.125'), \
+                     patch.object(bot_module, "ZALO_AVAILABLE", True), patch.object(bot_module.settings, "ENABLE_ZALO_BOT", True), patch.object(
                     bot_module, "Update", SimpleNamespace(de_json=parse), create=True
                 ), patch.object(bot_module.zalo_repository, "is_chat_paused", AsyncMock(return_value=False)), patch.object(
                     bot_module.zalo_repository, "resolve_principal", AsyncMock(return_value=principal)
@@ -346,7 +348,7 @@ class PublicCorsTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn('Hà Nội', report.await_args.args[1])
             await ask('Hà Nội')
             key = service._conversation_key(self.update())
-            service._cors_regions[key] = ('Hà Nội', 0)
+            service._cors_regions[key] = ('Hà Nội', time.monotonic() - 1201)
             await ask('đo được không')
             self.assertNotIn('Hà Nội', report.await_args.args[1])
             await ask('Hà Nội')
