@@ -14,9 +14,19 @@ from app import device_command_routes
 from app import caster_routes, main, schemas
 from app.zalo_bot_service import ZaloBotService
 from app.schemas import redact_config_secrets, strip_status_config_secrets
+from app.security import AdvancedRateLimiter
 
 
 class SecurityReportRegressionTests(unittest.TestCase):
+    def test_forwarded_client_ip_requires_trusted_proxy_chain(self):
+        limiter = AdvancedRateLimiter(max_attempts=10, window_minutes=1, block_duration_minutes=1, permanent_block_threshold=3)
+        def request(peer, forwarded):
+            return SimpleNamespace(client=SimpleNamespace(host=peer), headers={'X-Forwarded-For': forwarded})
+        with patch.dict('os.environ', {'TRUSTED_PROXY_IPS': '10.0.0.0/8'}):
+            self.assertEqual(limiter._get_client_ip(request('192.0.2.1', '198.51.100.9')), '192.0.2.1')
+            self.assertEqual(limiter._get_client_ip(request('10.0.0.2', '198.51.100.9, 192.0.2.1, 10.0.0.3')), '192.0.2.1')
+            self.assertEqual(limiter._get_client_ip(request('10.0.0.2', 'invalid, 198.51.100.9')), '198.51.100.9')
+
     def test_unicore_survey_duration_rejects_command_injection(self):
         with self.assertRaises(ValueError):
             build_base_survey_in_command("Unicorecomm", "60\r\nunlogall", 1.0)
