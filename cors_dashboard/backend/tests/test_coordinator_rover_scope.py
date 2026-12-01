@@ -9,6 +9,13 @@ from app.routers.devices import _validate_rover_update_scope
 
 
 class CoordinatorRoverScopeTests(unittest.IsolatedAsyncioTestCase):
+    def test_shared_rover_requires_all_stations_and_mountpoints_in_scope(self):
+        rover = SimpleNamespace(base_serial='OWN,OTHER', mountpoints='OWN.MP;OTHER.MP')
+        self.assertFalse(crud._rover_matches_station_scope(rover, {'OWN'}, {'own.mp'}))
+        self.assertFalse(crud._rover_matches_station_scope(rover, {'OWN', 'OTHER'}, {'own.mp'}))
+        self.assertFalse(crud._rover_matches_station_scope(rover, {'OWN'}, {'own.mp', 'other.mp'}))
+        self.assertTrue(crud._rover_matches_station_scope(rover, {'OWN', 'OTHER'}, {'own.mp', 'other.mp'}))
+
     async def test_mountpoint_update_cannot_use_existing_out_of_scope_serial(self):
         coordinator = SimpleNamespace(role='coordinator')
         rover = SimpleNamespace(base_serial='OTHER')
