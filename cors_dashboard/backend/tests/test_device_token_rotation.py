@@ -34,6 +34,27 @@ class TokenRotationTests(unittest.IsolatedAsyncioTestCase):
             manager.active_connections[self.serial] = object()
             self.assertFalse(station_runtime._supports_secure_token_rotation(self.serial, ws, data, False))
 
+    async def test_unknown_or_tokenless_agent_never_connects(self):
+        for metadata, token in (({'exists': False, 'license_bypass': True}, None),
+                                ({'exists': True, 'device_token': self.old}, None)):
+            with self.subTest(metadata=metadata):
+                ws = SimpleNamespace(close=AsyncMock())
+                manager = SimpleNamespace(connect=AsyncMock())
+                with patch.object(station_runtime.mqtt_handler, 'get_device_metadata', AsyncMock(return_value=metadata)), \
+                     patch.object(station_runtime, 'pi_manager', manager):
+                    await station_runtime.pi_websocket_endpoint(ws, self.serial, token)
+                ws.close.assert_awaited_once()
+                manager.connect.assert_not_awaited()
+
+    async def test_metadata_lookup_failure_requests_retry_without_connecting(self):
+        ws = SimpleNamespace(close=AsyncMock())
+        manager = SimpleNamespace(connect=AsyncMock())
+        with patch.object(station_runtime.mqtt_handler, 'get_device_metadata', AsyncMock(side_effect=RuntimeError('unavailable'))), \
+             patch.object(station_runtime, 'pi_manager', manager):
+            await station_runtime.pi_websocket_endpoint(ws, self.serial, self.old)
+        ws.close.assert_awaited_once_with(code=1013, reason=station_runtime.PI_AUTH_RETRY)
+        manager.connect.assert_not_awaited()
+
     async def test_pending_is_reused_and_not_promoted_by_dispatch(self):
         connection = object()
         manager = SimpleNamespace(token_rotation_capable={self.serial: connection},

@@ -1,12 +1,50 @@
 import unittest
 import time
+from unittest.mock import patch
 
 from app.mqtt import _bound_rtcm_skyview_calculated
 from app.rtcm_signal_decoder import RTCMSignalDecoder, _rtcm_msm_prn
 from app.utils import NMEAParser
+from app import mqtt
 
 
 class RtcmJsonSkyviewTests(unittest.TestCase):
+    def test_nmea_station_buffers_are_isolated_and_bounded(self):
+        def sentence(body):
+            checksum = 0
+            for char in body:
+                checksum ^= ord(char)
+            return f'${body}*{checksum:02X}'
+
+        with patch.dict(mqtt.nmea_parser_cache, {}, clear=True):
+            first = sentence('GPGSV,3,1,08,01,45,090,40')
+            repeat = sentence('GPGSV,3,2,08,02,50,100,42')
+            last = sentence('GPGSV,3,3,08,03,55,110,43')
+            mqtt.parse_nmea_sentence('A', first)
+            for _ in range(100):
+                mqtt.parse_nmea_sentence('A', repeat)
+            self.assertLessEqual(sum(map(len, mqtt.nmea_parser_cache['A'].gsv_buffer.values())), 64)
+            mqtt.parse_nmea_sentence('B', sentence('GPGSV,1,1,01,09,40,080,35'))
+            result = mqtt.parse_nmea_sentence('A', last)
+            self.assertNotIn(9, [sat['prn'] for sat in result['satellites']])
+            self.assertLessEqual(len(result['satellites']), 64)
+
+    def test_gsv_rejects_negative_prn_and_marks_tracked_satellites(self):
+        parser = NMEAParser()
+        parser.last_gsa = {'active_sats': [1]}
+        parser._parse_gsv(['$GPGSV', '1', '1', '02', '-1', '45', '090', '40', '1', '45', '090', '40'])
+        self.assertEqual([sat['prn'] for sat in parser.satellites.values()], [1])
+        self.assertTrue(next(iter(parser.satellites.values()))['isTracking'])
+
+    def test_incomplete_gsv_limits_talkers_and_satellites_per_message(self):
+        parser = NMEAParser()
+        fields = ['1', '45', '090', '40'] * 100
+        for index in range(100):
+            parser._parse_gsv([f'${index:02}GSV', '3', '1', '99', *fields])
+        self.assertLessEqual(len(parser.gsv_buffer), 16)
+        self.assertLessEqual(sum(map(len, parser.gsv_buffer.values())), 64)
+        self.assertTrue(all(len(satellites) <= 4 for satellites in parser.gsv_buffer.values()))
+
     def test_nmea_rejects_invalid_missing_and_extended_checksums(self):
         sentence = '$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47'
         parser = NMEAParser()

@@ -156,7 +156,9 @@ class NMEAParser:
         }
 
     def _buffer_gsv_satellites(self, talker_id: str, system: str, sats_raw: list[str]) -> None:
-        for offset in range(0, len(sats_raw), 4):
+        for offset in range(0, min(len(sats_raw), 16), 4):
+            if sum(map(len, self.gsv_buffer.values())) >= 64:
+                break
             system, satellite = self._parse_gsv_satellite(
                 talker_id, system, sats_raw[offset:offset + 4]
             )
@@ -168,11 +170,11 @@ class NMEAParser:
         for constellation_sats in self.gsv_buffer.values():
             all_sats.extend(constellation_sats)
         for sat in all_sats:
+            if self.last_gsa:
+                sat['isTracking'] = sat['prn'] in self.last_gsa['active_sats']
             self.satellites[sat.get('id') or sat['prn']] = sat
         if len(self.satellites) > 64:
             self.satellites = dict(list(self.satellites.items())[-64:])
-            if self.last_gsa:
-                sat['isTracking'] = sat['prn'] in self.last_gsa['active_sats']
         self.gsv_buffer.clear()
         self.gsv_expected_messages.clear()
         return {
@@ -213,6 +215,8 @@ class NMEAParser:
             if num_messages < 1 or num_messages > 9 or msg_num < 1 or msg_num > num_messages:
                 return None
             if msg_num == 1:
+                if talker_id not in self.gsv_buffer and len(self.gsv_buffer) >= 16:
+                    return None
                 self.gsv_buffer[talker_id] = []
                 self.gsv_expected_messages[talker_id] = num_messages
             self._buffer_gsv_satellites(talker_id, system, parts[4:])
