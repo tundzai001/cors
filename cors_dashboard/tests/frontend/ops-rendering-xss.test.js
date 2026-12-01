@@ -16,7 +16,7 @@ function evaluate(file, context, name, nextName) {
     assert.notEqual(end, -1, `${nextName} exists`);
     const lineOffset = file.source.slice(0, start).split('\n').length - 1;
     vm.runInNewContext(`${'\n'.repeat(lineOffset)}${file.source.slice(start, end)}`, context, {
-        filename: file.filename,
+        filename: 'security-function-extract.js',
     });
 }
 
@@ -26,11 +26,11 @@ test('operations alerts and events escape untrusted text and attributes', () => 
         'ops-events-list': { innerHTML: '' }, 'ops-event-count': { textContent: '' } };
     const context = {
         $: id => elements[id],
-        html: value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]),
         badgeClass: () => 'badge', severityLabel: () => 'Warning', fmtTime: () => 'now',
         targetHref: () => '#',
     };
     const file = load('../../src/js/operations.js');
+    evaluate(file, context, 'html', 'severityLabel');
     evaluate(file, context, 'renderAlerts', 'renderEvents');
     evaluate(file, context, 'renderEvents', 'renderSummary');
 
