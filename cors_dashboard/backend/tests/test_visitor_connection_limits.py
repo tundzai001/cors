@@ -61,6 +61,30 @@ class VisitorConnectionLimitTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await manager.connect(third, '192.0.2.3'))
         self.assertEqual(manager.get_count(), 2)
 
+    async def test_visitor_updates_are_coalesced_and_only_include_count(self):
+        from app import main
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def broadcast(message):
+            started.set()
+            await release.wait()
+
+        sender = AsyncMock(side_effect=broadcast)
+        loop = asyncio.get_running_loop()
+        with patch.object(main, '_visitor_update_task', None), \
+             patch.object(main, '_last_visitor_update_at', loop.time() - 2), \
+             patch.object(main, 'visitor_manager', SimpleNamespace(get_count=lambda: 3)), \
+             patch.object(main, 'ui_manager', SimpleNamespace(broadcast=sender)):
+            main._schedule_visitor_update()
+            task = main._visitor_update_task
+            await started.wait()
+            main._schedule_visitor_update()
+            main._schedule_visitor_update()
+            self.assertIs(main._visitor_update_task, task)
+            release.set()
+            await task
+        sender.assert_awaited_once_with({'type': 'visitor_update', 'count': 3})
+
     async def test_failed_accept_does_not_leak_capacity(self):
         manager = VisitorManager(max_connections=1, max_per_ip=1)
         broken = SimpleNamespace(client=SimpleNamespace(host='192.0.2.1'),
