@@ -30,11 +30,11 @@ class EditorMixin:
         return parsed
 
     @staticmethod
-    def _map_config_keys(parsed: Dict[str, str]) -> Dict[str, str]:
+    def _map_config_keys(parsed: Dict[str, str], flow: str = "config_set") -> Dict[str, str]:
         # Smart keyword mapping
         mapping = {
             "port": "port1", "cổng": "port1", "cong": "port1",
-            "mk": "password1", "pass": "password1", "password": "password1",
+            "mk": "password1", "pass": "password1", "passwd": "password1", "pwd": "password1", "password": "password1",
             "mật khẩu": "password1", "mat khau": "password1",
             "tk": "username1", "user": "username1",
             "tài khoản": "username1", "tai khoan": "username1",
@@ -42,21 +42,24 @@ class EditorMixin:
             "server": "serverhost1", "host": "serverhost1",
             "s2_port": "port2", "s2_mk": "password2", "s2_mp": "mountpoint2"
         }
+        if flow == "rover_update":
+            mapping = {key: "password" for key in ("mk", "pass", "passwd", "pwd", "password", "mật khẩu", "mat khau")}
+            choices = ROVER_UPDATE_CHOICES
+        else:
+            choices = SERVICE_CONFIG_CHOICES
         smart_parsed = {}
         for k, v in parsed.items():
-            k_lower = k.lower().replace("_", " ")
+            k_lower = k.lower().strip()
             mapped_k = mapping.get(k_lower, k_lower.replace(" ", "_"))
-            if mapped_k in SERVICE_CONFIG_CHOICES:
-                mapped_k = SERVICE_CONFIG_CHOICES[mapped_k][0]
-            if mapped_k in ROVER_CONFIG_CHOICES:
-                mapped_k = ROVER_CONFIG_CHOICES[mapped_k][0]
+            if mapped_k in choices:
+                mapped_k = choices[mapped_k][0]
             smart_parsed[mapped_k] = v
         return smart_parsed
 
     @staticmethod
-    def _parse_key_values(values: List[str]) -> Dict[str, str]:
+    def _parse_key_values(values: List[str], flow: str = "config_set") -> Dict[str, str]:
         parsed = EditorMixin._parse_raw_key_values(values)
-        return EditorMixin._map_config_keys(parsed)
+        return EditorMixin._map_config_keys(parsed, flow)
 
     @staticmethod
     def _format_choice_menu(choices: Dict[str, tuple[str, str]]) -> str:
@@ -81,7 +84,9 @@ class EditorMixin:
     @staticmethod
     def _human_value(field: str, value: Any) -> str:
         from ..zalo_bot_service import ZaloBotService
-        if any(part in field.lower() for part in ("password", "secret", "token")):
+        name = field.lower()
+        if (any(part in name for part in ("password", "secret", "token"))
+                or re.search(r"(?:passwd|pass|pwd|mk)\d*$", name)):
             return "Đã thiết lập" if value else "Chưa thiết lập"
         if isinstance(value, bool):
             return EditorMixin._human_boolean_value(field, value)

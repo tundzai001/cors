@@ -301,7 +301,7 @@ class ConversationMixin:
         # 2. Handle natural language quick edits (One-line parsing)
         # Try to see if the user typed something like 'port 2101 mk 123'
         try:
-            parsed = self._parse_key_values(answer.split())
+            parsed = self._parse_key_values(answer.split(), "rover_update" if ctx_type == "rover" else "config_set")
             if parsed:
                 self._conversation_states.pop(key, None)
                 args = [target] + answer.split()

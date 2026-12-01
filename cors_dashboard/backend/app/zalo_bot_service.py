@@ -116,6 +116,7 @@ class ZaloBotService(
             "zalo_allow_revoked_outbound", default=False
         )
         self._processed_msg_ids: Dict[str, float] = {}
+        self._dedup_key = uuid.uuid4().bytes
 
     def _bot_setting(self, suffix: str) -> str:
         prefix = "ZALO_" if self.bot_key == "tun" else "ZALO_TB_"
@@ -203,6 +204,10 @@ class ZaloBotService(
 
     @staticmethod
     def _redact_command_secret(text: str) -> str:
+        # Numeric editor fields can appear in slash commands, natural-language
+        # requests, or quick replies without an explicit command prefix.
+        pattern = re.compile(r"(?<!\S)(1|7|15|23)(\s*=\s*|\s+)(\"[^\"]*\"|'[^']*'|\S+)")
+        text = pattern.sub(lambda match: match.group(1) + match.group(2) + REDACTED_VALUE, text)
         text = re.sub(r"(?i)(/register)(\s+)\S+", rf"\1\2{REDACTED_VALUE}", text)
         text = re.sub(r"(?i)(/link)(\s+)\S+", rf"\1\2{REDACTED_VALUE}", text)
         text = re.sub(
@@ -685,8 +690,13 @@ class ZaloBotService(
             or payload.get("msg_id") or payload.get("message_id") or ""
         ).strip()
         if not msg_id:
-            dedup_src = f"{summary.get('chat_id')}:{summary.get('sender_id')}:{summary.get('text', '')}"
-            msg_id = hashlib.sha256(dedup_src.encode("utf-8", errors="replace")).hexdigest()
+            root = payload.get("result", payload)
+            root = root if isinstance(root, dict) else {}
+            message = root.get("message") or root.get("edited_message") or {}
+            message = message if isinstance(message, dict) else {}
+            raw_text = str(message.get("text") or self._first_nested_value(payload, {"text", "content", "message_text"}) or "")
+            dedup_src = f"{summary.get('chat_id')}:{summary.get('sender_id')}:{raw_text}"
+            msg_id = hashlib.blake2b(dedup_src.encode("utf-8", errors="replace"), key=self._dedup_key).hexdigest()
         now = time.time()
         self._processed_msg_ids = {key: stamp for key, stamp in self._processed_msg_ids.items() if now - stamp < 60}
         if msg_id in self._processed_msg_ids:

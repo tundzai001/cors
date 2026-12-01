@@ -13,6 +13,48 @@ from app import models, zalo_assistant, zalo_bot_service as bots, zalo_routes
 
 
 class TwoBotTests(unittest.IsolatedAsyncioTestCase):
+    async def test_quick_edit_maps_fields_for_each_workflow_and_hides_password(self):
+        service = bots.ZaloBotService("tb")
+        service._queue_admin_action = AsyncMock()
+        update = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()))
+        for command, args, expected in (
+            (service._configset_cmd, ["station", "s2_mk=synthetic-secret", "4=2101"],
+             {"password2": "synthetic-secret", "port1": "2101"}),
+            (service._roverupdate_cmd, ["rover", "mk=synthetic-secret", "4=2"],
+             {"password": "synthetic-secret", "max_connections": "2"}),
+        ):
+            with self.subTest(command=command.__name__):
+                await command(update, SimpleNamespace(args=args))
+                call = service._queue_admin_action.await_args
+                self.assertEqual(call.args[2]["changes"], expected)
+                self.assertNotIn("synthetic-secret", call.args[3])
+        for alias in ("pass", "passwd", "pwd", "mk", "mqtt_pass1"):
+            with self.subTest(alias=alias):
+                self.assertNotIn("synthetic-secret", service._human_value(alias, "synthetic-secret"))
+
+    async def test_dedup_distinguishes_redacted_messages_without_leaking_text(self):
+        service = bots.ZaloBotService("tb")
+        summary = {"chat_id": "42", "sender_id": "member", "text": "<redacted>"}
+        first = {"message": {"text": "secret-one"}}
+        second = {"message": {"text": "secret-two"}}
+        self.assertFalse(service._is_duplicate_webhook(first, summary, {}, "one"))
+        self.assertFalse(service._is_duplicate_webhook(second, summary, {}, "two"))
+        self.assertTrue(service._is_duplicate_webhook(first, summary, {}, "repeat"))
+        self.assertNotIn("secret", str(service._processed_msg_ids))
+
+    async def test_edited_message_is_redacted_when_workflow_lookup_fails(self):
+        service = bots.ZaloBotService("tb")
+        payload = {"result": {"edited_message": {
+            "chat": {"id": "42"}, "from": {"id": "member"}, "text": "private-password"
+        }}}
+        summary = {"chat_id": "42", "sender_id": "member", "text": "private-password"}
+        with patch.object(service, "_hydrate_conversation_state", AsyncMock(side_effect=RuntimeError("offline"))):
+            event, sensitive = await service._record_webhook_event(payload, "test", summary)
+        self.assertTrue(sensitive)
+        self.assertEqual(event["summary"]["text"], "<redacted>")
+        self.assertEqual(event["payload"]["result"]["edited_message"]["text"], "<redacted>")
+        self.assertEqual(payload["result"]["edited_message"]["text"], "private-password")
+
     async def test_editor_loads_target_for_both_workflows(self):
         service = bots.ZaloBotService("tb")
         service._load_editor_context = AsyncMock()
