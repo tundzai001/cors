@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from app.zalo_cors_report import _regions, ionosphere_text, region_for_question, report_text
@@ -326,7 +327,9 @@ class GeomagneticTests(unittest.IsolatedAsyncioTestCase):
             {'time_tag':(now-timedelta(minutes=10)).isoformat(), 'estimated_kp':7},
         ]
         response = Mock(json=Mock(return_value=rows))
-        with patch.object(report, '_kp_cache', None), patch.object(report, '_kp_fetched', 0), patch(
+        with patch.object(report, '_kp_cache', None), patch.object(report, '_kp_fetched', None), patch.object(
+            report, 'time', SimpleNamespace(monotonic=lambda: 100)
+        ), patch(
             'app.zalo_cors_report.httpx.AsyncClient.get', AsyncMock(return_value=response)
         ) as get:
             result = await report.geomagnetic_observation()
@@ -342,13 +345,13 @@ class GeomagneticTests(unittest.IsolatedAsyncioTestCase):
             {'time_tag':datetime.now(timezone.utc).isoformat(), 'estimated_kp':float('nan')},
             {'time_tag':'broken', 'estimated_kp':1},
         ):
-            with self.subTest(row=row), patch.object(report, '_kp_fetched', 0), patch(
+            with self.subTest(row=row), patch.object(report, '_kp_fetched', None), patch(
                 'app.zalo_cors_report.httpx.AsyncClient.get', AsyncMock(return_value=Mock(json=Mock(return_value=[row])))
             ):
                 self.assertIsNone(await report.geomagnetic_observation())
 
         import httpx
-        with patch.object(report, '_kp_fetched', 0), patch(
+        with patch.object(report, '_kp_fetched', None), patch(
             'app.zalo_cors_report.httpx.AsyncClient.get', AsyncMock(side_effect=httpx.ReadTimeout('timeout'))
         ) as get:
             self.assertIsNone(await report.geomagnetic_observation())
