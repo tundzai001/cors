@@ -20,7 +20,7 @@ function evaluateFunctions(file, context, functions) {
         const lineOffset = file.source.slice(0, start).split('\n').length - 1;
         return `${'\n'.repeat(lineOffset)}${file.source.slice(start, end)}`;
     });
-    vm.runInNewContext(sections.join('\n'), context, { filename: 'security-function-extract.js' });
+    vm.runInNewContext(sections.join('\n'), context, { filename: file.filename });
 }
 
 test('Rover popups escape caster and device supplied fields', () => {

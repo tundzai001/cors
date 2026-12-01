@@ -16,7 +16,7 @@ function evaluate(file, context, name, nextName) {
     assert.notEqual(end, -1, `${nextName} exists`);
     const lineOffset = file.source.slice(0, start).split('\n').length - 1;
     vm.runInNewContext(`${'\n'.repeat(lineOffset)}${file.source.slice(start, end)}`, context, {
-        filename: 'security-function-extract.js',
+        filename: file.filename,
     });
 }
 
@@ -88,7 +88,10 @@ test('confirmation dialog escapes station text and button labels', async () => {
     evaluate(file, context, 'escapeHtml', 'showToast');
     const start = file.source.indexOf('function confirmAction(');
     const end = file.source.indexOf('window.CorsUI =', start);
-    vm.runInNewContext(file.source.slice(start, end), context);
+    const lineOffset = file.source.slice(0, start).split('\n').length - 1;
+    vm.runInNewContext(`${'\n'.repeat(lineOffset)}${file.source.slice(start, end)}`, context, {
+        filename: file.filename,
+    });
     const result = context.confirmAction({title: injected, message: injected, confirmText: injected});
     assert.ok(backdrop.innerHTML.includes('&lt;img'));
     assert.ok(!backdrop.innerHTML.includes('<img'));

@@ -4,16 +4,20 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-function evaluate(source, context, name, nextName) {
+function evaluate(source, sourcePath, context, name, nextName) {
     const start = source.indexOf(`function ${name}(`);
     const end = source.indexOf(`function ${nextName}(`, start);
     assert.notEqual(start, -1, `${name} exists`);
     assert.notEqual(end, -1, `${nextName} exists`);
-    vm.runInNewContext(source.slice(start, end), context);
+    const lineOffset = source.slice(0, start).split('\n').length - 1;
+    vm.runInNewContext(`${'\n'.repeat(lineOffset)}${source.slice(start, end)}`, context, {
+        filename: sourcePath,
+    });
 }
 
 test('user editor escapes device and rover names in checklist HTML', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, '../../src/js/users.js'), 'utf8');
+    const sourcePath = path.resolve(__dirname, '../../src/js/users.js');
+    const source = fs.readFileSync(sourcePath, 'utf8');
     const injected = '<img src=x onerror=alert(1)>';
     const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -28,8 +32,8 @@ test('user editor escapes device and rover names in checklist HTML', () => {
         roverChecklist,
         allRovers: [{ username: injected }],
     };
-    evaluate(source, context, 'renderDeviceListToContainer', 'renderDeviceChecklist');
-    evaluate(source, context, 'renderRoverChecklist', 'renderExtraMpsChecklist');
+    evaluate(source, sourcePath, context, 'renderDeviceListToContainer', 'renderDeviceChecklist');
+    evaluate(source, sourcePath, context, 'renderRoverChecklist', 'renderExtraMpsChecklist');
 
     context.renderDeviceListToContainer(deviceChecklist, [{ name: injected, serial: injected }]);
     context.renderRoverChecklist([injected]);

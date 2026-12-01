@@ -12,11 +12,12 @@ const section = (start, end, async = false) => {
     const endIndex = source.indexOf(`    function ${end}(`, startIndex);
     const lineOffset = source.slice(0, startIndex).split('\n').length - 1;
     return {
+        filename: sourcePath,
         code: `${'\n'.repeat(lineOffset)}${source.slice(startIndex, endIndex)}`,
     };
 };
 const evaluate = (code, context) => vm.runInNewContext(code.code, context, {
-    filename: 'rover-mountpoint-extract.js',
+    filename: code.filename,
 });
 
 test('caster fields are rendered as text in live mountpoint selectors', () => {
