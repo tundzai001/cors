@@ -17,6 +17,47 @@ class RouteOwnershipTests(unittest.IsolatedAsyncioTestCase):
         self.state.start()
         self.addCleanup(self.state.stop)
 
+    async def test_repeated_station_client_lease_upsert_refreshes_existing_session(self):
+        existing = MagicMock(
+            session_id="existing-session",
+            expires_at=1,
+            last_heartbeat_at=1,
+            caster_host="old-caster.test",
+        )
+        result = MagicMock()
+        result.scalar_one_or_none.return_value = existing
+        db = MagicMock()
+        db.execute = AsyncMock(side_effect=[result, result, result, result])
+
+        first = await control._upsert_rtcm_session(
+            db,
+            session_id="new-first",
+            serial="station",
+            mountpoint="Base01",
+            client_id="ntrip-mqtt:client",
+            expires_at=190,
+            now=100,
+            caster_host="caster.test",
+        )
+        second = await control._upsert_rtcm_session(
+            db,
+            session_id="new-second",
+            serial="station",
+            mountpoint="BASE01",
+            client_id="ntrip-mqtt:client",
+            expires_at=280,
+            now=190,
+            caster_host="caster.test",
+        )
+
+        self.assertEqual(first, "existing-session")
+        self.assertEqual(second, "existing-session")
+        self.assertEqual(existing.expires_at, 280)
+        self.assertEqual(existing.last_heartbeat_at, 190)
+        self.assertEqual(existing.caster_host, "caster.test")
+        self.assertEqual(db.execute.await_count, 4)
+        db.add.assert_not_called()
+
     async def test_stop_does_not_deactivate_without_matching_lease(self):
         for entries, should_stop in (([], False), ([('session', 'other', 'caster.test')], False),
                                      ([('session', 'active', 'caster.test')], True)):
