@@ -65,7 +65,7 @@ class CorsReportTests(unittest.IsolatedAsyncioTestCase):
     async def test_report_hides_health_probe_details_and_answers_measurement_question(self):
         with patch('app.zalo_cors_report.ionosphere_service.get_latest', AsyncMock(return_value=self.data())):
             text = await report_text({'status':'online'}, 'ở Tuyên Quang đo được không')
-            self.assertIn('CORS Cục đang hoạt động', text)
+            self.assertIn('Hệ thống CORS đang hoạt động', text)
             self.assertIn('Chưa có số liệu RTCM/FIX', text)
             self.assertIn('mountpoint nào', text)
             self.assertNotIn('TECU', text)
