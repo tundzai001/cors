@@ -22,7 +22,7 @@ class NMEAParser:
         if not sentence.startswith('$') or '*' not in sentence:
             return None
 
-        body, checksum = sentence[1:].rsplit('*', 1)
+        body, checksum = sentence[1:].split('*', 1)
         if len(checksum) != 2 or not all(char in "0123456789abcdefABCDEF" for char in checksum):
             return None
         calculated = 0

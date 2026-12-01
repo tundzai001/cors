@@ -11,7 +11,11 @@ class RtcmJsonSkyviewTests(unittest.TestCase):
         sentence = '$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47'
         parser = NMEAParser()
         self.assertEqual(parser.parse(sentence)['type'], 'GGA')
-        for invalid in (sentence[:-3], sentence[:-2] + '00', sentence + 'junk', sentence[:-1], sentence[:-2] + 'ZZ'):
+        checksum = 0
+        for char in sentence[1:]:
+            checksum ^= ord(char)
+        extra_delimiter = f'{sentence}*{checksum:02X}'
+        for invalid in (sentence[:-3], sentence[:-2] + '00', sentence + 'junk', sentence[:-1], sentence[:-2] + 'ZZ', extra_delimiter):
             with self.subTest(sentence=invalid):
                 self.assertIsNone(parser.parse(invalid))
 
