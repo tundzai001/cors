@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 
 from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
+from app.mqtt import _decode_status_payload
 from app.zalo_bot_service import ZaloBotService
 from app.schemas import redact_config_secrets, strip_status_config_secrets
 
@@ -45,6 +46,21 @@ class SecurityReportRegressionTests(unittest.TestCase):
         for key in ("pass1", "pwd2", "mk3"):
             self.assertNotIn(key, telemetry)
         self.assertTrue(telemetry["bypass1"])
+
+    def test_mqtt_status_rejects_serial_mismatch_and_fills_missing_serial(self):
+        topic = "pi/devices/LP_001122334455/status"
+        self.assertIsNone(_decode_status_payload(
+            topic,
+            "LP_001122334455",
+            json.dumps({"serial": "LP_FFEEDDCCBBAA", "status": "online"}).encode(),
+        ))
+
+        decoded = _decode_status_payload(
+            topic,
+            "LP_001122334455",
+            json.dumps({"status": "online"}).encode(),
+        )
+        self.assertEqual(decoded["serial"], "LP_001122334455")
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
