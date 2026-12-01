@@ -199,6 +199,63 @@ def _notify_casters_on_status_change(serial: str, device: models.Device, status_
         logger.exception(f"[CASTER SYNC] Error notifying casters for '{serial}': {e}")
 
 
+def _build_caster_status_request(caster_host: str, status_payload: dict):
+    # Chỉ gửi sync status tới aitogy.com.vn hoặc aitogy.click
+    from urllib.parse import urlsplit
+
+    configured_url = str(caster_host or "").strip()
+    parsed = urlsplit(configured_url if "://" in configured_url else f"http://{configured_url}")
+    hostname = (parsed.hostname or "").lower()
+    is_allowed_domain = (
+        hostname == "aitogy.com.vn"
+        or hostname.endswith(".aitogy.com.vn")
+        or hostname == "aitogy.click"
+        or hostname.endswith(".aitogy.click")
+    )
+    if not is_allowed_domain:
+        return None
+    if parsed.scheme not in ("http", "https") or parsed.username or parsed.password:
+        logger.warning("Skipping caster status sync with unsupported protocol")
+        return None
+
+    # Both production caster domains expose this endpoint over HTTP on the
+    # NTRIP port (2101); HTTPS there fails TLS negotiation.
+    url = parsed._replace(
+        scheme="http", path="/api/station-status", query="", fragment=""
+    ).geturl()
+    import json as json_lib
+    payload_json = json_lib.dumps(status_payload).encode("utf-8")
+    return urllib.request.Request(
+        url,
+        data=payload_json,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+
+def _post_caster_status_sync(request) -> None:
+    # urllib is blocking, so this function must never execute on the
+    # single Uvicorn event-loop thread.
+    try:
+        response = urllib.request.build_opener(_RejectCasterRedirects()).open(request, timeout=3)
+    except urllib.error.HTTPError as error:
+        error.close()
+        raise
+    response.close()
+
+
+async def _send_caster_status_with_retries(request) -> None:
+    async with caster_status_notify_semaphore:
+        for attempt in range(3):
+            try:
+                await asyncio.wait_for(asyncio.to_thread(_post_caster_status_sync, request), timeout=4.0)
+                return
+            except Exception:
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(0.25)
+
+
 async def _send_status_to_caster(caster_host: str, status_payload: dict, server_label: str, serial: str) -> None:
     """
     Gửi trạng thái đến API HTTP của caster trên cổng NTRIP.
@@ -210,57 +267,10 @@ async def _send_status_to_caster(caster_host: str, status_payload: dict, server_
     }
     """
     try:
-        import json as json_lib
-
-        # Chỉ gửi sync status tới aitogy.com.vn hoặc aitogy.click
-        from urllib.parse import urlsplit
-
-        configured_url = str(caster_host or "").strip()
-        parsed = urlsplit(configured_url if "://" in configured_url else f"http://{configured_url}")
-        hostname = (parsed.hostname or "").lower()
-        is_allowed_domain = hostname == "aitogy.com.vn" or hostname.endswith(".aitogy.com.vn") or hostname == "aitogy.click" or hostname.endswith(".aitogy.click")
-
-        if not is_allowed_domain:
-            # logger.debug(f"[CASTER SYNC] Skipping unauthorized domain: {caster_host}")
+        request = _build_caster_status_request(caster_host, status_payload)
+        if request is None:
             return
-
-        if parsed.scheme not in ("http", "https") or parsed.username or parsed.password:
-            logger.warning("Skipping caster status sync with unsupported protocol")
-            return
-        # Both production caster domains expose the status endpoint over HTTP
-        # on the NTRIP port (2101); HTTPS there fails TLS negotiation.
-        url = parsed._replace(
-            scheme="http", path="/api/station-status", query="", fragment=""
-        ).geturl()
-
-        payload_json = json_lib.dumps(status_payload).encode('utf-8')
-        request = urllib.request.Request(
-            url,
-            data=payload_json,
-            headers={'Content-Type': 'application/json'},
-            method='POST'
-        )
-
-        def _post_status_sync() -> None:
-            # urllib is blocking, so this function must never execute on the
-            # single Uvicorn event-loop thread.
-            try:
-                with urllib.request.build_opener(_RejectCasterRedirects()).open(request, timeout=3):
-                    pass
-            except urllib.error.HTTPError as error:
-                error.close()
-                raise
-
-        async with caster_status_notify_semaphore:
-            for attempt in range(3):
-                try:
-                    await asyncio.wait_for(asyncio.to_thread(_post_status_sync), timeout=4.0)
-                    break
-                except Exception:
-                    if attempt == 2:
-                        raise
-                    await asyncio.sleep(0.25)
-
+        await _send_caster_status_with_retries(request)
 
         state = status_payload.get('state', 'unknown')
         mp = status_payload.get('mountpoint', '?')

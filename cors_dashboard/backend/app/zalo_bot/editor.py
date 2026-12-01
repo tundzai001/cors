@@ -43,7 +43,7 @@ class EditorMixin:
             "s2_port": "port2", "s2_mk": "password2", "s2_mp": "mountpoint2"
         }
         if flow == "rover_update":
-            mapping = {key: "password" for key in ("mk", "pass", "passwd", "pwd", "password", "mật khẩu", "mat khau")}
+            mapping = dict.fromkeys(("mk", "pass", "passwd", "pwd", "password", "mật khẩu", "mat khau"), "password")
             choices = ROVER_UPDATE_CHOICES
         else:
             choices = SERVICE_CONFIG_CHOICES

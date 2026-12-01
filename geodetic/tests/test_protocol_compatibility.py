@@ -52,7 +52,8 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         dispatch.assert_called_once()
 
     def test_geotek_replay_cache_expires_entries_under_lock(self):
-        scope = load_functions(ROOT / 'geodetic/geotek_daithanh_aitogy.py', {'_remember_control_command'},
+        scope = load_functions(ROOT / 'geodetic/geotek_daithanh_aitogy.py',
+                               {'_prune_control_command_ids', '_remember_control_command'},
                                {'logging': logging, '_save_control_command_ids': Mock()})
         seen = OrderedDict([('expired', 999)])
         lock = threading.Lock()
@@ -63,7 +64,8 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
     def test_geotek_replay_ids_survive_restart_and_disk_failure_rejects_command(self):
         with tempfile.TemporaryDirectory() as directory:
             scope = load_functions(ROOT / 'geodetic/geotek_daithanh_aitogy.py',
-                                   {'_load_control_command_ids', '_save_control_command_ids', '_remember_control_command'},
+                                   {'_load_control_command_ids', '_save_control_command_ids',
+                                    '_prune_control_command_ids', '_remember_control_command'},
                                    {'os': os, 'tempfile': tempfile, 'json': json, 're': re, 'logging': logging,
                                     'OrderedDict': OrderedDict, 'time': SimpleNamespace(time=lambda: 1000),
                                     'SCRIPT_DIR': directory, 'CONTROL_REPLAY_PATH': str(Path(directory) / 'replay.json')})

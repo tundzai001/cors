@@ -4167,17 +4167,21 @@ def _save_control_command_ids(seen_command_ids):
             os.unlink(temporary)
 
 
+def _prune_control_command_ids(seen_command_ids, now):
+    for old_id, old_expiry in tuple(seen_command_ids.items()):
+        if old_expiry < now:
+            seen_command_ids.pop(old_id, None)
+    while len(seen_command_ids) > 2048:
+        seen_command_ids.popitem(last=False)
+
+
 def _remember_control_command(command_id, expires_at, now, seen_command_ids, command_lock):
     with command_lock:
         if command_id in seen_command_ids:
             logging.warning("Rejected replayed MQTT command id")
             return False
         seen_command_ids[command_id] = expires_at
-        for old_id, old_expiry in tuple(seen_command_ids.items()):
-            if old_expiry < now:
-                seen_command_ids.pop(old_id, None)
-        while len(seen_command_ids) > 2048:
-            seen_command_ids.popitem(last=False)
+        _prune_control_command_ids(seen_command_ids, now)
         try:
             _save_control_command_ids(seen_command_ids)
         except OSError:
