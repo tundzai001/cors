@@ -12,6 +12,7 @@ import re
 import secrets
 import tempfile
 from types import SimpleNamespace
+import urllib.parse
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -158,6 +159,17 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((scope['BACKEND_WS_HOST'], scope['BACKEND_WS_SCHEME'], scope['BACKEND_WS_PORT']),
                          ('base.aitogy.com', 'wss', 443))
         self.assertEqual(scope['BACKEND_HOST'], 'aitogy.click')
+
+    def test_websocket_log_uri_excludes_auth_token(self):
+        scope = load_functions(AGENT, {'_websocket_urls'}, dict(
+            BACKEND_WS_SCHEME='wss', BACKEND_WS_HOST='backend.example',
+            BACKEND_WS_PORT=443, MACHINE_SERIAL='LP_001122334455', urllib=urllib,
+        ))
+        token = 'synthetic-secret-token'
+        safe_uri, request_uri = scope['_websocket_urls'](token)
+        self.assertEqual(safe_uri, 'wss://backend.example:443/ws/pi/LP_001122334455')
+        self.assertNotIn(token, safe_uri)
+        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(request_uri).query), {'token': [token]})
 
     async def test_dispatch_envelope_fallback_and_freshness(self):
         class HTTPException(Exception):
