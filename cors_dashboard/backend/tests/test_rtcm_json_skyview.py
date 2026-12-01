@@ -6,9 +6,25 @@ from app.mqtt import _bound_rtcm_skyview_calculated
 from app.rtcm_signal_decoder import RTCMSignalDecoder, _rtcm_msm_prn
 from app.utils import NMEAParser
 from app import mqtt
+from app import rtcm_signal_decoder as decoder_module
 
 
 class RtcmJsonSkyviewTests(unittest.TestCase):
+    def test_decoder_evicts_all_state_for_old_serial(self):
+        decoder = RTCMSignalDecoder()
+        with patch.object(decoder_module, 'MAX_SERIAL_STATES', 2):
+            for serial in ('A', 'B'):
+                decoder._touch_serial(serial)
+                decoder._buffers[serial] = b'data'
+                decoder._base_positions[serial] = (1, 2, 3)
+                decoder._ephemeris_data[serial] = {'G01': {}}
+                decoder._azel_cache[serial] = {'G01': (0, 0, 0)}
+            decoder._touch_serial('B')
+            decoder._touch_serial('C')
+        for cache in (decoder._buffers, decoder._base_positions, decoder._ephemeris_data, decoder._azel_cache):
+            self.assertNotIn('A', cache)
+            self.assertIn('B', cache)
+
     def test_nmea_station_buffers_are_isolated_and_bounded(self):
         def sentence(body):
             checksum = 0
