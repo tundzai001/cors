@@ -89,7 +89,7 @@ class CommandsMixin:
                 await update.message.reply_text(f"❌ Không tải được cấu hình hiện tại: {exc}")
             return
         try:
-            changes = self._parse_key_values(context.args[1:])
+            changes = self._parse_key_values(context.args[1:], "config_set")
         except ValueError as exc:
             await update.message.reply_text(f"❌ {exc}")
             return
@@ -146,7 +146,7 @@ class CommandsMixin:
                 await update.message.reply_text(f"❌ Không tải được rover hiện tại: {exc}")
             return
         try:
-            changes = self._parse_key_values(context.args[1:])
+            changes = self._parse_key_values(context.args[1:], "rover_update")
         except ValueError as exc:
             await update.message.reply_text(f"❌ {exc}")
             return

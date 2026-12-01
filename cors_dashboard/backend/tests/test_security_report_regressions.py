@@ -48,6 +48,23 @@ class SecurityReportRegressionTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertNotIn("synthetic-secret", ZaloBotService._redact_command_secret(command))
 
+    def test_zalo_numeric_password_fields_are_redacted(self):
+        for command in (
+            "/configset station 7=secret-one 15 secret-two 23=secret-three 4=2101",
+            "/roverupdate rover 1=secret-one 4=2",
+            "sửa rover rover 1 secret-one 4=2",
+            "7=secret-one",
+        ):
+            with self.subTest(command=command):
+                redacted = ZaloBotService._redact_command_secret(command)
+                self.assertNotIn("secret-one", redacted)
+                self.assertNotIn("secret-two", redacted)
+                self.assertNotIn("secret-three", redacted)
+                if "4=" in command:
+                    self.assertIn("4=", redacted)
+                debug = ZaloBotService._safe_debug_value({"edited_message": {"text": command}})
+                self.assertNotIn("secret-one", str(debug))
+
     def test_numbered_credential_aliases_are_redacted(self):
         config = {"pass1": "secret", "pwd2": "secret", "mk3": "secret", "username1": "user", "bypass1": True}
         visible = redact_config_secrets(config)
