@@ -234,6 +234,24 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(token, safe_uri)
         self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(request_uri).query), {'token': [token]})
 
+    def test_plaintext_websocket_requires_explicit_opt_in(self):
+        scope = load_functions(AGENT, {'_websocket_urls'}, dict(
+            BACKEND_WS_SCHEME='ws', BACKEND_WS_HOST='backend.example',
+            BACKEND_WS_PORT=8000, MACHINE_SERIAL='LP_001122334455', urllib=urllib,
+            ALLOW_INSECURE_AGENT_WS=False,
+        ))
+        with self.assertRaisesRegex(ValueError, 'requires ALLOW_INSECURE_AGENT_WS'):
+            scope['_websocket_urls']('synthetic-token')
+
+        scope['ALLOW_INSECURE_AGENT_WS'] = True
+        safe_uri, request_uri = scope['_websocket_urls']('synthetic-token')
+        self.assertEqual(safe_uri, 'ws://backend.example:8000/ws/pi/LP_001122334455')
+        self.assertTrue(request_uri.startswith(safe_uri + '?token='))
+
+        scope['BACKEND_WS_SCHEME'] = 'ftp'
+        with self.assertRaisesRegex(ValueError, 'must be ws or wss'):
+            scope['_websocket_urls']('synthetic-token')
+
     async def test_dispatch_envelope_fallback_and_freshness(self):
         class HTTPException(Exception):
             def __init__(self, status_code, detail):
