@@ -30,6 +30,7 @@ cors_dashboard/backend/zalo_groups.json
 cors_dashboard/backend/app/data/*_cache.json
 geodetic/geotek_config.json
 geodetic/geotek_db.json
+geodetic/geotek_command_replay_cache.json
 
 # Local secrets
 .env

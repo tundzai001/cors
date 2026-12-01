@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import secrets
 import tempfile
+import threading
 from types import SimpleNamespace
 import urllib.parse
 import unittest
@@ -30,6 +31,52 @@ def load_functions(path, names, scope):
 
 
 class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    def test_geotek_status_retained_and_mismatched_topics_cannot_dispatch(self):
+        path = ROOT / 'geodetic/geotek_daithanh_aitogy.py'
+        dispatch = Mock()
+        scope = load_functions(path, {'_process_mqtt_control_message', '_control_serial'}, {
+            'logging': logging, '_decode_control_payload': lambda msg: json.loads(msg.payload),
+            '_fresh_control_command': lambda payload: ('command-id-123456', 1200, 1000),
+            '_remember_control_command': lambda *args: True,
+            '_reject_readonly_device': lambda *args: False,
+            '_dispatch_device_command': dispatch,
+        })
+        payload = json.dumps({'serial': 'A', 'command': 'EXECUTE_RAW_COMMANDS'}).encode()
+        for topic, retained in [('pi/devices/A/status', False), ('pi/devices/A/command', True),
+                                ('pi/devices/B/command', False)]:
+            scope['_process_mqtt_control_message'](None, SimpleNamespace(topic=topic, retain=retained, payload=payload),
+                                                    {}, OrderedDict(), threading.Lock(), set())
+        dispatch.assert_not_called()
+        scope['_process_mqtt_control_message'](None, SimpleNamespace(topic='pi/devices/A/command', retain=False, payload=payload),
+                                                {}, OrderedDict(), threading.Lock(), set())
+        dispatch.assert_called_once()
+
+    def test_geotek_replay_cache_expires_entries_under_lock(self):
+        scope = load_functions(ROOT / 'geodetic/geotek_daithanh_aitogy.py', {'_remember_control_command'},
+                               {'logging': logging, '_save_control_command_ids': Mock()})
+        seen = OrderedDict([('expired', 999)])
+        lock = threading.Lock()
+        self.assertTrue(scope['_remember_control_command']('new', 1200, 1000, seen, lock))
+        self.assertEqual(list(seen), ['new'])
+        self.assertFalse(scope['_remember_control_command']('new', 1200, 1000, seen, lock))
+
+    def test_geotek_replay_ids_survive_restart_and_disk_failure_rejects_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scope = load_functions(ROOT / 'geodetic/geotek_daithanh_aitogy.py',
+                                   {'_load_control_command_ids', '_save_control_command_ids', '_remember_control_command'},
+                                   {'os': os, 'tempfile': tempfile, 'json': json, 're': re, 'logging': logging,
+                                    'OrderedDict': OrderedDict, 'time': SimpleNamespace(time=lambda: 1000),
+                                    'SCRIPT_DIR': directory, 'CONTROL_REPLAY_PATH': str(Path(directory) / 'replay.json')})
+            seen = scope['_load_control_command_ids']()
+            lock = threading.Lock()
+            command_id = 'command-id-123456'
+            self.assertTrue(scope['_remember_control_command'](command_id, 1350, 1000, seen, lock))
+            restored = scope['_load_control_command_ids']()
+            self.assertFalse(scope['_remember_control_command'](command_id, 1350, 1000, restored, lock))
+            with patch.object(os, 'replace', side_effect=OSError('disk unavailable')):
+                self.assertFalse(scope['_remember_control_command']('another-id-123456', 1200, 1000, restored, lock))
+            self.assertNotIn('another-id-123456', restored)
+
     def test_replay_cache_entries_are_validated_and_expired_entries_are_ignored(self):
         scope = load_functions(AGENT, {'_decode_seen_command_entry'}, {'re': re})
         decode = scope['_decode_seen_command_entry']
