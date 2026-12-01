@@ -11,7 +11,7 @@ from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
 from app import device_command_routes
-from app import caster_routes, crud, main, models, schemas
+from app import caster_routes, crud, main, models, schemas, station_runtime
 from app.zalo_bot_service import ZaloBotService
 from app.schemas import redact_config_secrets, strip_status_config_secrets
 from app.security import AdvancedRateLimiter
@@ -76,6 +76,64 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ui_websocket_rtcm_leases_are_scoped_to_authenticated_user(self):
+        socket = SimpleNamespace(send_json=AsyncMock())
+        start = {'action': 'start_rtcm', 'mountpoint': 'BASE', 'client_instance_id': 'phone'}
+        stop = {'action': 'stop_rtcm', 'mountpoint': 'BASE', 'client_instance_id': 'phone'}
+        response = SimpleNamespace(body=b'ok')
+        with patch.object(station_runtime, '_ui_websocket_station_allowed', AsyncMock(return_value=True)), \
+             patch.object(station_runtime, '_do_ntrip_wake', AsyncMock(return_value=response)) as wake, \
+             patch.object(station_runtime, '_do_ntrip_stop', AsyncMock(return_value=response)) as end:
+            await station_runtime._handle_ui_websocket_message(socket, {'user_id': 7, 'role': 'viewer'}, json.dumps(start))
+            await station_runtime._handle_ui_websocket_message(socket, {'user_id': 70, 'role': 'viewer'}, json.dumps(stop))
+        self.assertEqual(wake.await_args.args[1], 'ws-user-7-phone')
+        self.assertEqual(end.await_args.args[1], 'ws-user-70-phone')
+
+    async def test_ui_websocket_denies_outside_scope_and_nonadmin_force(self):
+        socket = SimpleNamespace(send_json=AsyncMock())
+        context = {'user_id': 7, 'role': 'viewer', 'allowed_serials': {'OWN'}}
+        user = SimpleNamespace(id=7, role='viewer', is_active=True)
+        with patch.object(station_runtime, 'auth_session_scope'), \
+             patch.object(station_runtime, 'device_session_scope') as scope, \
+             patch.object(station_runtime.crud, 'get_user_by_id', AsyncMock(return_value=user)), \
+             patch.object(station_runtime.crud, 'get_viewer_visible_base_serials', AsyncMock(return_value={'OWN'})), \
+             patch.object(station_runtime, '_resolve_station_serial_by_mountpoint', AsyncMock(return_value='OTHER')), \
+             patch.object(station_runtime, '_do_ntrip_wake', AsyncMock()) as wake:
+            scope.return_value.__aenter__.return_value = object()
+            await station_runtime._handle_ui_websocket_message(socket, context, json.dumps({'action': 'start_rtcm', 'mountpoint': 'OUTSIDE'}))
+        wake.assert_not_awaited()
+        with patch.object(station_runtime, '_ui_websocket_station_allowed', AsyncMock(return_value=True)), \
+             patch.object(station_runtime, '_do_ntrip_stop', AsyncMock()) as stop:
+            await station_runtime._handle_ui_websocket_message(socket, context, json.dumps({'action': 'stop_rtcm', 'mountpoint': 'OWN', 'force': True}))
+        stop.assert_not_awaited()
+
+    async def test_ui_websocket_rechecks_revoked_user_and_role(self):
+        socket = SimpleNamespace(send_json=AsyncMock())
+        context = {'user_id': 7, 'role': 'admin', 'allowed_serials': None}
+        with patch.object(station_runtime, 'auth_session_scope'), \
+             patch.object(station_runtime.crud, 'get_user_by_id', AsyncMock(return_value=SimpleNamespace(is_active=False))):
+            self.assertFalse(await station_runtime._ui_websocket_station_allowed(socket, context, 'OWN'))
+        user = SimpleNamespace(id=7, role='viewer', is_active=True)
+        with patch.object(station_runtime, 'auth_session_scope'), \
+             patch.object(station_runtime, 'device_session_scope'), \
+             patch.object(station_runtime.crud, 'get_user_by_id', AsyncMock(return_value=user)), \
+             patch.object(station_runtime.crud, 'get_viewer_visible_base_serials', AsyncMock(return_value=set())), \
+             patch.object(station_runtime, '_resolve_station_serial_by_mountpoint', AsyncMock(return_value='OWN')):
+            self.assertFalse(await station_runtime._ui_websocket_station_allowed(socket, context, 'OWN'))
+        self.assertEqual(context['role'], 'viewer')
+
+    async def test_ui_websocket_allows_current_station_scope(self):
+        socket = SimpleNamespace(send_json=AsyncMock())
+        context = {'user_id': 7, 'role': 'viewer'}
+        user = SimpleNamespace(id=7, role='viewer', is_active=True)
+        with patch.object(station_runtime, 'auth_session_scope'), \
+             patch.object(station_runtime, 'device_session_scope'), \
+             patch.object(station_runtime.crud, 'get_user_by_id', AsyncMock(return_value=user)), \
+             patch.object(station_runtime.crud, 'get_viewer_visible_base_serials', AsyncMock(return_value={'OWN'})), \
+             patch.object(station_runtime, '_resolve_station_serial_by_mountpoint', AsyncMock(return_value='own')):
+            self.assertTrue(await station_runtime._ui_websocket_station_allowed(socket, context, 'OWN.MP'))
+        socket.send_json.assert_not_awaited()
+
     async def test_rtcm_activation_rejects_station_outside_scope_before_mutation(self):
         user = SimpleNamespace(id=7, role='viewer')
         db = SimpleNamespace(execute=AsyncMock(), commit=AsyncMock())
