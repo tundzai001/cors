@@ -569,11 +569,22 @@ ui_websocket_endpoint_router = APIRouter()
 
 
 async def _ui_websocket_station_allowed(websocket, context, mountpoint):
-    if context.get("role") == auth.Role.ADMIN:
-        return True
-    async with device_session_scope() as scope_db:
-        target_serial = await _resolve_station_serial_by_mountpoint(scope_db, str(mountpoint))
-    allowed_serials = context.get("allowed_serials") or set()
+    async with auth_session_scope() as auth_db:
+        user = await crud.get_user_by_id(auth_db, context['user_id'])
+        if not user or not user.is_active:
+            await websocket.send_json({"status": "error", "error": "user is no longer active"})
+            return False
+        context['role'] = user.role
+        if user.role == auth.Role.ADMIN:
+            return True
+        async with device_session_scope() as scope_db:
+            if user.role == auth.Role.COORDINATOR:
+                allowed_serials = await crud.get_coordinator_visible_base_serials(scope_db, user)
+            elif user.role == auth.Role.VIEWER:
+                allowed_serials = await crud.get_viewer_visible_base_serials(auth_db, scope_db, user)
+            else:
+                allowed_serials = set()
+            target_serial = await _resolve_station_serial_by_mountpoint(scope_db, str(mountpoint))
     if target_serial and str(target_serial).strip().upper() in allowed_serials:
         return True
     await websocket.send_json({"status": "error", "error": "station is outside your scope"})
@@ -587,6 +598,8 @@ async def _handle_ui_websocket_message(websocket, context, data):
         return
     mountpoint = msg.get("mountpoint")
     client_id = msg.get("client_instance_id", msg.get("identifier", "ws-client"))
+    clean_id = ''.join(char for char in str(client_id or '') if char.isalnum() or char in '-_.')[:40]
+    client_id = f"ws-user-{context['user_id']}-{clean_id or 'default'}"
     ttl_seconds = int(msg.get("ttl_seconds", 90))
     if not mountpoint:
         await websocket.send_json({"status": "error", "error": "mountpoint is required"})
