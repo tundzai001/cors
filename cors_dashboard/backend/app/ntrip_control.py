@@ -765,7 +765,10 @@ async def _ntrip_mqtt_stop(serial: str, client_instance_id: str, caster_host: Op
         device = await crud.get_device_by_serial(db, serial)
         active_mountpoint_norm = _normalize_mountpoint(_extract_active_mountpoint(device))
 
-        if active_mountpoint_norm:
+        if active_mountpoint_norm and any(
+            _normalize_mountpoint(mountpoint) == active_mountpoint_norm
+            for _, mountpoint, _ in active_rows
+        ):
             remaining_for_active_mp = await _count_active_mountpoint_sessions(
                 db,
                 serial,
