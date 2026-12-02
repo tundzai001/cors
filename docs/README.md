@@ -18,6 +18,8 @@ owners. Start with the system overview in the [repository README](../README.md).
 ## Integrations
 
 - [API keys](api-keys.md)
+- [Backend API reference](../geodetic/api_docs.md)
+- [Pi agent and backend protocol](../geodetic/api_pi_backend.md)
 - [Public CORS commands in Zalo](zalo-public-cors.md)
 - [Zalo CORS dialogue and bot deployment](zalo-local-dialogue.md)
 - [Saved caster mountpoints](../cors_dashboard/backend/docs/caster-source-inventory.md)
