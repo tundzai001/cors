@@ -112,18 +112,58 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
     def test_replay_cache_persists_and_restores_unexpired_command_ids(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'command_replay_cache.json'
-            scope = load_functions(AGENT, {'_decode_seen_command_entry', '_load_seen_command_ids',
-                                           '_persist_seen_command_ids'}, dict(
+            ready_path = Path(str(path) + '.ready')
+            scope = load_functions(AGENT, {'_decode_seen_command_entry', '_ensure_command_replay_ready_marker',
+                                           '_load_seen_command_ids', '_persist_seen_command_ids'}, dict(
                 re=re, json=json, os=os, tempfile=tempfile, logging=logging, OrderedDict=OrderedDict,
                 time=SimpleNamespace(time=lambda: 1000),
                 COMMAND_REPLAY_CACHE_PATH=str(path),
+                COMMAND_REPLAY_CACHE_READY_PATH=str(ready_path),
+                command_replay_cache_healthy=True,
                 seen_command_ids=OrderedDict([('command-id-123456', 1300)]),
             ))
             scope['_persist_seen_command_ids']()
             scope['seen_command_ids'] = OrderedDict()
             restored = scope['_load_seen_command_ids']()
             self.assertEqual(restored, OrderedDict([('command-id-123456', 1300)]))
-            self.assertEqual(list(Path(directory).iterdir()), [path])
+            self.assertEqual(set(Path(directory).iterdir()), {path, ready_path})
+
+    def test_missing_or_corrupt_replay_cache_after_initialization_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for corrupt in (False, True):
+                with self.subTest(corrupt=corrupt):
+                    path = Path(directory) / f'command_replay_cache_{corrupt}.json'
+                    ready_path = Path(str(path) + '.ready')
+                    ready_path.write_text('ready', encoding='ascii')
+                    if corrupt:
+                        path.write_text('{', encoding='utf-8')
+                    scope = load_functions(
+                        AGENT,
+                        {'_ensure_command_replay_ready_marker', '_load_seen_command_ids'},
+                        dict(os=os, json=json, tempfile=tempfile, logging=logging,
+                             OrderedDict=OrderedDict, re=re,
+                             time=SimpleNamespace(time=lambda: 1000),
+                             COMMAND_REPLAY_CACHE_PATH=str(path),
+                             COMMAND_REPLAY_CACHE_READY_PATH=str(ready_path),
+                             command_replay_cache_healthy=True),
+                    )
+                    self.assertEqual(scope['_load_seen_command_ids'](), OrderedDict())
+                    self.assertFalse(scope['command_replay_cache_healthy'])
+
+    async def test_unhealthy_replay_cache_rejects_commands_before_dispatch(self):
+        record = Mock()
+        send_status = AsyncMock()
+        scope = load_functions(AGENT, {'_accept_command_envelope'}, dict(
+            time=SimpleNamespace(time=lambda: 1000), command_replay_cache_healthy=False,
+            _record_command_result=record, send_status=send_status,
+        ))
+        accepted = await scope['_accept_command_envelope'](
+            'REBOOT', 'mqtt', 'command-id-123456',
+            {'issued_at': 1000, 'expires_at': 1300}, object(), object(),
+        )
+        self.assertFalse(accepted)
+        self.assertEqual(record.call_args.args[3], 'command replay cache unavailable')
+        send_status.assert_awaited_once()
 
     def test_status_does_not_publish_numbered_password_aliases(self):
         for path in (AGENT, ROOT / 'geodetic/geotek_daithanh_aitogy.py'):
@@ -303,6 +343,7 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
             AgentManager=object, GNSSReader=object, mqtt=SimpleNamespace(Client=object),
             time=SimpleNamespace(time=lambda: 1000), re=re, logging=logging,
             _record_command_result=record, send_status=AsyncMock(),
+            command_replay_cache_healthy=True,
             seen_command_ids=OrderedDict(),
             _persist_seen_command_ids=Mock(),
             _validate_command_payload=lambda *args: (False, 'stop after envelope validation'),

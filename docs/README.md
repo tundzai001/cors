@@ -13,6 +13,7 @@ owners. Start with the system overview in the [repository README](../README.md).
 - [Station host lock](station-host-lock.md)
 - [Base receiver readback](universal-base-readback.md)
 - [Public map and Mapbox](mapbox-production.md)
+- [Agent/backend compatibility and rollout](../geodetic/PROTOCOL_COMPATIBILITY.md)
 
 ## Integrations
 
