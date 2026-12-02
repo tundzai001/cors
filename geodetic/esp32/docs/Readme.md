@@ -9,7 +9,7 @@ Chọn đúng receiver và đối tượng đọc. Tài liệu mô tả quy trì
 
 Bản khách hàng gồm đấu dây, cấu hình mạng/CORS, fixed/survey/auto base, theo dõi trạng thái, danh mục ATG, bản tin receiver, xử lý sự cố và nghiệm thu. Bản nội bộ có toàn bộ nội dung vận hành cùng giao thức JSON, quyền/license, ACK/readback, lưu NVS, khóa/fail-open, build và giới hạn triển khai.
 
-[Hướng dẫn tích hợp CORS](base-4g.md) là tài liệu vận hành bổ sung. Mật khẩu/token trong ví dụ đều là placeholder, không phải thông tin cấp cho thiết bị thực tế. Firmware source chuẩn nằm trong thư mục này; không lấy bản thay thế hoặc log Sonar của project khác làm yêu cầu production.
+[Hướng dẫn tích hợp CORS](base-4g.md) là tài liệu vận hành bổ sung. Mật khẩu/token trong ví dụ đều là placeholder, không phải thông tin cấp cho thiết bị thực tế.
 
 ## Điểm cần phân biệt
 
