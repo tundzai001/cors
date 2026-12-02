@@ -362,6 +362,159 @@ class AutoCorsConfigSecurityTests(unittest.TestCase):
                     devices._normalize_auto_cors_config(payload)
 
 
+class ServiceConfigRouteAuthorizationTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.device = SimpleNamespace(
+            serial="OWN",
+            name="Owned base",
+            user_id=7,
+            version="V3.0.1",
+            server_config_lock=None,
+            service_config={
+                "server1_enabled": True,
+                "serverhost1": "caster.internal",
+                "port1": 2101,
+                "mountpoint1": "OLD.MP",
+                "password1": "stored-credential",
+                "stream_on_demand": False,
+                "server1_stream_on_demand": False,
+            },
+        )
+        self.coordinator = SimpleNamespace(
+            id=7, username="coordinator", role=auth.Role.COORDINATOR
+        )
+        self.db = SimpleNamespace(commit=AsyncMock(), refresh=AsyncMock(), rollback=AsyncMock())
+        self.send_command = AsyncMock(return_value={"channel": "mqtt"})
+
+    async def call_endpoint(self, changes, permissions):
+        def has_permission(_user, permission):
+            return permission in permissions
+
+        with patch.object(
+            device_command_routes.crud,
+            "get_device_for_update",
+            AsyncMock(return_value=self.device),
+        ), patch.object(
+            device_command_routes.auth, "has_permission", side_effect=has_permission
+        ), patch.object(
+            device_command_routes.mqtt_handler, "invalidate_device_cache"
+        ), patch.object(
+            device_command_routes, "refresh_host_lock"
+        ), patch.object(
+            device_command_routes, "send_command_to_pi", self.send_command
+        ), patch.object(
+            device_command_routes.crud, "log_system_event", AsyncMock()
+        ):
+            return await device_command_routes.configure_service_endpoint(
+                "OWN", schemas.ServiceConfig(**changes), self.db, self.coordinator
+            )
+
+    async def test_coordinator_cannot_change_station_mode_without_admin_permission(self):
+        with self.assertRaises(HTTPException) as error:
+            await self.call_endpoint(
+                {"stream_on_demand": True}, {auth.Permission.EDIT_SERVICE_CONFIG}
+            )
+
+        self.assertEqual(error.exception.status_code, 403)
+        self.db.commit.assert_not_awaited()
+        self.send_command.assert_not_awaited()
+
+    async def test_blank_password_keeps_stored_credential_and_sends_only_patch(self):
+        result = await self.call_endpoint(
+            {"mountpoint1": "NEW.MP", "password1": ""},
+            {auth.Permission.EDIT_SERVICE_CONFIG},
+        )
+
+        self.assertEqual(result["service_config"]["password1"], "stored-credential")
+        self.assertEqual(result["service_config"]["mountpoint1"], "NEW.MP")
+        payload = self.send_command.await_args.args[1]["payload"]
+        self.assertEqual(payload, {"mountpoint1": "NEW.MP"})
+        self.assertNotIn("password1", payload)
+
+    async def test_coordinator_cannot_edit_another_users_device(self):
+        self.device.user_id = 8
+        with self.assertRaises(HTTPException) as error:
+            await self.call_endpoint(
+                {"mountpoint1": "OUTSIDE.MP"}, {auth.Permission.EDIT_SERVICE_CONFIG}
+            )
+
+        self.assertEqual(error.exception.status_code, 403)
+        self.db.commit.assert_not_awaited()
+        self.send_command.assert_not_awaited()
+
+    async def test_bulk_reset_requires_edit_permission_before_scope_lookup(self):
+        request = schemas.DeviceBulkActionRequest(action="reset", serials=["OWN"])
+        with patch.object(device_command_routes.auth, "has_permission", return_value=False), \
+             patch.object(device_command_routes, "_ops_visible_devices", AsyncMock()) as visible:
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes.bulk_device_action(
+                    request, object(), self.db, self.coordinator
+                )
+
+        self.assertEqual(error.exception.status_code, 403)
+        visible.assert_not_awaited()
+        self.db.commit.assert_not_awaited()
+
+    async def test_bulk_reset_skips_station_owned_by_another_coordinator(self):
+        self.device.user_id = 8
+        request = schemas.DeviceBulkActionRequest(action="reset", serials=["OWN"])
+        with patch.object(device_command_routes.auth, "has_permission", return_value=True), \
+             patch.object(
+                 device_command_routes, "_ops_visible_devices", AsyncMock(return_value=[self.device])
+             ), patch.object(device_command_routes, "_run_bulk_device_action", AsyncMock()) as run_action, \
+             patch.object(device_command_routes.crud, "log_system_event", AsyncMock()):
+            result = await device_command_routes.bulk_device_action(
+                request, object(), self.db, self.coordinator
+            )
+
+        self.assertEqual(result["results"], [{
+            "serial": "OWN", "status": "skipped", "detail": "view only station"
+        }])
+        run_action.assert_not_awaited()
+        self.db.commit.assert_not_awaited()
+
+    async def test_coordinator_cannot_lock_stations_through_bulk_action(self):
+        request = schemas.DeviceBulkActionRequest(action="lock", serials=["OWN"])
+        with patch.object(device_command_routes.auth, "has_permission", return_value=True), \
+             patch.object(device_command_routes, "_ops_visible_devices", AsyncMock()) as visible:
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes.bulk_device_action(
+                    request, object(), self.db, self.coordinator
+                )
+
+        self.assertEqual(error.exception.status_code, 403)
+        visible.assert_not_awaited()
+        self.db.commit.assert_not_awaited()
+
+    async def test_device_history_rejects_serial_outside_visible_scope_before_query(self):
+        with patch.object(
+            device_command_routes, "_ops_visible_devices", AsyncMock(return_value=[])
+        ), patch.object(device_command_routes, "_ops_events_query", AsyncMock()) as events:
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes.get_device_history(
+                    "OTHER", object(), self.db, self.coordinator
+                )
+
+        self.assertEqual(error.exception.status_code, 403)
+        events.assert_not_awaited()
+
+    async def test_coordinator_cannot_apply_another_users_config_template(self):
+        foreign_template = {
+            "id": "foreign", "created_by": "other-coordinator", "service_config": {}
+        }
+        with patch.object(
+            device_command_routes.crud,
+            "get_system_settings",
+            AsyncMock(return_value={"device_config_templates": [foreign_template]}),
+        ):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes._get_owned_device_template(
+                    object(), "foreign", self.coordinator
+                )
+
+        self.assertEqual(error.exception.status_code, 404)
+
+
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
     async def test_failed_attempts_on_admin_username_still_hit_rate_limit(self):
         limiter = AdvancedRateLimiter(max_attempts=5, window_minutes=1,
