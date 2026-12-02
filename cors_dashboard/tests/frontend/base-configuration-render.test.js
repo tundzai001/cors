@@ -1,22 +1,21 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const test = require('node:test');
 const esbuild = require('esbuild');
 
 const sourcePath = path.resolve(__dirname, '../../src/js/forms/base-configuration.js');
-const bundlePath = path.join(os.tmpdir(), 'cors-base-configuration-test.mjs');
+const bundlePath = path.join(path.dirname(sourcePath), `.base-configuration-test-${process.pid}.mjs`);
 const output = esbuild.buildSync({
     entryPoints: [sourcePath], outfile: bundlePath,
     bundle: true, write: false,
     loader: {'.js': 'jsx'}, format: 'iife', jsxFactory: 'React.createElement',
     jsxFragment: 'React.Fragment', sourcemap: 'inline', sourcesContent: true,
 }).outputFiles[0];
-fs.writeFileSync(bundlePath, output.text);
 
 async function loadForm() {
+    fs.writeFileSync(bundlePath, output.text);
     const React = {
         Fragment: Symbol('Fragment'),
         memo: component => component,
@@ -32,7 +31,11 @@ async function loadForm() {
         },
     };
     Object.assign(globalThis, {React, window});
-    await import(pathToFileURL(bundlePath).href);
+    try {
+        await import(pathToFileURL(bundlePath).href);
+    } finally {
+        fs.rmSync(bundlePath, {force: true});
+    }
     return {BaseConfigForm: window.BaseConfigForm, React};
 }
 
