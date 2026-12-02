@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import geotek_daithanh_aitogy as relay
 
@@ -39,6 +39,126 @@ class Prefix7DecoderTests(unittest.TestCase):
         return relay.MonitorWorker({'mountpoint': '70001', 'serial': 'MONITOR_70001',
                                     'host': 'caster.test', 'port': 2201,
                                     'rover_user': '70001', 'rover_pass': 'saved-password'}, mqtt)
+
+    def relay_worker(self):
+        return relay.RelayWorker({
+            'source_mp': 'UPSTREAM', 'target_mp': 'DOWNSTREAM',
+            'source_host': 'source.test', 'source_port': 2101,
+            'target_host': 'target.test', 'target_port': 2101,
+            'source_user': 'source-user', 'source_pass': 'synthetic-source-secret',
+            'target_pass': 'synthetic-target-secret', 'lat': 21, 'lon': 105, 'alt': 10,
+        }, MagicMock())
+
+    def test_relay_target_connects_after_rtcm_and_cleans_rejected_target(self):
+        worker = self.relay_worker()
+        settings = {'target_host': 'target.test', 'target_port': 2101, 'target_pass': 'synthetic-target-secret'}
+        sock = MagicMock()
+        with patch.object(relay.socket, 'create_connection', return_value=sock) as connect, \
+             patch.object(relay, 'enable_tcp_keepalive'), \
+             patch.object(relay, 'read_http_header', return_value=(relay.NTRIP_ICY_SUCCESS, b'')):
+            self.assertIsNone(worker._connect_target(None, False, settings))
+            self.assertEqual(connect.call_count, 0)
+            self.assertIs(worker._connect_target(None, True, settings), sock)
+
+        connect.assert_called_once_with(('target.test', 2101), timeout=10)
+        self.assertTrue(worker.is_connected)
+        request = sock.sendall.call_args.args[0]
+        self.assertIn(b'SOURCE synthetic-target-secret /DOWNSTREAM\r\n', request)
+
+        rejected = self.relay_worker()
+        bad_sock = MagicMock()
+        with patch.object(relay.socket, 'create_connection', return_value=bad_sock), \
+             patch.object(relay, 'enable_tcp_keepalive'), \
+             patch.object(relay, 'read_http_header', return_value=(b'HTTP/1.0 401 Unauthorized', b'')):
+            self.assertIsNone(rejected._connect_target(None, True, settings))
+        bad_sock.close.assert_called_once()
+        self.assertIsNone(rejected._target_sock)
+        self.assertFalse(rejected.is_connected)
+
+    def test_relay_forwards_only_active_rtcm_and_resets_failed_target(self):
+        worker = self.relay_worker()
+        target = MagicMock()
+        self.assertIs(worker._forward_rtcm_frames(target, [b'frame']), target)
+        target.sendall.assert_called_once_with(b'frame')
+        self.assertEqual(worker.bytes_sent, 5)
+
+        worker.desired_active = False
+        self.assertIs(worker._forward_rtcm_frames(target, [b'ignored']), target)
+        self.assertEqual(target.sendall.call_count, 1)
+        worker.desired_active = True
+        target.sendall.side_effect = OSError('target closed')
+        self.assertIsNone(worker._forward_rtcm_frames(target, [b'frame']))
+        target.close.assert_called_once()
+        self.assertIsNone(worker._target_sock)
+        self.assertFalse(worker.is_connected)
+
+    def test_relay_stream_stops_at_source_eof_after_forwarding_validated_frames(self):
+        worker = self.relay_worker()
+        source = MagicMock()
+        worker._connect_target = Mock(return_value=None)
+        worker._disconnect_inactive_target = Mock(side_effect=lambda sock: sock)
+        worker._send_source_gga_if_due = Mock(side_effect=lambda *_: (True, 100.0))
+        worker._read_source_data = Mock(side_effect=[b'raw rtcm', b''])
+        worker._decode_source_frames = Mock(return_value=[b'validated frame'])
+        worker._forward_rtcm_frames = Mock(return_value=None)
+        worker._publish_transfer_rates = Mock()
+
+        worker._stream_source(source, {}, b'', '$GPGGA', False)
+
+        source.settimeout.assert_called_once_with(5.0)
+        self.assertEqual(worker._connect_target.call_count, 2)
+        worker._decode_source_frames.assert_called_once()
+        worker._forward_rtcm_frames.assert_called_once_with(None, [b'validated frame'])
+        worker._publish_transfer_rates.assert_called_once()
+        self.assertEqual(worker._last_disconnect_reason, 'source_eof')
+
+    def test_relay_dispatch_routes_supported_commands(self):
+        payload = {'value': True}
+        worker = object()
+        worker_map = {'S1': worker}
+        command_lock = object()
+        active = set()
+        dispatchers = {
+            'EXECUTE_RAW_COMMANDS': '_execute_raw_commands',
+            'DEPLOY_SERVICE_CONFIG': '_deploy_service_config',
+            'PROVISION_DEVICE': '_provision_device',
+            'DEPLOY_LICENSE': '_deploy_license',
+            'REBOOT_DEVICE': '_restart_device',
+            'CHANGE_SERIAL': '_change_device_serial',
+            'SET_CONFIGURED_RELAY_ACTIVE': '_set_configured_relay_active',
+            'SET_RTCM_STREAM_ACTIVE': '_set_rtcm_stream_active',
+        }
+        with patch.multiple(relay, **{name: Mock() for name in dispatchers.values()}):
+            for command, name in dispatchers.items():
+                relay._dispatch_device_command(
+                    'client', 'S1', payload, worker, command, worker_map, command_lock, active
+                )
+                getattr(relay, name).assert_called_once()
+                getattr(relay, name).reset_mock()
+
+    def test_relay_mqtt_setup_subscribes_commands_and_handles_connect_failure(self):
+        client = MagicMock()
+        with patch.object(relay.mqtt, 'Client', return_value=client), \
+             patch.object(relay, '_load_control_command_ids', return_value={}), \
+             patch.object(relay, 'MQTT_USER', 'test-user'), \
+             patch.object(relay, 'MQTT_PASS', 'synthetic-test-secret'):
+            self.assertIs(relay.setup_mqtt({}), client)
+
+        client.username_pw_set.assert_called_once_with('test-user', 'synthetic-test-secret')
+        client.connect.assert_called_once_with(relay.MQTT_BROKER, relay.MQTT_PORT, 60)
+        client.loop_start.assert_called_once()
+        client.on_connect(client, None, None, 0)
+        self.assertGreaterEqual(client.subscribe.call_count, 4)
+        self.assertIn('pi/devices/+/command', [call.args[0] for call in client.subscribe.call_args_list])
+        self.assertIn('pi/devices/+/commands', [call.args[0] for call in client.subscribe.call_args_list])
+        self.assertTrue(any(call.args[0] == 'pi/decoder/esp_base/sync_request'
+                            for call in client.publish.call_args_list))
+        client.on_connect(client, None, None, 5)
+
+        client.connect.side_effect = OSError('broker unavailable')
+        with patch.object(relay.mqtt, 'Client', return_value=client), \
+             patch.object(relay, '_load_control_command_ids', return_value={}):
+            self.assertIsNone(relay.setup_mqtt({}))
 
     def test_mobile_has_no_sleep_or_on_demand_state(self):
         worker = self.worker()
