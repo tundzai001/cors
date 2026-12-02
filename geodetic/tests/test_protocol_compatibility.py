@@ -1,6 +1,7 @@
 """Mixed-version license and command checks without hardware or app startup."""
 import ast
 import asyncio
+import base64
 from collections import OrderedDict
 import importlib.util
 import json
@@ -12,10 +13,12 @@ import re
 import secrets
 import tempfile
 import threading
+import time
 from types import SimpleNamespace
 import urllib.parse
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
+from queue import Empty, Full, Queue
 from agent_test_support import load_agent
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -433,6 +436,112 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as error:
             await scope['send_command_to_pi']('test-device', original)
         self.assertEqual(error.exception.status_code, 503)
+
+    def test_agent_command_validators_reject_bad_caster_and_raw_command_fields(self):
+        scope = load_functions(AGENT, {'_validate_auto_base_payload', '_validate_raw_commands_payload'}, {
+            'base64': base64,
+        })
+        validate_base = scope['_validate_auto_base_payload']
+        valid = {'ip': 'caster.test', 'port': 2101, 'user': 'rover', 'password': 'secret', 'mountpoint': 'BASE'}
+        self.assertIsNone(validate_base(valid))
+        for payload, error in (
+            ({**valid, 'enable_itrf_vn2000_transform': 'true'}, 'must be a boolean'),
+            ({**valid, 'ip': ''}, 'missing CORS'),
+            ({**valid, 'password': ''}, 'missing CORS'),
+            ({**valid, 'port': 'invalid'}, 'invalid CORS port'),
+            ({**valid, 'port': 65536}, 'invalid CORS port'),
+            ({**valid, 'user': 'rover\r\nSOURCE injected'}, 'invalid CORS connection fields'),
+        ):
+            self.assertIn(error, validate_base(payload))
+
+        agent = SimpleNamespace(detected_chip={'port': 'COM3'})
+        validate_commands = scope['_validate_raw_commands_payload']
+        encoded = base64.b64encode(b'config').decode()
+        self.assertIsNone(validate_commands({'commands_b64': [encoded]}, agent))
+        self.assertEqual(validate_commands({'commands_b64': []}, agent), 'missing payload.commands_b64')
+        self.assertEqual(validate_commands({'commands_b64': ['%%%']}, agent), 'raw command is not valid base64')
+        self.assertEqual(validate_commands({'commands_b64': ['x' * 4097]}, agent), 'invalid raw command item')
+        self.assertEqual(validate_commands({'commands_b64': [encoded] * 201}, agent), 'too many raw commands')
+        self.assertEqual(validate_commands({'commands_b64': [encoded]}, SimpleNamespace(detected_chip={})),
+                         'no detected serial port')
+
+    async def test_device_lock_command_success_failure_and_unlock_paths(self):
+        record = Mock()
+        send_status = AsyncMock()
+        unlock_event = SimpleNamespace(set=Mock())
+        scope = load_functions(AGENT, {'_handle_device_lock_commands'}, {
+            'create_remote_lock': Mock(side_effect=[True, False]),
+            'is_remote_locked': Mock(return_value=False),
+            'remove_remote_lock': Mock(side_effect=[True, False]),
+            'current_state': 'LOCKED', 'remote_unlock_event': unlock_event,
+            'get_device_lock_status': Mock(return_value={'locked_servers': [1]}),
+            '_record_command_result': record, 'send_status': send_status, 'logging': logging,
+        })
+        handle = scope['_handle_device_lock_commands']
+        agent = object(); mqtt = object()
+        self.assertTrue(await handle('LOCK_DEVICE', 'mqtt', {'locked_servers': [1]}, 'lock-ok', agent, mqtt))
+        self.assertEqual(record.call_args.args[2:4], ('success', 'device locked'))
+        unlock_event.set.assert_called_once()
+        self.assertTrue(await handle('LOCK_DEVICE', 'mqtt', {}, 'lock-error', agent, mqtt))
+        self.assertEqual(record.call_args.args[2:4], ('error', 'failed to create remote lock'))
+        self.assertTrue(await handle('UNLOCK_DEVICE', 'mqtt', {}, 'unlock-ok', agent, mqtt))
+        self.assertEqual(record.call_args.args[2:4], ('success', 'device unlocked'))
+        self.assertTrue(await handle('UNLOCK_DEVICE', 'mqtt', {}, 'unlock-error', agent, mqtt))
+        self.assertEqual(record.call_args.args[2:4], ('error', 'failed to remove remote lock'))
+        self.assertFalse(await handle('RESET', 'mqtt', {}, 'other', agent, mqtt))
+        self.assertEqual(send_status.await_count, 4)
+
+    def test_agent_freshness_and_gga_helpers_cover_rejection_boundaries(self):
+        fresh_scope = load_functions(ROOT / 'geodetic/geotek_daithanh_aitogy.py', {'_fresh_control_command'}, {
+            'time': SimpleNamespace(time=lambda: 1000), 're': re, 'logging': logging,
+        })
+        fresh = fresh_scope['_fresh_control_command']
+        valid = {'command_id': 'command-id-123456', 'issued_at': 1000, 'expires_at': 1200}
+        self.assertEqual(fresh(valid), ('command-id-123456', 1200, 1000))
+        for update in (
+            {'command_id': 'short'},
+            {'issued_at': 1061},
+            {'issued_at': 699},
+            {'expires_at': 999},
+            {'expires_at': 1301},
+            {'issued_at': 'invalid'},
+        ):
+            self.assertIsNone(fresh({**valid, **update}))
+
+        parse_scope = load_functions(AGENT, {'_parse_gga_position'}, {
+            '_gga_ellipsoid_position': lambda parts, lat, lon: (lat, lon, float(parts[9]) + 2),
+        })
+        parse = parse_scope['_parse_gga_position']
+        self.assertEqual(parse(['GPGGA', '', '2230.0', 'S', '10530.0', 'W', '', '', '', '10']),
+                         (-22.5, -105.5, 12.0))
+        self.assertEqual(parse(['GPGGA', '', '', 'N', '10530.0', 'E', '', '', '', '10']), (None, None, None))
+        self.assertEqual(parse(['GPGGA', '', 'bad', 'N', '10530.0', 'E', '', '', '', '10']), (None, None, None))
+
+    def test_dispatch_rtcm_updates_metrics_queues_and_applies_backpressure(self):
+        datum = Mock()
+        telemetry = Mock()
+        mqtt_queue = Queue()
+        subscribers = Queue(maxsize=2)
+        subscribers.put_nowait(b'old-1'); subscribers.put_nowait(b'old-2')
+        scope = load_functions(AGENT, {'dispatch_rtcm_data'}, {
+            'time': SimpleNamespace(time=lambda: 2.0), 'threading': threading,
+            'rtcm_input_stats_lock': threading.Lock(), 'rtcm_input_window_bytes': 0,
+            'rtcm_input_window_start_ts': 0.0, 'rtcm_input_bps': 0,
+            'rtcm_mqtt_queue': mqtt_queue, 'rtcm_stream_active_flag': False,
+            'subscriber_lock': threading.Lock(), 'rtcm_subscribers': [subscribers],
+            '_update_datum_from_rtcm_packet': datum, '_telemetry_inc': telemetry,
+            'Full': Full, 'Empty': Empty,
+        })
+        scope['dispatch_rtcm_data'](b'frame')
+        datum.assert_called_once_with(b'frame')
+        self.assertEqual(mqtt_queue.get_nowait(), b'frame')
+        self.assertEqual(subscribers.qsize(), 2)
+        self.assertEqual(scope['rtcm_input_bps'], 2)
+        scope['rtcm_stream_active_flag'] = True
+        scope['dispatch_rtcm_data'](b'next-frame')
+        self.assertEqual(subscribers.get_nowait(), b'next-frame')
+        self.assertEqual(subscribers.qsize(), 0)
+        telemetry.assert_called_once_with('queue', 'rtcm_dispatch_drops')
 
 
 if __name__ == '__main__':

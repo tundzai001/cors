@@ -16,6 +16,7 @@ import re
 import threading
 import time
 from types import SimpleNamespace
+from typing import Callable
 import unittest
 from unittest.mock import AsyncMock, Mock
 from agent_test_support import load_agent
@@ -533,6 +534,56 @@ class AutoBaseResultTests(unittest.TestCase):
         self.assertIsNone(report['zone_width_deg'])
         self.assertIsNone(report['projected_coord'])
         self.assertEqual(report['output_reference'], 'receiver_reported')
+
+
+class ReferenceCheckTests(unittest.IsolatedAsyncioTestCase):
+    async def test_reference_check_averages_fixed_coordinates_and_restores_base(self):
+        progress = Mock()
+        send_status = AsyncMock()
+        client = SimpleNamespace(start=Mock(), stop=Mock(), join=Mock())
+        original = {'base_setup_method': 'FIXED_LLA', 'coords': {'lat': 20, 'lon': 106, 'alt': 30}}
+        agent = SimpleNamespace(
+            detected_chip={'port': 'COM3'}, config={'base_config': {'temporary': True}},
+            save_config=Mock(), log=Mock()
+        )
+        reader = SimpleNamespace(inject_rtcm=Mock())
+
+        async def no_sleep(_seconds):
+            return None
+
+        scope = load({'base_reference_check_state_machine'}, {
+            'current_state': 'ONLINE', 'active_auto_base_client': None,
+            'LAST_GGA_FIX_STATUS': 'RTK_FIXED', 'LAST_GGA_COORD': (20.1, 106.2, 31.5),
+            'asyncio': SimpleNamespace(CancelledError=asyncio.CancelledError, sleep=no_sleep),
+            'math': math, 'logging': logging, 'time': time,
+            'AgentManager': object, 'GNSSReader': object, 'Callable': Callable,
+            'mqtt': SimpleNamespace(Client=object),
+            '_set_auto_base_progress': progress, 'send_status': send_status,
+            '_apply_rover_mode_to_chip': AsyncMock(), 'NTRIPClientWorker': Mock(return_value=client),
+            '_plain_mean': lambda values: sum(values) / len(values),
+            '_cleanup_inject_queue': Mock(), '_apply_base_mode_to_chip': AsyncMock(),
+        })
+        cfg = {
+            'reference_coords': {'lat': 20.0, 'lon': 106.0, 'alt': 30.0},
+            'restore_coords': {'lat': 20, 'lon': 106, 'alt': 30},
+            'ip': 'caster.test', 'port': 2101, 'user': 'rover', 'password': 'test-only',
+            'mountpoint': 'BASE', 'timeout': 10, 'samples': 1, 'original_base_config': original,
+        }
+
+        await scope['base_reference_check_state_machine'](agent, reader, object(), cfg)
+
+        client.start.assert_called_once()
+        client.stop.assert_called_once()
+        client.join.assert_called_once_with(timeout=5)
+        scope['_cleanup_inject_queue'].assert_called_once_with(reader)
+        scope['_apply_base_mode_to_chip'].assert_awaited_once_with('Ublox', 'COM3', 20, 106, 30, reader)
+        self.assertEqual(agent.config['base_config'], original)
+        self.assertNotIn('pending_base_restore', agent.config)
+        self.assertEqual(progress.call_args.args[0], 'reference_check_completed')
+        result = progress.call_args.kwargs['result']
+        self.assertEqual(result['sample_count'], 1)
+        self.assertAlmostEqual(result['delta_u_m'], 1.5)
+        self.assertEqual(send_status.await_count, 2)
 
 
 if __name__ == '__main__':

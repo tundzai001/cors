@@ -956,6 +956,159 @@ class ChipConfigurationHelperTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.exception.status_code, 500)
         failing_db.rollback.assert_awaited_once()
 
+
+class CurrentChipConfigurationRouteTests(unittest.IsolatedAsyncioTestCase):
+    def test_request_normalization_preserves_and_normalizes_receiver_options(self):
+        saved = {'gnss_options': {'GPS': True}}
+        device = SimpleNamespace(base_config=saved)
+        payload = {'sensor_type': 'Ublox', 'mode': 'BASE', 'params': {'base_setup_method': 'FIXED_LLA'}}
+        normalized = {'interference_detection_enabled': True, 'jamming_sensitivity_high': False}
+        with patch.object(devices.command_builder, 'normalize_gnss_options', return_value=normalized):
+            result = devices._normalize_chip_request(payload, device)
+        self.assertEqual(result['gnss_options'], {**saved['gnss_options'], **normalized})
+        self.assertEqual(result['params']['gnss_options'], result['gnss_options'])
+        self.assertEqual(result['method'], 'FIXED_LLA')
+
+        with self.assertRaises(HTTPException) as error:
+            devices._normalize_chip_request({'mode': 'BASE'}, device)
+        self.assertEqual(error.exception.status_code, 400)
+        with patch.object(devices.command_builder, 'normalize_gnss_options', side_effect=ValueError('bad option')):
+            with self.assertRaises(HTTPException) as error:
+                devices._normalize_chip_request({
+                    'sensor_type': 'Ublox', 'mode': 'BASE', 'params': {'gnss_options': {'bad': True}},
+                }, device)
+        self.assertEqual(error.exception.status_code, 400)
+
+    def test_current_auto_cors_request_supports_manual_and_nearest_modes(self):
+        payload = {'auto_cors': {'source_mode': 'manual'}}
+        device = SimpleNamespace(system_info={'auto_base_review_supported': True})
+        with patch.object(devices, '_normalize_auto_cors_config', return_value={'host': 'caster.test'}):
+            self.assertEqual(devices._prepare_auto_cors(payload, 'BASE', 'AUTO_CORS', device, {}),
+                             ({'host': 'caster.test'}, False, False, 'manual'))
+
+        device.system_info['auto_base_nearest_supported'] = True
+        params = {}
+        selected = devices._prepare_auto_cors(
+            {'auto_cors': {'source_mode': 'nearest'}}, 'BASE', 'AUTO_CORS', device, params
+        )
+        self.assertEqual(selected[1:], (True, True, 'nearest'))
+        self.assertEqual(params['auto_cors_source_mode'], 'nearest')
+        self.assertRegex(params['auto_base_request_id'], r'^[0-9a-f]{24}$')
+        self.assertEqual(devices._prepare_auto_cors({}, 'ROVER', 'FIXED_LLA', device, {}),
+                         (None, False, False, 'manual'))
+
+        with self.assertRaises(HTTPException) as error:
+            devices._prepare_auto_cors({'auto_cors': {'source_mode': 'nearest'}}, 'BASE', 'AUTO_CORS',
+                                       SimpleNamespace(system_info={'auto_base_review_supported': True}), {})
+        self.assertEqual(error.exception.status_code, 409)
+        with self.assertRaises(HTTPException) as error:
+            devices._prepare_auto_cors({'auto_cors': {'source_mode': 'unknown'}}, 'BASE', 'AUTO_CORS',
+                                       device, {})
+        self.assertEqual(error.exception.status_code, 400)
+
+    def test_current_chip_builder_routes_fixed_survey_and_auto_setup(self):
+        config = {
+            'sensor_type': 'Ublox', 'mode': 'BASE', 'method': 'AUTO_CORS', 'gnss_options': None,
+            'params': {'base_setup_method': 'AUTO_CORS', 'coords': {'lat': 1}},
+        }
+        pi_command, commands = devices._build_base_chip_command(config, None, {'review_only': True}, True, 'manual')
+        self.assertEqual(pi_command['command'], 'TRIGGER_AUTO_BASE')
+        self.assertEqual(pi_command['payload']['samples'], 60)
+        self.assertEqual(pi_command['payload']['auto_base_config']['mode'], 'BASE')
+        self.assertEqual(commands, [])
+
+        request = SimpleNamespace(payload={'mode': 'BASE'})
+        fixed = {**config, 'method': 'FIXED_LLA', 'params': {'coords': {'lat': 1, 'lon': 2, 'alt': 3}}}
+        with patch.object(devices.command_builder, 'build_base_fixed_lla_command', return_value=[b'fixed']):
+            command, raw = devices._build_chip_config_command(fixed, request, 'profile', None, False, 'manual')
+        self.assertEqual(command['payload']['commands_b64'], ['Zml4ZWQ='])
+        self.assertEqual(raw, [b'fixed'])
+
+        survey = {**config, 'method': 'SURVEY_IN',
+                  'params': {'survey_in_duration': 60, 'survey_in_accuracy': 1.5}}
+        with patch.object(devices.command_builder, 'build_base_survey_in_command', return_value=[b'survey']):
+            command, raw = devices._build_base_chip_command(survey, 'profile', None, False, 'manual')
+        self.assertEqual(raw, [b'survey'])
+        with self.assertRaises(ValueError):
+            devices._build_base_chip_command({**config, 'method': 'SURVEY_IN', 'params': {}}, None, None, False, 'manual')
+        with self.assertRaises(ValueError):
+            devices._build_base_chip_command({**config, 'method': 'FIXED_LLA', 'params': {}}, None, None, False, 'manual')
+        with self.assertRaises(ValueError):
+            devices._build_chip_config_command({**config, 'mode': 'ROVER'}, request, None, None, False, 'manual')
+
+    async def test_current_persist_chip_config_commits_nearest_and_rolls_back_failure(self):
+        device = SimpleNamespace(base_config={'auto_base_started_boot_id': 'old'})
+        config = {
+            'params': {'coords': {'lat': 1}, 'accuracy': 3}, 'method': 'AUTO_CORS',
+            'gnss_options': None, 'existing_base_config': {'auto_base_started_boot_id': 'old'},
+            'sensor_type': 'Ublox',
+        }
+        db = SimpleNamespace(commit=AsyncMock(), refresh=AsyncMock(), rollback=AsyncMock())
+        with patch.object(devices.mqtt_handler, 'invalidate_device_cache') as invalidate, \
+             patch.object(devices.ui_manager, 'broadcast', AsyncMock()) as broadcast, \
+             patch.object(devices.schemas.Device, 'from_orm', return_value=SimpleNamespace(
+                 model_dump=lambda: {'serial': 'S1'}
+             )):
+            await devices._persist_chip_config(db, 'S1', device, config, 'nearest')
+        self.assertEqual(device.detected_chip_type, 'Ublox')
+        self.assertFalse(device.is_synced)
+        self.assertEqual(device.base_config['auto_cors_source_mode'], 'nearest')
+        self.assertNotIn('auto_base_started_boot_id', device.base_config)
+        db.commit.assert_awaited_once()
+        invalidate.assert_called_once_with('S1')
+        broadcast.assert_awaited_once()
+
+        failed = SimpleNamespace(commit=AsyncMock(side_effect=RuntimeError('db down')),
+                                 refresh=AsyncMock(), rollback=AsyncMock())
+        with self.assertRaises(HTTPException) as error:
+            await devices._persist_chip_config(failed, 'S1', device, config, 'nearest')
+        self.assertEqual(error.exception.status_code, 500)
+        failed.rollback.assert_awaited_once()
+
+
+class CurrentRoverCreationRouteTests(unittest.IsolatedAsyncioTestCase):
+    def test_rover_mountpoint_selection_respects_enabled_servers_and_role(self):
+        data = SimpleNamespace(mountpoint_allow='UNAUTHORIZED')
+        admin = SimpleNamespace(extra_mountpoints='EXTRA1; EXTRA2')
+        services = {'server1_enabled': True, 'mountpoint1': 'BASE1',
+                    'server2_enabled': False, 'mountpoint2': 'BASE2'}
+        self.assertEqual(devices._rover_target_mountpoint('S1', data, admin, False, services), 'BASE1')
+        self.assertEqual(devices._rover_target_mountpoint('S1', data, admin, True, services), 'UNAUTHORIZED')
+        self.assertEqual(devices._rover_target_mountpoint(
+            'S1', data, SimpleNamespace(extra_mountpoints='EXTRA1; EXTRA2'), False,
+            {'server1_enabled': False, 'server2_enabled': False},
+        ), 'EXTRA1')
+        self.assertEqual(devices._rover_target_mountpoint(
+            'S1', data, SimpleNamespace(extra_mountpoints=''), False, {}
+        ), 'MP_S1')
+
+    async def test_create_rover_for_base_validates_scope_and_provisions_with_expiry(self):
+        user = SimpleNamespace(role=auth.Role.ADMIN, username='admin', id=1)
+        data = SimpleNamespace(
+            username='rover1', password='test-only', mountpoint_allow='BASE', expiry_days=2,
+            show_position=False, rtcm_cycle_enabled=False, rtcm_disconnect_interval_seconds=None,
+            rtcm_disconnect_duration_seconds=None, is_shared_with_managers=False,
+        )
+        device = SimpleNamespace(service_config={'server1_enabled': True})
+        rover = SimpleNamespace(username='rover1')
+        with patch.object(devices, '_authorize_rover_creation', AsyncMock(return_value=True)), \
+             patch.object(crud, 'get_rover_by_username', AsyncMock(return_value=None)), \
+             patch.object(crud, 'get_device_by_serial', AsyncMock(return_value=device)), \
+             patch.object(crud, 'normalize_service_config', return_value={'server1_enabled': True}), \
+             patch.object(devices, '_rover_target_mountpoint', return_value='BASE'), \
+             patch.object(devices, '_provision_rover_on_casters', AsyncMock()) as provision, \
+             patch.object(crud, 'create_rover_account', AsyncMock(return_value=rover)), \
+             patch.object(schemas, 'rover_result_for_user', return_value={'username': 'rover1'}):
+            result = await devices.create_rover_for_base('S1', data, object(), object(), user)
+        self.assertEqual(result, {'username': 'rover1'})
+        self.assertEqual(provision.await_args.args[2:], ('BASE', 172800))
+
+        with patch.object(devices, '_authorize_rover_creation', AsyncMock(return_value=True)), \
+             patch.object(crud, 'get_rover_by_username', AsyncMock(return_value=rover)):
+            with self.assertRaises(HTTPException) as error:
+                await devices.create_rover_for_base('S1', data, object(), object(), user)
+        self.assertEqual(error.exception.status_code, 400)
+
     def test_chip_command_builder_validates_and_encodes_survey_and_fixed_commands(self):
         request = SimpleNamespace(payload={"mode": "BASE"})
         setup = {
