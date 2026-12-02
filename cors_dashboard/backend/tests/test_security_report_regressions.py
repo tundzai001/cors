@@ -812,6 +812,240 @@ class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
         request.body.assert_not_awaited()
 
 
+class ChipConfigurationHelperTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chip_config_requires_existing_device_and_coordinator_ownership(self):
+        coordinator = SimpleNamespace(id=7, role=auth.Role.COORDINATOR)
+        with patch.object(device_command_routes.crud, "get_device_by_serial", AsyncMock(return_value=None)):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes._get_configure_chip_device(None, "MISSING", coordinator)
+        self.assertEqual(error.exception.status_code, 404)
+
+        device = SimpleNamespace(user_id=8)
+        with patch.object(device_command_routes.crud, "get_device_by_serial", AsyncMock(return_value=device)):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes._get_configure_chip_device(None, "OTHER", coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
+        device.user_id = coordinator.id
+        with patch.object(device_command_routes.crud, "get_device_by_serial", AsyncMock(return_value=device)):
+            self.assertIs(
+                await device_command_routes._get_configure_chip_device(None, "OWN", coordinator),
+                device,
+            )
+
+    async def test_receiver_profile_wait_is_limited_to_ublox_base_setup(self):
+        device = SimpleNamespace(system_info={"model": "fallback"})
+        with patch.object(
+            device_command_routes.command_builder, "wait_for_ublox_profile", AsyncMock()
+        ) as wait:
+            self.assertIsNone(await device_command_routes._wait_for_chip_receiver_profile(
+                "OWN", device, "Unicorecomm", "BASE", "FIXED_LLA"
+            ))
+            wait.assert_not_awaited()
+
+        with patch.object(device_command_routes.mqtt_handler, "device_telemetry_cache", {
+            "OWN": {"system_info": {"model": "live"}}
+        }), patch.object(
+            device_command_routes.command_builder,
+            "wait_for_ublox_profile",
+            AsyncMock(return_value="profile"),
+        ) as wait:
+            self.assertEqual(await device_command_routes._wait_for_chip_receiver_profile(
+                "OWN", device, "Ublox", "BASE", "AUTO_CORS"
+            ), "profile")
+        self.assertEqual(wait.await_args.args[2], {"model": "live"})
+
+        with patch.object(
+            device_command_routes.command_builder,
+            "wait_for_ublox_profile",
+            AsyncMock(side_effect=ValueError("profile unavailable")),
+        ):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes._wait_for_chip_receiver_profile(
+                    "OWN", device, "Ublox", "BASE", "SURVEY_IN"
+                )
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_auto_cors_requires_review_support_and_normalizes_payload(self):
+        payload = {"params": {"base_setup_method": "AUTO_CORS"}}
+        device = SimpleNamespace(system_info={})
+        self.assertIsNone(device_command_routes._prepare_auto_cors_config(
+            payload, device, "BASE", "FIXED_LLA"
+        ))
+
+        with self.assertRaises(HTTPException) as error:
+            device_command_routes._prepare_auto_cors_config(payload, device, "BASE", "AUTO_CORS")
+        self.assertEqual(error.exception.status_code, 409)
+
+        device.system_info = {"auto_base_review_supported": True}
+        with patch.object(devices, "_normalize_auto_cors_config", return_value={"normalized": True}):
+            self.assertEqual(device_command_routes._prepare_auto_cors_config(
+                payload, device, "BASE", "AUTO_CORS"
+            ), {"normalized": True})
+        with patch.object(devices, "_normalize_auto_cors_config", side_effect=ValueError("invalid")):
+            with self.assertRaises(HTTPException) as error:
+                device_command_routes._prepare_auto_cors_config(payload, device, "BASE", "AUTO_CORS")
+        self.assertEqual(error.exception.status_code, 400)
+
+    async def test_prepare_chip_setup_preserves_saved_gnss_options(self):
+        device = SimpleNamespace(base_config={"gnss_options": {"GPS": True}})
+        request = SimpleNamespace(payload={
+            "sensor_type": "Ublox", "mode": "BASE", "params": {"base_setup_method": "FIXED_LLA"}
+        })
+        with patch.object(device_command_routes, "_wait_for_chip_receiver_profile", AsyncMock(return_value="profile")), \
+             patch.object(device_command_routes, "_prepare_auto_cors_config", return_value=None):
+            setup = await device_command_routes._prepare_chip_setup("OWN", device, request)
+        self.assertEqual(setup["gnss_options"], {"GPS": True})
+        self.assertEqual(request.payload["params"]["gnss_options"], {"GPS": True})
+        self.assertEqual(setup["receiver_profile"], "profile")
+
+        for payload in ({"mode": "BASE"}, {"sensor_type": "Ublox"}):
+            with self.subTest(payload=payload), self.assertRaises(HTTPException) as error:
+                await device_command_routes._prepare_chip_setup(
+                    "OWN", device, SimpleNamespace(payload=payload)
+                )
+            self.assertEqual(error.exception.status_code, 400)
+
+    def test_merge_chip_config_preserves_options_and_ignores_coordinates_in_fallback(self):
+        existing = {"gnss_options": {"GPS": True}}
+        device = SimpleNamespace(base_config={"saved": 1, **existing})
+        with patch.object(device_command_routes.crud, "normalize_base_config", return_value={"mode": "BASE"}):
+            normalized = device_command_routes._merge_chip_base_config(
+                device, {"mode": "BASE"}, None, existing
+            )
+        self.assertEqual(normalized, {"mode": "BASE", "gnss_options": {"GPS": True}})
+
+        with patch.object(device_command_routes.crud, "normalize_base_config", return_value=None):
+            merged = device_command_routes._merge_chip_base_config(
+                device, {"coords": {"lat": 1}, "accuracy": 5}, None, existing
+            )
+        self.assertEqual(merged, {"saved": 1, "gnss_options": {"GPS": True}, "accuracy": 5})
+
+        device.base_config = None
+        with patch.object(device_command_routes.crud, "normalize_base_config", return_value=None):
+            self.assertIsNone(device_command_routes._merge_chip_base_config(device, {}, None, {}))
+
+    async def test_save_chip_config_commits_and_rolls_back_on_error(self):
+        setup = {
+            "sensor_type": "Ublox", "params": {"base": True}, "method": "FIXED_LLA",
+            "gnss_options": None, "existing_base_config": {},
+        }
+        device = SimpleNamespace(base_config=None, detected_chip_type=None, is_synced=True)
+        db = SimpleNamespace(commit=AsyncMock(), refresh=AsyncMock(), rollback=AsyncMock())
+        with patch.object(device_command_routes.crud, "normalize_base_config", return_value={"base": True}), \
+             patch.object(device_command_routes.mqtt_handler, "invalidate_device_cache") as invalidate, \
+             patch.object(device_command_routes.ui_manager, "broadcast", AsyncMock()) as broadcast, \
+             patch.object(device_command_routes.schemas.Device, "from_orm", return_value=SimpleNamespace(
+                 model_dump=lambda: {"serial": "OWN"}
+             )):
+            await device_command_routes._save_chip_base_config(db, "OWN", device, setup)
+        self.assertEqual(device.detected_chip_type, "Ublox")
+        self.assertEqual(device.base_config, {"base": True})
+        self.assertFalse(device.is_synced)
+        db.commit.assert_awaited_once()
+        db.refresh.assert_awaited_once_with(device)
+        invalidate.assert_called_once_with("OWN")
+        broadcast.assert_awaited_once()
+
+        failing_db = SimpleNamespace(
+            commit=AsyncMock(side_effect=RuntimeError("database unavailable")),
+            refresh=AsyncMock(), rollback=AsyncMock(),
+        )
+        with self.assertRaises(HTTPException) as error:
+            await device_command_routes._save_chip_base_config(failing_db, "OWN", device, setup)
+        self.assertEqual(error.exception.status_code, 500)
+        failing_db.rollback.assert_awaited_once()
+
+    def test_chip_command_builder_validates_and_encodes_survey_and_fixed_commands(self):
+        request = SimpleNamespace(payload={"mode": "BASE"})
+        setup = {
+            "sensor_type": "Ublox", "mode": "BASE", "method": "SURVEY_IN",
+            "params": {"survey_in_duration": 60, "survey_in_accuracy": 1.5},
+            "gnss_options": {"GPS": True}, "receiver_profile": "profile",
+        }
+        with patch.object(
+            device_command_routes.command_builder,
+            "build_base_survey_in_command", return_value=[b"survey", None],
+        ) as build:
+            command, sent = device_command_routes._build_chip_command("OWN", request, setup)
+        self.assertEqual(command["payload"]["commands_b64"], ["c3VydmV5"])
+        self.assertEqual(sent, [b"survey", None])
+        self.assertEqual(build.call_args.kwargs["receiver_profile"], "profile")
+
+        setup.update(method="FIXED_LLA", params={"coords": {"lat": 1, "lon": 2, "alt": 3}})
+        with patch.object(
+            device_command_routes.command_builder,
+            "build_base_fixed_lla_command", return_value=[b"fixed"],
+        ):
+            command, _ = device_command_routes._build_chip_command("OWN", request, setup)
+        self.assertEqual(command["payload"]["commands_b64"], ["Zml4ZWQ="])
+
+        setup.update(method="AUTO_CORS", auto_cors_config={"review": True})
+        command, sent = device_command_routes._build_chip_command("OWN", request, setup)
+        self.assertEqual(command["command"], "TRIGGER_AUTO_BASE")
+        self.assertTrue(command["payload"]["review_only"])
+        self.assertEqual(sent, [])
+
+    def test_chip_command_builder_rejects_invalid_setup(self):
+        request = SimpleNamespace(payload={})
+        setup = {
+            "sensor_type": "Ublox", "mode": "ROVER", "method": "FIXED_LLA",
+            "params": {}, "receiver_profile": None, "gnss_options": None,
+        }
+        with self.assertRaisesRegex(ValueError, "Unsupported mode"):
+            device_command_routes._build_chip_command("OWN", request, setup)
+
+        setup["mode"] = "BASE"
+        with self.assertRaisesRegex(ValueError, "Missing survey_in parameters"):
+            device_command_routes._build_chip_command(
+                "OWN", request, {**setup, "method": "SURVEY_IN"}
+            )
+        with self.assertRaisesRegex(ValueError, "Missing or incomplete coordinates"):
+            device_command_routes._build_chip_command(
+                "OWN", request, {**setup, "method": "FIXED_LLA"}
+            )
+        with self.assertRaisesRegex(ValueError, "Unknown base setup method"):
+            device_command_routes._build_chip_command(
+                "OWN", request, {**setup, "method": "UNKNOWN"}
+            )
+        with patch.object(device_command_routes.command_builder, "build_base_survey_in_command", return_value=[]):
+            with self.assertRaisesRegex(ValueError, "No commands generated"):
+                device_command_routes._build_chip_command(
+                    "OWN", request, {**setup, "method": "SURVEY_IN", "params": {
+                        "survey_in_duration": 60, "survey_in_accuracy": 1
+                    }}
+                )
+
+    async def test_sending_chip_command_maps_device_failures(self):
+        db = SimpleNamespace()
+        device = SimpleNamespace(name="Base")
+        user = SimpleNamespace(username="admin", id=1)
+        with patch.object(device_command_routes, "send_command_to_pi", AsyncMock(return_value={"channel": "mqtt"})), \
+             patch.object(device_command_routes.crud, "log_system_event", AsyncMock()) as log_event:
+            result = await device_command_routes._send_chip_command(
+                db, "OWN", device, user, {"command": "SET"}, [b"one", b"two"]
+            )
+        self.assertEqual(result["commands_sent"], 1)
+        self.assertEqual(result["channel"], "mqtt")
+        log_event.assert_awaited_once()
+
+        with patch.object(device_command_routes, "send_command_to_pi", AsyncMock(
+            side_effect=HTTPException(status_code=404, detail="offline")
+        )):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes._send_chip_command(
+                    db, "OWN", device, user, {"command": "SET"}, []
+                )
+        self.assertEqual(error.exception.status_code, 503)
+
+        with patch.object(device_command_routes, "send_command_to_pi", AsyncMock(side_effect=RuntimeError("send failed"))):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes._send_chip_command(
+                    db, "OWN", device, user, {"command": "SET"}, []
+                )
+        self.assertEqual(error.exception.status_code, 500)
+
+
 class DeviceLockRouteSecurityTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.db = SimpleNamespace(commit=AsyncMock(), refresh=AsyncMock(), delete=AsyncMock())
