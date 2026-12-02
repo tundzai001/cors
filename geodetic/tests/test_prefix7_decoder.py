@@ -404,3 +404,82 @@ class Prefix7DecoderTests(unittest.TestCase):
             self.assertEqual(factory.call_count, 2)
             worker.stop.assert_called_once()
             self.assertEqual(worker.cfg['rover_pass'], 'new-password')
+
+    def test_remote_relay_config_applies_aliases_without_logging_passwords(self):
+        worker = self.relay_worker()
+        worker._close_target_socket = Mock()
+        worker._close_source_socket = Mock()
+        worker.log = Mock()
+        config = {
+            'payload': {
+                'service_config': {
+                    'serverhost1': 'new-target.test', 'serverport1': 2201,
+                    'password1': 'target-secret', 'mountpoint1': 'NEW_TARGET',
+                    'relay_source': {
+                        'host': 'new-source.test', 'port': 2202, 'username': 'new-user',
+                        'password': '', 'mountpoint': 'NEW_SOURCE',
+                    },
+                },
+            },
+        }
+        with patch.object(relay.config_mgr, 'update_relay_config') as save:
+            worker._persist_remote_config(config)
+
+        self.assertEqual(worker.cfg['target_host'], 'new-target.test')
+        self.assertEqual(worker.cfg['target_pass'], 'target-secret')
+        self.assertEqual(worker.cfg['target_mp'], 'NEW_TARGET')
+        self.assertEqual(worker.cfg['source_host'], 'new-source.test')
+        self.assertEqual(worker.cfg['source_user'], 'new-user')
+        self.assertEqual(worker.cfg['source_pass'], 'synthetic-source-secret')
+        self.assertEqual(worker.cfg['source_mp'], 'NEW_SOURCE')
+        self.assertEqual(save.call_args.args[1]['target_pass'], 'target-secret')
+        self.assertNotIn('target-secret', str(worker.log.call_args_list))
+        self.assertNotIn('synthetic-source-secret', str(worker.log.call_args_list))
+        worker._close_target_socket.assert_called_once()
+        worker._close_source_socket.assert_called_once()
+
+    def test_mqtt_source_startup_falls_back_to_legacy_client_api_and_routes_callbacks(self):
+        worker = relay.MqttSourceWorker.__new__(relay.MqttSourceWorker)
+        worker.cfg = {'mqtt_broker': 'broker.test', 'mqtt_port': 1883, 'topic': 'rtcm/source', 'target_mp': 'BASE',
+                      'mqtt_user': 'user', 'mqtt_pass': 'password'}
+        worker._handle_source_message = Mock()
+        worker._handle_source_disconnect = Mock()
+        client = MagicMock()
+        factory = Mock(side_effect=[RuntimeError('legacy MQTT API'), client])
+        mqtt_api = SimpleNamespace(Client=factory, CallbackAPIVersion=SimpleNamespace(VERSION2='v2'))
+        with patch.object(relay, 'mqtt', mqtt_api):
+            worker._start_mqtt_source()
+
+        self.assertIs(worker.mqtt_data_client, client)
+        self.assertEqual(factory.call_args_list, [unittest.mock.call('v2'), unittest.mock.call()])
+        client.username_pw_set.assert_called_once_with('user', 'password')
+        client.connect.assert_called_once_with('broker.test', 1883, 60)
+        client.subscribe.assert_called_once_with('rtcm/source')
+        client.loop_start.assert_called_once()
+        message = SimpleNamespace(payload=b'frame')
+        client.on_message(client, None, message)
+        client.on_disconnect(client, None, None, None, 7)
+        worker._handle_source_message.assert_called_once_with(message)
+        worker._handle_source_disconnect.assert_called_once_with(7)
+
+    def test_mqtt_source_message_handles_command_replies_and_rtcm_frames(self):
+        worker = relay.MqttSourceWorker.__new__(relay.MqttSourceWorker)
+        worker.serial = 'MQTT_TEST'
+        worker.bytes_received = 0
+        worker.rtcm_buffer = bytearray()
+        worker._mark_source_data_online = Mock()
+        worker._record_command_response = Mock(side_effect=[True, False, False])
+        worker._process_navigation_payload = Mock()
+        worker._merge_satellite_reports = Mock()
+        worker._forward_rtcm_frames = Mock()
+        with patch.object(relay, 'extract_rtcm3_frames', side_effect=[[], [b'rtcm']]), \
+             patch.object(relay.rtcm_signal_decoder, 'decode_sync', return_value={'satellites': [{'id': 1}]}):
+            worker._handle_source_message(SimpleNamespace(payload=b'reply'))
+            worker._handle_source_message(SimpleNamespace(payload=b'navigation'))
+            worker._handle_source_message(SimpleNamespace(payload=b'rtcm'))
+
+        self.assertEqual(worker.bytes_received, len(b'reply') + len(b'navigation') + len(b'rtcm'))
+        self.assertEqual(worker._mark_source_data_online.call_count, 3)
+        self.assertEqual(worker._process_navigation_payload.call_count, 2)
+        worker._merge_satellite_reports.assert_called_once_with([{'id': 1}])
+        worker._forward_rtcm_frames.assert_called_once_with([b'rtcm'])
