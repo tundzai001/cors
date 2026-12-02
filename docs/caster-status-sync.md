@@ -10,6 +10,11 @@ HTTP redirects; configure the caster endpoint directly. Do not use an HTTPS
 scheme for these caster domains unless their status endpoint moves to a
 verified TLS port and the client is updated accordingly.
 
+The request body contains only `mountpoint`, `state` and `enabled`. It does not
+contain a caster account, password or device token. Network access to the
+HTTP-only endpoint must stay within the trusted production path; a network
+attacker could read or change the reported station state.
+
 Checked on 2026-11-30: TLS negotiation failed on `aitogy.com.vn:2101` and
 `aitogy.click:2101`; the `aitogy.com.vn:443` connection was refused; and the
 certificate served by `aitogy.click:443` was expired. The current port 2101

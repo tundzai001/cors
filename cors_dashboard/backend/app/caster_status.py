@@ -218,8 +218,8 @@ def _build_caster_status_request(caster_host: str, status_payload: dict):
         logger.warning("Skipping caster status sync with unsupported protocol")
         return None
 
-    # Both production caster domains expose this endpoint over HTTP on the
-    # NTRIP port (2101); HTTPS there fails TLS negotiation.
+    # Accepted HTTP-only endpoint: payload contains station state, not credentials.
+    # Both production caster domains expose it on NTRIP port 2101; TLS fails there.
     url = parsed._replace(
         scheme="http", path="/api/station-status", query="", fragment=""
     ).geturl()

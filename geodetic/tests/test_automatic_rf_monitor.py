@@ -99,6 +99,44 @@ class AutomaticRfMonitorTests(unittest.TestCase):
         self.assertEqual(report['sample_count'], 1)
         self.assertLess(report['age_seconds'], 2)
 
+    def test_rf_summary_aggregates_block_ranges_and_warning_episodes(self):
+        self.monitor.source = 'ubx_mon_rf'
+        self.monitor.started_at = 100
+        self.monitor.samples.extend([
+            {'at': 100, 'severity': 2, 'cno_delta': -5, 'matched': 6, 'changed': 1,
+             'minimum': 30, 'maximum': 48, 'jamming': True, 'spoofing': False,
+             'rf_blocks': [[7, 2, 20, 30, 5]]},
+            {'at': 160, 'severity': 1, 'cno_delta': -2, 'matched': 5, 'changed': 2,
+             'minimum': 10, 'maximum': 40, 'jamming': False, 'spoofing': True,
+             'rf_blocks': [[8, 3, 10, 40, 2]]},
+        ])
+
+        summary = self.monitor._build_rf_summary(1)
+
+        self.assertEqual(summary['source'], 'ubx_mon_rf')
+        self.assertEqual(summary['window_ends_at'], 700)
+        self.assertEqual(summary['observed_seconds'], 60)
+        self.assertEqual(summary['block_ranges'], [[1, 8, 2, 1, 1, 10, 20, 30, 40, 2, 5]])
+        self.assertEqual(summary['episodes'], 2)
+        self.assertEqual(summary['warning_samples'], 2)
+        self.assertEqual(summary['critical_samples'], 1)
+        self.assertEqual(summary['jamming_samples'], 1)
+        self.assertEqual(summary['spoofing_samples'], 1)
+        self.assertEqual(summary['coincident_cno_drops'], 1)
+        self.assertEqual(summary['quality_comparisons'], 2)
+        self.assertEqual(summary['last_warning_at'], 160)
+
+    def test_rf_summary_uses_history_for_empty_current_window(self):
+        self.monitor.history = {'source': 'persisted', 'last_sample_at': 500}
+
+        summary = self.monitor._build_rf_summary(None)
+
+        self.assertEqual(summary['source'], 'persisted')
+        self.assertIsNone(summary['window_ends_at'])
+        self.assertEqual(summary['first_sample_at'], 500)
+        self.assertEqual(summary['last_sample_at'], 500)
+        self.assertEqual(summary['samples'], [])
+
     def test_zero_median_preserves_individual_changes_and_repeated_epoch_is_unknown(self):
         self.monitor.observe(self.payload(), 100)
         packet = self.payload(2)

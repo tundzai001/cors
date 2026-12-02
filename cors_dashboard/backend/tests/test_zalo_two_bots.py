@@ -2,7 +2,7 @@
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -13,6 +13,108 @@ from app import models, zalo_assistant, zalo_bot_service as bots, zalo_routes
 
 
 class TwoBotTests(unittest.IsolatedAsyncioTestCase):
+    async def test_coordinate_flow_validates_each_value_before_queueing(self):
+        service = bots.ZaloBotService("tb")
+        service._queue_admin_action = AsyncMock()
+        update = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()))
+        state = {"step": "station", "data": {}}
+        service._conversation_states["flow"] = state
+
+        self.assertTrue(await service._handle_coordinate_flow(update, "flow", state, "HN01"))
+        self.assertEqual(state["step"], "lat")
+        await service._handle_coordinate_flow(update, "flow", state, "not-a-number")
+        await service._handle_coordinate_flow(update, "flow", state, "91")
+        self.assertEqual(state["step"], "lat")
+        await service._handle_coordinate_flow(update, "flow", state, "21,028511")
+        await service._handle_coordinate_flow(update, "flow", state, "181")
+        self.assertEqual(state["step"], "lon")
+        await service._handle_coordinate_flow(update, "flow", state, "105,987654")
+        await service._handle_coordinate_flow(update, "flow", state, "12.4")
+        await service._handle_coordinate_flow(update, "flow", state, "0.01")
+
+        service._queue_admin_action.assert_awaited_once()
+        call = service._queue_admin_action.await_args
+        self.assertEqual(call.args[1], "coord_set")
+        self.assertEqual(call.args[2], {
+            "station": "HN01", "lat": 21.028511, "lon": 105.987654,
+            "alt": 12.4, "accuracy": 0.01,
+        })
+        self.assertNotIn("flow", service._conversation_states)
+
+    async def test_editor_mountpoint_actions_build_safe_selection_state(self):
+        service = bots.ZaloBotService("tb")
+        service._format_editor_menu = lambda *_: "editor menu"
+        update = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()))
+        state = {"step": "field", "data": {
+            "available_mountpoints": ["HCM01", "HN01"], "changes": {},
+        }}
+
+        await service._handle_editor_mountpoint_action(update, state, "1", "config_set", "hcm01;CUSTOM")
+        self.assertEqual(state["step"], "mountpoint_add")
+        self.assertEqual(state["data"]["selection_options"], ["HN01"])
+        state["step"] = "field"
+        await service._handle_editor_mountpoint_action(update, state, "2", "config_set", "")
+        self.assertEqual(state["step"], "field")
+        state["step"] = "field"
+        await service._handle_editor_mountpoint_action(update, state, "2", "config_set", "HCM01;HN01")
+        self.assertEqual(state["step"], "mountpoint_remove")
+        self.assertEqual(state["data"]["selection_options"], ["HCM01", "HN01"])
+
+        await service._handle_editor_mountpoint_action(update, state, "3", "config_set", "HCM01")
+        self.assertEqual(state["step"], "mountpoint_replace")
+        await service._handle_editor_mountpoint_action(update, state, "4", "config_set", "HCM01")
+        self.assertEqual(state["data"]["changes"]["mountpoints"], "")
+        self.assertEqual(state["step"], "field")
+        await service._handle_editor_mountpoint_action(update, state, "back", "config_set", "HCM01")
+        await service._handle_editor_mountpoint_action(update, state, "9", "config_set", "HCM01")
+        self.assertGreaterEqual(update.message.reply_text.await_count, 7)
+
+    async def test_object_context_routes_choices_edits_and_fresh_intents(self):
+        service = bots.ZaloBotService("tb")
+        update = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()))
+        handler = AsyncMock()
+        service._configset_cmd = handler
+        state = {"data": {"target": "HN01", "type": "station"}}
+        service._conversation_states["choice"] = state
+        self.assertTrue(await service._handle_object_context(update, "choice", state, "1"))
+        self.assertEqual(handler.await_args.args[1].args, ["HN01"])
+        self.assertNotIn("choice", service._conversation_states)
+
+        handler.reset_mock()
+        state = {"data": {"target": "HN01", "type": "station"}}
+        service._conversation_states["edit"] = state
+        service._parse_key_values = lambda *_: {"port1": "2101"}
+        await service._handle_object_context(update, "edit", state, "port1=2101")
+        self.assertEqual(handler.await_args.args[1].args, ["HN01", "port1=2101"])
+        self.assertNotIn("edit", service._conversation_states)
+
+        service._parse_key_values = Mock(side_effect=ValueError("not an edit"))
+        service._try_dispatch_intent = AsyncMock(return_value=True)
+        state = {"data": {"target": "HN01", "type": "station"}}
+        service._conversation_states["intent"] = state
+        await service._handle_object_context(update, "intent", state, "help")
+        service._try_dispatch_intent.assert_awaited_once_with(update, "help")
+        self.assertNotIn("intent", service._conversation_states)
+
+    async def test_object_context_fallback_requires_device_view_permission(self):
+        service = bots.ZaloBotService("tb")
+        update = SimpleNamespace(message=SimpleNamespace(reply_text=AsyncMock()))
+        service._parse_key_values = Mock(side_effect=ValueError("not an edit"))
+        service._try_dispatch_intent = AsyncMock(return_value=False)
+        service._admin_read = AsyncMock()
+        service._resolve_principal = AsyncMock(return_value=SimpleNamespace(
+            is_linked=True, allows=lambda _permission: True,
+        ))
+        state = {"data": {"target": "HN01", "type": "station"}}
+        await service._handle_object_context(update, "key", state, "station details")
+        service._admin_read.assert_awaited_once_with(update, "smart_search", {"query": "station details"})
+
+        service._resolve_principal = AsyncMock(return_value=SimpleNamespace(
+            is_linked=False, allows=lambda _permission: False,
+        ))
+        await service._handle_object_context(update, "key", state, "station details")
+        self.assertIn("chưa liên kết", update.message.reply_text.await_args.args[0])
+
     async def test_quick_edit_maps_fields_for_each_workflow_and_hides_password(self):
         service = bots.ZaloBotService("tb")
         service._queue_admin_action = AsyncMock()
