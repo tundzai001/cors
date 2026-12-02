@@ -11,7 +11,7 @@ from httpx import ASGITransport, AsyncClient
 from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
-from app import device_command_routes
+from app import auth, device_command_routes
 from app.routers import devices
 from app import caster_routes, crud, main, models, schemas, station_runtime
 from app.zalo_bot_service import ZaloBotService
@@ -32,6 +32,7 @@ class SecurityReportRegressionTests(unittest.TestCase):
 
         self.assertIsNone(result[0]["service_config"]["password1"])
         self.assertNotIn("synthetic-secret", repr(result))
+
 
     def test_forwarded_client_ip_requires_trusted_proxy_chain(self):
         limiter = AdvancedRateLimiter(max_attempts=10, window_minutes=1, block_duration_minutes=1, permanent_block_threshold=3)
@@ -107,6 +108,60 @@ class SecurityReportRegressionTests(unittest.TestCase):
             json.dumps({"status": "online"}).encode(),
         )
         self.assertEqual(decoded["serial"], "LP_001122334455")
+
+
+class DeviceListScopeRegressionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unfiltered_device_list_uses_current_user(self):
+        coordinator = SimpleNamespace(id=7, username='coord', role=auth.Role.COORDINATOR)
+        with patch.object(crud, 'get_user_by_id', AsyncMock()) as get_user:
+            self.assertEqual(
+                await devices._resolve_device_user_scope(None, object(), coordinator),
+                (7, auth.Role.COORDINATOR),
+            )
+        get_user.assert_not_awaited()
+
+    async def test_coordinator_can_filter_only_a_child_user(self):
+        coordinator = SimpleNamespace(id=7, username='coord', role=auth.Role.COORDINATOR)
+        child = SimpleNamespace(parent_id=7, role=auth.Role.VIEWER)
+        with patch.object(crud, 'get_user_by_id', AsyncMock(return_value=child)) as get_user:
+            self.assertEqual(
+                await devices._resolve_device_user_scope(8, object(), coordinator),
+                (8, auth.Role.VIEWER),
+            )
+        get_user.assert_awaited_once()
+
+    async def test_coordinator_cannot_filter_an_unrelated_user(self):
+        coordinator = SimpleNamespace(id=7, username='coord', role=auth.Role.COORDINATOR)
+        unrelated = SimpleNamespace(id=8, parent_id=99, role=auth.Role.VIEWER)
+        with patch.object(crud, 'get_user_by_id', AsyncMock(return_value=unrelated)):
+            with self.assertRaises(HTTPException) as error:
+                await devices._resolve_device_user_scope(8, object(), coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
+    async def test_admin_can_filter_a_user_regardless_of_parent_scope(self):
+        admin = SimpleNamespace(id=1, username='admin', role=auth.Role.ADMIN)
+        target = SimpleNamespace(id=8, parent_id=99, role=auth.Role.VIEWER)
+        with patch.object(crud, 'get_user_by_id', AsyncMock(return_value=target)):
+            self.assertEqual(
+                await devices._resolve_device_user_scope(8, object(), admin),
+                (8, auth.Role.VIEWER),
+            )
+
+    async def test_device_list_routes_coordinator_to_scoped_query(self):
+        coordinator = SimpleNamespace(id=7, username='coord', role=auth.Role.COORDINATOR)
+        db, auth_db = object(), object()
+        expected = [{'serial': 'OWN'}]
+        with patch.object(devices, '_resolve_device_user_scope', AsyncMock(return_value=(7, auth.Role.COORDINATOR))), \
+             patch.object(devices, '_coordinator_device_list', AsyncMock(return_value=expected)) as scoped_list, \
+             patch.object(devices, '_viewer_device_list', AsyncMock()) as viewer_list, \
+             patch.object(crud, 'get_all_devices', AsyncMock()) as all_devices:
+            result = await devices.get_initial_devices(
+                user_id=7, db=db, auth_db=auth_db, current_user=coordinator,
+            )
+        self.assertEqual(result, expected)
+        scoped_list.assert_awaited_once_with(7, db, auth_db, coordinator)
+        viewer_list.assert_not_awaited()
+        all_devices.assert_not_awaited()
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
