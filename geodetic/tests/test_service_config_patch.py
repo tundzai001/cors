@@ -16,6 +16,22 @@ def load_method(filename, name, scope, last=False):
     methods = [node for cls in tree.body if isinstance(cls, ast.ClassDef)
                for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == name]
     helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == '_get_ntrip_server_ids']
+    if name == 'update_service_config':
+        cls = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'AgentManager')
+        helpers.extend(node for node in cls.body if isinstance(node, ast.FunctionDef)
+                       and node.name in {'_remove_deleted_service_servers', '_preserve_service_credentials',
+                                         '_apply_service_stream_modes'})
+        for helper in helpers:
+            helper.decorator_list = []
+    elif name == '_persist_remote_config':
+        worker = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'MqttSourceWorker')
+        helpers.extend(node for node in worker.body if isinstance(node, ast.FunctionDef)
+                       and node.name in {'_remote_config_parts', '_apply_remote_setup_config',
+                                         '_apply_fixed_remote_setup', '_apply_remote_target_config',
+                                         '_first_remote_target_value', '_save_remote_runtime',
+                                         '_reconnect_if_target_changed'})
+        for helper in helpers:
+            helper.decorator_list = []
     exec(compile(ast.Module(body=[*helpers, methods[-1 if last else 0]], type_ignores=[]), filename, 'exec'), scope)
     return scope[name]
 
@@ -29,7 +45,10 @@ class ServiceConfigPatchTests(unittest.TestCase):
                   'command_pass': 'command', 'server3_enabled': True, 'password3': 'third', 'username1': 'source', 'port1': 2101,
                   'stream_on_demand': True, 'server1_stream_on_demand': True,
                   'server1_stream_active': False}
-        agent = SimpleNamespace(config={'services': dict(stored)}, save_config=Mock())
+        agent = SimpleNamespace(config={'services': dict(stored)}, save_config=Mock(),
+            _remove_deleted_service_servers=scope['_remove_deleted_service_servers'],
+            _preserve_service_credentials=scope['_preserve_service_credentials'],
+            _apply_service_stream_modes=scope['_apply_service_stream_modes'])
         patch = {'mountpoint1': 'NEW', 'password1': '', 'password2': None, 'password3': ''}
         apply(agent, patch)
         cfg = agent.config['services']
@@ -67,6 +86,12 @@ class ServiceConfigPatchTests(unittest.TestCase):
         apply = load_method('geotek_daithanh_aitogy.py', '_persist_remote_config', scope, last=True)
         agent = SimpleNamespace(serial='LTE', cfg=dict(stored), log=Mock(), socket_lock=Lock(),
                                 _target_socks={}, _target_sock=None)
+        for helper_name in ('_remote_config_parts', '_apply_remote_setup_config',
+                            '_apply_remote_target_config', '_save_remote_runtime',
+                            '_reconnect_if_target_changed'):
+            setattr(agent, helper_name, scope[helper_name].__get__(agent, type(agent)))
+        agent._apply_fixed_remote_setup = scope['_apply_fixed_remote_setup']
+        agent._first_remote_target_value = scope['_first_remote_target_value']
         apply(agent, {'payload': {'service_config': {'password1': '', 'password2': None, 'mountpoint2': 'NEW'}}})
         for key, value in stored.items():
             self.assertEqual(agent.cfg[key], value, key)

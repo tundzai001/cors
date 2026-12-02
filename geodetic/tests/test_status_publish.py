@@ -16,7 +16,8 @@ class StatusPublishTests(unittest.IsolatedAsyncioTestCase):
         source = Path(__file__).resolve().parents[1] / 'agent_universal.py'
         tree = ast.parse(source.read_text())
         functions = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                     and node.name in ('send_status', 'receiver_base_system_info')]
+                     and node.name in ('send_status', 'receiver_base_system_info', '_attach_cached_system_info',
+                                       '_update_status_telemetry', '_send_status_websocket', '_send_status_mqtt')]
         initialization = asyncio.Event()
         initialization.set()
         scope = dict(
@@ -26,8 +27,10 @@ class StatusPublishTests(unittest.IsolatedAsyncioTestCase):
             STATUS_BOOT_ID='test-boot', MACHINE_SERIAL='test-device',
             active_websocket_connection=None, get_cached_system_info=lambda: {'memory': {'percent': 59}},
             transport_status={'mqtt_broker': 'test-broker'},
+            receiver_base_system_info=lambda agent: {'receiver_base_readback': agent.receiver_base_readback},
             get_device_lock_status=lambda: {},
         )
+        functions = [node for node in functions if node.name != 'receiver_base_system_info']
         exec(compile(ast.Module(body=functions, type_ignores=[]), str(source), 'exec'), scope)
         agent = SimpleNamespace(
             get_full_status=lambda: {'status': 'awaiting_license'},
