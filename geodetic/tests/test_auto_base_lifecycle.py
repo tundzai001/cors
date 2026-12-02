@@ -213,10 +213,8 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events, ['mqtt start', 'mqtt end', 'websocket start', 'websocket end'])
 
     async def test_cancelling_boot_auto_base_keeps_main_workers_running(self):
-        main = next(node for node in ast.parse(AGENT.read_text()).body
-                    if isinstance(node, ast.AsyncFunctionDef) and node.name == 'main')
-        wrapper = next(node for node in main.body
-                       if isinstance(node, ast.AsyncFunctionDef) and node.name == 'run_startup_auto_base')
+        wrapper = next(node for node in ast.parse(AGENT.read_text()).body
+                       if isinstance(node, ast.AsyncFunctionDef) and node.name == '_run_startup_auto_base')
         scope = dict(asyncio=asyncio, logging=logging)
         async def auto_setup():
             await asyncio.Event().wait()
@@ -227,7 +225,7 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
                 background = asyncio.create_task(asyncio.Event().wait())
                 if cancel_before_start:
                     startup.cancel()
-                main_workers = asyncio.gather(scope['run_startup_auto_base'](startup), background)
+                main_workers = asyncio.gather(scope['_run_startup_auto_base'](startup), background)
                 await asyncio.sleep(0)
                 if not cancel_before_start:
                     startup.cancel()
@@ -271,15 +269,21 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
                 agent = SimpleNamespace(config={'base_config': copy.deepcopy(old)},
                     detected_chip={'port': 'USB'}, save_config=Mock(), restart_services=Mock())
                 stopped = AsyncMock()
-                scope = load({'_process_command', '_ubx_packet', '_verify_ublox_tmode'}, dict(
-                    asyncio=SimpleNamespace(sleep=yield_only), AgentManager=object, GNSSReader=object,
+                scope = load({'_process_command', '_handle_command_execute_raw_commands',
+                              '_ubx_packet', '_verify_ublox_tmode'}, dict(
+                    asyncio=SimpleNamespace(sleep=yield_only, to_thread=asyncio.to_thread,
+                                            iscoroutine=asyncio.iscoroutine), AgentManager=object, GNSSReader=object,
                     mqtt=SimpleNamespace(Client=object), logging=logging, time=time, re=re, copy=copy,
                     base64=base64, seen_command_ids=OrderedDict(), current_state='AUTO_SETUP_WAIT_FIX',
                     _record_command_result=Mock(), send_status=AsyncMock(), is_remote_locked=lambda: False,
+                    _persist_seen_command_ids=Mock(),
                     _validate_command_payload=lambda *args: (True, ''), create_lock_file=lambda: True,
                     remove_lock_file=Mock(), _stop_auto_base=stopped, _mark_gnss_data_stale=Mock(),
                     _remember_output_mode_from_original_config=Mock(), _delay_marker_seconds=lambda cmd: None,
                     _runtime_serial_baud=lambda *args: 115200, serial_port_lock=threading.Lock()))
+                scope['_COMMAND_HANDLERS'] = {
+                    'EXECUTE_RAW_COMMANDS': scope['_handle_command_execute_raw_commands'],
+                }
                 def open_port(*args, **kwargs):
                     self.assertEqual(stopped.await_count, 1, 'Stop must finish before opening serial')
                     return receiver
@@ -289,10 +293,10 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
                 command = dict(command='EXECUTE_RAW_COMMANDS', command_id='a' * 20, issued_at=now, expires_at=now + 60,
                     payload={'commands_b64': [base64.b64encode(self.fixed()).decode()]},
                     original_config={'mode': 'BASE', 'params': params})
-                with self.assertLogs(level='INFO'):
+                with self.assertLogs(level='INFO') as logs:
                     await scope['_process_command']('mqtt', command, agent, self.reader, None)
-                self.assertEqual(agent.config['base_config'], old if reject else params)
-                self.assertEqual(agent.config['gnss_config_pending'], reject)
+                self.assertEqual(agent.config['base_config'], old if reject else params, logs.output[-6:])
+                self.assertEqual(agent.config.get('gnss_config_pending'), reject, logs.output[-6:])
                 self.assertEqual(scope['_record_command_result'].call_args.args[2], 'error' if reject else 'success')
 
     def test_real_reader_loop_writes_queued_corrections_to_serial(self):
@@ -345,7 +349,8 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
                     DATUM_LOCK=threading.RLock(), _resolve_auto_base_location=Mock(side_effect=AssertionError('Unnecessary backend lookup')),
                     RTCMDatum=lambda: SimpleNamespace(l0=math.radians(105), k0=0.9996,
                         rtcm1021_update=True, rtcm1023_update=False, rtcm1025_update=has1025,
-                        **dict.fromkeys(("dX", "dY", "dZ", "rX", "rY", "rZ", "kT", "resB", "resL", "resH", "resN", "resE", "resHS"), 0)),
+                        projection_1025={},
+                        **dict.fromkeys(("dx", "dy", "dz", "rx", "ry", "rz", "kt", "res_b", "res_l", "res_h", "res_n", "res_e", "res_hs"), 0)),
                     _is_valid_vn2000_projection_params=lambda datum: True,
                     _transform_itrf_to_vn2000_neh_and_llh=Mock(return_value=(2300000, 580000, 25, 20.100000000123456, 105.10000000098765, 2.1000123456789)),
                     active_auto_base_client=None, _cleanup_inject_queue=Mock(),
@@ -362,13 +367,13 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
                     now[0] += seconds
                     scope['LAST_RAW_GGA_TS'] = now[0]
                     await asyncio.sleep(0)
-                scope['asyncio'] = SimpleNamespace(sleep=advance, CancelledError=asyncio.CancelledError,
-                    to_thread=asyncio.to_thread)
+                scope['asyncio'] = SimpleNamespace(sleep=advance, timeout=asyncio.timeout,
+                    CancelledError=asyncio.CancelledError, to_thread=asyncio.to_thread)
                 load({'auto_base_state_machine', '_run_auto_base_setup', '_get_fresh_outbound_gga',
                       '_is_rtk_usable_status'}, scope)
-                with self.assertLogs(level='INFO'):
+                with self.assertLogs(level='INFO') as logs:
                     await scope['auto_base_state_machine'](agent, reader, None)
-                self.assertEqual(phases[-1], 'failed' if expected_failure else 'ready_for_review')
+                self.assertEqual(phases[-1], 'failed' if expected_failure else 'ready_for_review', logs.output[-5:])
                 self.assertEqual(agent.config['gnss_config_pending'], apply_error is not None)
                 self.assertIs(agent.config['base_config'], old)
                 scope['_apply_base_mode_to_chip'].assert_awaited_once_with('Ublox', 'USB', 1.0, 2.0, 3.0, reader)

@@ -116,8 +116,9 @@ jobs:
             test_configuration_verification test_status_publish test_service_config_patch \
             test_ublox_firmware_commands test_esp_decoder_worker test_multiple_ntrip_casters test_mqtt_source_status \
             test_receiver_base_readback \
-            test_base_height_reference test_gnss_security test_machine_serial test_ntrip_header_limits \
-            test_prefix7_decoder test_protocol_compatibility test_scoped_device_lock
+            test_auto_base_lifecycle test_base_height_reference test_caster_standby_connection \
+            test_gnss_security test_machine_serial test_ntrip_header_limits test_prefix7_decoder \
+            test_protocol_compatibility test_scoped_device_lock
           python -m coverage xml --data-file=/tmp/agent.coverage \
             --include='geodetic/agent_universal.py,geodetic/geotek_daithanh_aitogy.py' \
             -o geodetic/coverage.xml

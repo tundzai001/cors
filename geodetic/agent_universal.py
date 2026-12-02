@@ -6610,7 +6610,7 @@ async def _execute_raw_gnss_commands(commands_b64, port, payload, data, original
         baud = _runtime_serial_baud(agent, gnss_reader)
         logging.info(f"Opening GNSS command port {port} @ {baud} baud")
         with serial_port_lock, serial.Serial(port, baud, timeout=2) as ser:
-            _write_raw_gnss_commands(ser, commands_b64, payload.get('receiver_profile') or {})
+            await _write_raw_gnss_commands(ser, commands_b64, payload.get('receiver_profile') or {})
         if configuring_base:
             _apply_raw_command_base_config(agent, original_config)
         current_state = "ONLINE"
