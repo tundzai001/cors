@@ -810,3 +810,79 @@ class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(secret, str(warning.call_args))
         self.assertEqual(json.loads(response.body)['detail'][0]['loc'], ['body', 'password'])
         request.body.assert_not_awaited()
+
+
+class DeviceLockRouteSecurityTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.db = SimpleNamespace(commit=AsyncMock(), refresh=AsyncMock(), delete=AsyncMock())
+        self.admin = SimpleNamespace(id=1, username="admin", role=auth.Role.ADMIN)
+        self.coordinator = SimpleNamespace(id=1, username="coord", role=auth.Role.COORDINATOR)
+
+    async def test_coordinator_cannot_lock_host_even_with_manage_users_permission(self):
+        with patch.object(device_command_routes.crud, "get_device_for_update", AsyncMock()) as get_device:
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes.lock_device("OWN", self.db, self.coordinator)
+
+        self.assertEqual(error.exception.status_code, 403)
+        get_device.assert_not_awaited()
+        self.db.commit.assert_not_awaited()
+
+    async def test_admin_lock_rejects_unscoped_agent_before_persisting(self):
+        device = SimpleNamespace(serial="OWN", service_config={"serverhost1": "caster"})
+        with patch.object(device_command_routes.crud, "get_device_for_update", AsyncMock(return_value=device)), \
+             patch.object(device_command_routes, "_device_service_config", return_value=device.service_config), \
+             patch.object(device_command_routes, "supports_server_device_lock", return_value=False):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes.lock_device(
+                    "OWN", self.db, self.admin,
+                    schemas.StationHostLockRequest(locked_servers=[1]),
+                )
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.db.commit.assert_not_awaited()
+
+    async def test_admin_lock_persists_scoped_policy_and_dispatches_only_selected_server(self):
+        config = {"server1_enabled": True, "serverhost1": "caster", "port1": 2101, "mountpoint1": "M1"}
+        device = SimpleNamespace(
+            serial="OWN", service_config=config, server_config_lock=None,
+            is_synced=True, is_locked=True,
+        )
+        send_command = AsyncMock(return_value={"channel": "mqtt"})
+        with patch.object(device_command_routes.crud, "get_device_for_update", AsyncMock(side_effect=[device, device])), \
+             patch.object(device_command_routes, "_device_service_config", return_value=config), \
+             patch.object(device_command_routes, "host_lock_snapshot", return_value={"server1_enabled": True}), \
+             patch.object(device_command_routes, "supports_server_device_lock", return_value=True), \
+             patch.object(device_command_routes, "locked_server_ids", return_value=[1]), \
+             patch.object(device_command_routes, "send_command_to_pi", send_command), \
+             patch.object(device_command_routes.mqtt_handler, "invalidate_device_cache"), \
+             patch.object(device_command_routes.ui_manager, "broadcast", AsyncMock()), \
+             patch.object(device_command_routes.crud, "log_system_event", AsyncMock()), \
+             patch.object(
+                 device_command_routes.schemas.Device, "from_orm",
+                 return_value=SimpleNamespace(model_dump=lambda: {}),
+             ):
+            result = await device_command_routes.lock_device(
+                "OWN", self.db, self.admin,
+                schemas.StationHostLockRequest(locked_servers=[1]),
+            )
+
+        self.assertTrue(result["delivered"])
+        self.assertEqual(result["server_config_lock"]["locked_servers"], [1])
+        self.assertEqual(send_command.await_args.args[1], {
+            "command": "LOCK_DEVICE", "payload": {"locked_servers": [1]}
+        })
+        self.assertFalse(device.is_locked)
+        self.assertEqual(self.db.commit.await_count, 2)
+        self.db.refresh.assert_awaited_once_with(device)
+
+    async def test_coordinator_cannot_delete_another_users_device(self):
+        device = SimpleNamespace(serial="OTHER", user_id=2)
+        send_command = AsyncMock()
+        with patch.object(device_command_routes.crud, "get_device_by_serial", AsyncMock(return_value=device)), \
+             patch.object(device_command_routes, "send_command_to_pi", send_command):
+            with self.assertRaises(HTTPException) as error:
+                await device_command_routes.delete_device_from_list("OTHER", self.db, self.coordinator)
+
+        self.assertEqual(error.exception.status_code, 403)
+        send_command.assert_not_awaited()
+        self.db.delete.assert_not_awaited()
