@@ -99,7 +99,7 @@ class ConversationMixin:
     ) -> None:
         key = self._conversation_key(update)
         binding = await zalo_repository.get_binding(self._get_chat_id(update))
-        user = await zalo_repository.get_user(binding.user_id) if binding else None
+        user = await zalo_repository.get_user(binding.user_id) if binding and binding.user_id else None
 
         group_locked = binding_type in {"group_admin", "group_public"}
         user_locked = bool(user and getattr(user, "station_scope_mode", "all") == "selected")
@@ -449,7 +449,12 @@ class ConversationMixin:
         match = re.fullmatch(r"\s*(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s*", answer)
         if not match:
             return False, None, None
-        return True, match.group(1), match.group(2)
+        quiet_start, quiet_end = match.groups()
+        for value in (quiet_start, quiet_end):
+            hour, minute = map(int, value.split(":"))
+            if hour > 23 or minute > 59:
+                return False, None, None
+        return True, quiet_start, quiet_end
 
     async def _handle_notification_scope(self, update, state, answer):
         data = state["data"]

@@ -592,6 +592,10 @@ class ZaloAssistantRepository:
             ))
             return rs.scalars().first()
 
+    async def get_user(self, user_id: int) -> Optional[models.User]:
+        async with auth_session_scope() as db:
+            return await db.get(models.User, int(user_id))
+
     async def complete_onboarding(self, binding_id: int) -> None:
         async with auth_session_scope() as db:
             binding = await db.get(models.ZaloChatBinding, int(binding_id))

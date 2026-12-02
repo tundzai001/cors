@@ -1046,6 +1046,125 @@ class ChipConfigurationHelperTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.exception.status_code, 500)
 
 
+class GenericDeviceCommandRegressionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_generic_command_denies_coordinators_and_users_without_chip_permission(self):
+        command = SimpleNamespace(command="RESET", payload={})
+        coordinator = SimpleNamespace(role=auth.Role.COORDINATOR)
+        with self.assertRaises(HTTPException) as error:
+            await devices._load_generic_command_device("S1", command, object(), coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
+        user = SimpleNamespace(role=auth.Role.ADMIN, username="admin")
+        with patch.object(auth, "has_permission", return_value=False):
+            with self.assertRaises(HTTPException) as error:
+                await devices._load_generic_command_device("S1", command, object(), user)
+        self.assertEqual(error.exception.status_code, 403)
+
+    async def test_gnss_verification_selects_supported_chip_payload_and_port(self):
+        device = SimpleNamespace(detected_chip_type="Ublox", base_config={"mode": "BASE"})
+        command = SimpleNamespace(command="VERIFY_GNSS_CONFIG", payload={})
+        with patch.object(devices.command_builder, "select_ublox_profile", return_value="live-profile") as select, \
+             patch.object(devices.command_builder, "build_ublox_verification_payload", return_value={"receiver": "u-blox"}) as build:
+            result = devices._build_gnss_verification_payload("S1", command, device, {"gnss_verification_uart1": True})
+        self.assertEqual(result, {"receiver": "u-blox"})
+        select.assert_called_once()
+        self.assertTrue(build.call_args.kwargs["route_to_uart1"])
+        self.assertEqual(build.call_args.kwargs["receiver_profile"], "live-profile")
+
+        device.detected_chip_type = "Unicorecomm"
+        command.payload = {"port": "COM2"}
+        with patch.object(devices.command_builder, "build_unicore_verification_payload", return_value={"port": "COM1"}) as build:
+            self.assertEqual(devices._build_gnss_verification_payload(
+                "S1", command, device, {"gnss_verification_uart1": True}
+            ), {"port": "COM2"})
+        build.assert_called_once_with(device.base_config, current_port=True)
+        command.payload = {"port": "COM4"}
+        with self.assertRaises(ValueError):
+            devices._build_gnss_verification_payload("S1", command, device, {"gnss_verification_uart1": True})
+
+    async def test_storage_commands_validate_role_capabilities_and_confirmation(self):
+        db = object()
+        admin = SimpleNamespace(role=auth.Role.ADMIN, username="admin", id=1)
+        device = SimpleNamespace(system_info={"nvs": {"cleanup_supported": True, "inventory_supported": True}})
+        command = SimpleNamespace(command="CHECK_STORAGE_STATUS", payload={"inspect": True, "offset": 256})
+        command.model_dump = lambda: {"command": command.command, "payload": command.payload}
+        with patch.object(devices, "send_command_to_pi", AsyncMock(return_value={"ok": True})) as send, \
+             patch.object(devices.crud, "log_system_event", AsyncMock()) as log_event:
+            result = await devices._send_storage_command("S1", command, db, device, admin)
+        self.assertTrue(result["ok"])
+        self.assertEqual(command.payload, {"inspect": True, "offset": 256})
+        self.assertEqual(send.await_args.args[1]["payload"], {"inspect": True, "offset": 256})
+        log_event.assert_awaited_once()
+
+        command.payload = {"inspect": True, "offset": True}
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", command, db, device, admin)
+        self.assertEqual(error.exception.status_code, 400)
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", command, db, device, SimpleNamespace(role=auth.Role.COORDINATOR))
+        self.assertEqual(error.exception.status_code, 403)
+
+        clear = SimpleNamespace(command="CLEAR_NVS_DATA", payload={"group": "unused_wifi", "confirm": "wrong"},
+                                model_dump=lambda: {"command": "CLEAR_NVS_DATA", "payload": {"group": "unused_wifi", "confirm": "wrong"}})
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", clear, db, device, admin)
+        self.assertEqual(error.exception.status_code, 400)
+        clear.payload["confirm"] = "unused_wifi"
+        clear.model_dump = lambda: {"command": "CLEAR_NVS_DATA", "payload": clear.payload}
+        with patch.object(devices, "send_command_to_pi", AsyncMock(return_value={"ok": True})):
+            self.assertTrue((await devices._send_storage_command("S1", clear, db, device, admin))["ok"])
+
+    async def test_caster_mountpoint_lookup_returns_only_deduplicated_public_fields(self):
+        request = SimpleNamespace(host="caster.test", port=2101, username="admin", password="private")
+        db = object()
+        device = SimpleNamespace(serial="S1")
+        sources = [
+            {"identifier": "One", "mountpoint": "MP1", "password": "secret", "auth_required": True},
+            {"identifier": "Duplicate", "mountpoint": "MP1", "password": "other"},
+            {"identifier": "Empty", "mountpoint": " "},
+            {"identifier": "Two", "mountpoint": "MP2", "latitude": 21.0, "longitude": 105.0},
+        ]
+        with patch.object(devices.crud, "get_device_by_serial", AsyncMock(return_value=device)), \
+             patch.object(devices, "CasterClient") as client_cls:
+            client = client_cls.return_value
+            client.get_sources = AsyncMock(return_value=sources)
+            result = await devices.get_device_cors_mountpoints("S1", request, db, SimpleNamespace())
+        self.assertEqual([item["mountpoint"] for item in result["sources"]], ["MP1", "MP2"])
+        self.assertNotIn("password", result["sources"][0])
+        self.assertEqual(result["sources"][1]["latitude"], 21.0)
+
+        request.host = "caster.test/path"
+        with patch.object(devices.crud, "get_device_by_serial", AsyncMock(return_value=device)):
+            with self.assertRaises(HTTPException) as error:
+                await devices.get_device_cors_mountpoints("S1", request, db, SimpleNamespace())
+        self.assertEqual(error.exception.status_code, 400)
+
+    async def test_auto_cors_nearest_and_manual_modes_are_explicit(self):
+        device = SimpleNamespace(system_info={"auto_base_review_supported": True, "auto_base_nearest_supported": True})
+        params = {"coords": {"lat": 1}}
+        command, apply, await_source, mode = devices._prepare_auto_cors(
+            {"auto_cors": {"source_mode": "nearest"}}, "BASE", "AUTO_CORS", device, params
+        )
+        self.assertIsNone(command)
+        self.assertTrue(apply)
+        self.assertTrue(await_source)
+        self.assertEqual(mode, "nearest")
+        self.assertEqual(params["auto_cors_source_mode"], "nearest")
+        self.assertTrue(params["auto_base_request_id"])
+
+        payload = {"auto_cors": {"source_mode": "manual", "ip": "aitogy.com.vn", "port": 2101,
+                                  "user": "source", "password": "private", "mountpoint": "MP"}}
+        config, apply, await_source, mode = devices._prepare_auto_cors(payload, "BASE", "AUTO_CORS", device, {})
+        self.assertEqual(config["password"], "private")
+        self.assertFalse(apply)
+        self.assertFalse(await_source)
+        self.assertEqual(mode, "manual")
+
+        with self.assertRaises(HTTPException) as error:
+            devices._prepare_auto_cors({"auto_cors": {"source_mode": "unknown"}}, "BASE", "AUTO_CORS", device, {})
+        self.assertEqual(error.exception.status_code, 400)
+
+
 class DeviceLockRouteSecurityTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.db = SimpleNamespace(commit=AsyncMock(), refresh=AsyncMock(), delete=AsyncMock())

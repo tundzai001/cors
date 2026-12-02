@@ -136,6 +136,10 @@ _NLP_INTENT_PATTERNS = [
     (re.compile(r"^(?:chan|block|khoa)\s+rover\s+(\S.*)$", re.I), "roverblock"),
     (re.compile(r"^(?:bo\s*chan|unblock|mo\s*chan|go\s*chan)\s+rover\s+(\S.*)$", re.I), "roverunblock"),
 
+    # A rover configuration query must be classified as a rover before the
+    # broader station-read pattern can consume "xem cấu hình ...".
+    (re.compile(r"^(?:(?:xem|kiem\s*tra|doc|hien\s*thi)\s+)?(?:cau\s*hinh|config)\s+rover\s+(\S.*)$", re.I), "rover"),
+
     # === Station: dangerous / mutating (Make "tram" optional but exclude "rover" matches) ===
     (re.compile(r"^(?:xoa(?:\s+bo)?|delete)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "stationdelete"),
     (re.compile(r"^(?:khoa|lock)(?:\s+(?:tram|station))?\s+(\S.*)$", re.I), "stationlock"),
