@@ -178,16 +178,24 @@ class FirmwareCommandsTests(unittest.IsolatedAsyncioTestCase):
             def __init__(self,status_code,detail): self.status_code=status_code
         for relative in ('cors_dashboard/backend/app/device_command_routes.py','cors_dashboard/backend/app/routers/devices.py'):
             path=root/relative
-            node=next(n for n in ast.parse(path.read_text()).body if getattr(n,'name',None)=='configure_chip_endpoint')
-            node.decorator_list=[];node.args.defaults=[];node.returns=None
-            for arg in node.args.args: arg.annotation=None
+            tree=ast.parse(path.read_text())
+            if relative.endswith('device_command_routes.py'):
+                names={'configure_chip_endpoint','_get_configure_chip_device','_prepare_chip_setup',
+                       '_wait_for_chip_receiver_profile','_prepare_auto_cors_config'}
+            else:
+                names={'configure_chip_endpoint','_get_chip_config_device','_normalize_chip_request',
+                       '_normalize_ublox_gnss_options','_load_chip_receiver_profile','_prepare_auto_cors'}
+            nodes=[n for n in tree.body if getattr(n,'name',None) in names]
+            for node in nodes:
+                node.decorator_list=[];node.args.defaults=[];node.returns=None
+                for arg in node.args.args: arg.annotation=None
             device=SimpleNamespace(user_id=1,base_config={},system_info={})
             crud=SimpleNamespace(get_device_by_serial=AsyncMock(return_value=device))
             db=SimpleNamespace(commit=AsyncMock(),rollback=AsyncMock())
             scope=dict(crud=crud,HTTPException=HTTPException,command_builder=builder,
                        auth=SimpleNamespace(Role=SimpleNamespace(COORDINATOR='coordinator')),
                        mqtt_handler=SimpleNamespace(device_telemetry_cache={'test': {'status': 'offline'}}))
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),str(path),'exec'),scope)
+            exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),str(path),'exec'),scope)
             request=SimpleNamespace(payload={'sensor_type':'Ublox','mode':'BASE','params':{'base_setup_method':'FIXED_LLA'}})
             admin = SimpleNamespace(role='admin', id=1)
             with self.assertRaises(HTTPException) as error:

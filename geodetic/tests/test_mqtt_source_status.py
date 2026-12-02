@@ -11,12 +11,16 @@ class MqttSourceStatusTests(unittest.TestCase):
     def setUp(self):
         tree = ast.parse((Path(__file__).resolve().parents[1] / 'geotek_daithanh_aitogy.py').read_text())
         worker = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'MqttSourceWorker')
-        names = {'_target_enabled', '_server_target_config', '_server_target_enabled', '_server_target_can_push', '_derive_status', 'publish_status'}
+        names = {'_target_enabled', '_server_target_config', '_server_target_enabled', '_server_target_can_push',
+                 '_derive_status', '_active_nmea_snapshot', '_base_status_config', '_status_primary_server_config',
+                 '_status_secondary_server_config', '_status_command_config', '_status_rtcm_config',
+                 '_status_service_config', '_update_antenna_health', '_publish_status_payload', 'publish_status'}
         methods = [node for node in worker.body if isinstance(node, ast.FunctionDef) and node.name in names]
         self.manager = SimpleNamespace(update_worker_status=Mock())
         self.scope = dict(time=SimpleNamespace(time=lambda: 1000), json=json, RELAY_VERSION='test',
                           status_mgr=self.manager, get_license_fingerprint=lambda serial: None,
                           has_license=lambda serial: True, _status_safe_config=lambda cfg: cfg,
+            normalize_lte_gnss_options=lambda options: options or {'output_mode': 'rtcm_only', 'msm_level': 'both'},
                           rtcm_signal_decoder=SimpleNamespace(get_stats=lambda serial: {'1006': {'last_seen': 995}, '1077': {'last_seen': 995}}))
         methods += [node for node in tree.body if isinstance(node, ast.FunctionDef)
                     and node.name == 'normalize_lte_gnss_options']

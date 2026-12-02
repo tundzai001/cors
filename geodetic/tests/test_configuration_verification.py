@@ -257,10 +257,13 @@ class ConfigurationVerificationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_api_uses_live_capabilities_saved_config_and_correct_agent_routing(self):
         source = ROOT / 'cors_dashboard/backend/app/routers/devices.py'
-        node = next(node for node in ast.parse(source.read_text()).body if getattr(node, 'name', None) == 'send_generic_command')
-        node.decorator_list = []; node.returns = None; node.args.defaults = []
-        for arg in node.args.args:
-            arg.annotation = None
+        node_names = {'send_generic_command', '_load_generic_command_device',
+                      '_send_gnss_verification', '_build_gnss_verification_payload'}
+        nodes = [node for node in ast.parse(source.read_text()).body if getattr(node, 'name', None) in node_names]
+        for node in nodes:
+            node.decorator_list = []; node.returns = None; node.args.defaults = []
+            for arg in node.args.args:
+                arg.annotation = None
         class HTTPException(Exception):
             def __init__(self, status_code, detail):
                 self.status_code, self.detail = status_code, detail
@@ -273,7 +276,7 @@ class ConfigurationVerificationTests(unittest.IsolatedAsyncioTestCase):
         scope = dict(auth=auth, crud=SimpleNamespace(get_device_by_serial=AsyncMock(return_value=device), log_system_event=AsyncMock()),
                      HTTPException=HTTPException, command_builder=builder, secrets=secrets,
                      mqtt_handler=SimpleNamespace(device_telemetry_cache=cache), send_command_to_pi=dispatch)
-        exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), str(source), 'exec'), scope)
+        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), str(source), 'exec'), scope)
         user = SimpleNamespace(role='admin', username='test', id=1)
         command = SimpleNamespace(command='VERIFY_GNSS_CONFIG', payload={'coords': {'lat': 0}, 'output_b64': 'attacker'})
         for chip in ('Ublox', 'Unicorecomm'):
@@ -314,13 +317,16 @@ class ConfigurationVerificationTests(unittest.IsolatedAsyncioTestCase):
         dispatch.assert_not_awaited()
 
     async def test_signed_command_dispatch_and_busy_workflow_guard(self):
-        names = {'_process_command', '_validate_command_payload'}
-        nodes = [node for node in ast.parse(SOURCE.read_text()).body if getattr(node, 'name', None) in names]
+        names = {'_process_command', '_validate_command_payload', '_handle_command_verify_gnss_config'}
         scope = dict(self.s, AgentManager=object, mqtt=SimpleNamespace(Client=object),
                      seen_command_ids={}, current_state='ONLINE', _record_command_result=Mock(),
                      send_status=AsyncMock(), is_remote_locked=lambda: False,
-                     active_auto_base_task=None, verify_receiver_configuration=AsyncMock())
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), 'exec'), scope)
+                     active_auto_base_task=None, verify_receiver_configuration=AsyncMock(),
+                     json=__import__('json'), _persist_seen_command_ids=Mock())
+        load_agent(names, scope, SOURCE)
+        scope['_COMMAND_HANDLERS'] = {
+            'VERIFY_GNSS_CONFIG': scope['_handle_command_verify_gnss_config']
+        }
         now = int(time.time())
         command = dict(command='VERIFY_GNSS_CONFIG', command_id='v' * 24, issued_at=now,
                        expires_at=now + 60, payload=builder.build_ublox_verification_payload(self.config))

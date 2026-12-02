@@ -101,7 +101,7 @@ class EspDecoderWorkerTests(unittest.TestCase):
         mqtt_mock = MagicMock()
         cfg = {
             "mountpoint": "ESP_TEST",
-            "serial": "esp_1234",
+            "serial": "MONITOR_TEST",
             "lat": 20.9712,
             "lon": 105.7831,
             "alt": 15.0,

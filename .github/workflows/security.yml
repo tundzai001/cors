@@ -113,6 +113,8 @@ jobs:
         run: |
           PYTHONPATH=geodetic/tests python -m coverage run --data-file=/tmp/agent.coverage --source=geodetic -m unittest \
             test_automatic_rf_monitor test_control_plane_failover test_interference_config test_mqtt_credentials_probe \
+            test_configuration_verification test_status_publish test_service_config_patch \
+            test_ublox_firmware_commands test_esp_decoder_worker test_multiple_ntrip_casters test_mqtt_source_status \
             test_receiver_base_readback \
             test_base_height_reference test_gnss_security test_machine_serial test_ntrip_header_limits \
             test_prefix7_decoder test_protocol_compatibility test_scoped_device_lock
