@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import urllib.parse
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
+from agent_test_support import load_agent
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENT = ROOT / 'geodetic/agent_universal.py'
@@ -31,6 +32,74 @@ def load_functions(path, names, scope):
 
 
 class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
+    def test_mqtt_message_callback_handles_ack_queue_limit_and_loop_failure(self):
+        source = ROOT / 'geodetic/agent_universal.py'
+        coroutines = []
+
+        async def process(*args):
+            return None
+
+        def create_command(*args):
+            coroutine = process(*args)
+            coroutines.append(coroutine)
+            return coroutine
+
+        class CompletedFuture:
+            def add_done_callback(self, callback):
+                callback(self)
+
+            def result(self):
+                return None
+
+        def schedule(coroutine, loop):
+            coroutine.close()
+            return CompletedFuture()
+
+        scope = {
+            'asyncio': SimpleNamespace(run_coroutine_threadsafe=schedule),
+            'json': json,
+            'logging': Mock(),
+            'threading': threading,
+            'mqtt_command_pending_lock': threading.Lock(),
+            'mqtt_command_pending_count': 0,
+            'mqtt_command_queue_drops': 0,
+            'MQTT_MAX_PENDING_COMMANDS': 1,
+            'process_command': create_command,
+        }
+        callback = load_agent({'_mqtt_message_callback'}, scope, source)['_mqtt_message_callback'](
+            object(), ['pi/devices/A/command'], 'pi/devices/A/control-ack'
+        )
+        failover = SimpleNamespace(record_ack=Mock())
+        userdata = {'agent': SimpleNamespace(control_plane_failover=failover), 'gnss_reader': object()}
+        client = object()
+
+        callback(client, userdata, SimpleNamespace(topic='pi/devices/A/control-ack', retain=False,
+                                                    payload=b'{"type":"control_plane_ack"}'))
+        failover.record_ack.assert_called_once_with('mqtt', {'type': 'control_plane_ack'}, retained=False)
+        callback(client, userdata, SimpleNamespace(topic='pi/devices/A/command', retain=True, payload=b'{}'))
+        self.assertEqual(scope['mqtt_command_pending_count'], 0)
+
+        scope['mqtt_command_pending_count'] = 1
+        callback(client, userdata, SimpleNamespace(topic='pi/devices/A/command', retain=False, payload=b'{}'))
+        self.assertEqual(scope['mqtt_command_queue_drops'], 1)
+        self.assertEqual(coroutines, [])
+
+        scope['mqtt_command_pending_count'] = 0
+        callback(client, userdata, SimpleNamespace(topic='pi/devices/A/command', retain=False, payload=b'{}'))
+        self.assertEqual(len(coroutines), 1)
+        self.assertEqual(scope['mqtt_command_pending_count'], 0)
+
+        def schedule_failure(coroutine, loop):
+            raise RuntimeError('event loop stopped')
+
+        scope['asyncio'].run_coroutine_threadsafe = schedule_failure
+        callback(client, userdata, SimpleNamespace(topic='pi/devices/A/command', retain=False, payload=b'{}'))
+        self.assertEqual(scope['mqtt_command_pending_count'], 0)
+        self.assertIsNone(coroutines[-1].cr_frame)
+
+        callback(client, userdata, SimpleNamespace(topic='pi/devices/A/command', retain=False, payload=b'{'))
+        scope['logging'].exception.assert_called()
+
     def test_geotek_status_retained_and_mismatched_topics_cannot_dispatch(self):
         path = ROOT / 'geodetic/geotek_daithanh_aitogy.py'
         dispatch = Mock()
