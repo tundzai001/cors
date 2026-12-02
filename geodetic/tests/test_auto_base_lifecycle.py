@@ -469,5 +469,71 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
         scope['dispatch_rtcm_data'].assert_not_called()
 
 
+class AutoBaseResultTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = load({'_build_auto_base_result'}, {
+            'Decimal': Decimal, 'ROUND_DOWN': ROUND_DOWN, 'math': math, 'time': time,
+        })
+
+    def datum(self, k0):
+        attrs = self.scope['RTCM_DATUM_PARAMETER_ATTRS']
+        return SimpleNamespace(
+            k0=k0, l0=math.radians(105), rtcm1021_update=True,
+            rtcm1023_update=False, projection_1025={'central_meridian_deg': 105},
+            **{attr: index for index, attr in enumerate(attrs.values())},
+        )
+
+    def result(self, chip_type, datum, *, transformed=True, enabled=True):
+        sample_result = {
+            'raw_coord': {'lat': '21.12', 'lon': '105.12', 'alt': '10.12'},
+            'lat': 21.12, 'lon': 105.12, 'alt': 10.12,
+            'coords': [(21.12, 105.12, 10.12), (21.13, 105.13, 10.13)],
+            'datum_snapshot': datum,
+        }
+        session = {
+            'host': 'caster.test', 'port': '2101', 'mountpoint': 'VRS',
+            'messages': {'1021': 1},
+        }
+        projection = ('rtcm1025', {'province_code': '01'}, '01', 'Hà Nội')
+        converted = (21.1234567899, 105.1234567899, 10.12349,
+                     transformed, 'applied' if transformed else 'disabled',
+                     {'north': 2300000, 'east': 580000, 'h': 25} if transformed else None)
+        return self.scope['_build_auto_base_result'](
+            session, sample_result, projection, converted, chip_type, enabled
+        )
+
+    def test_ublox_output_truncates_coordinates_and_reports_six_degree_zone(self):
+        result = self.result('Ublox', self.datum(0.9996))
+
+        self.assertEqual(result['averaged_coord'], {
+            'lat': '21.123456789', 'lon': '105.123456789', 'alt': '10.1234',
+        })
+        report = result['conversion_report']
+        self.assertEqual(report['source'], {
+            'host': 'caster.test', 'port': 2101, 'mountpoint': 'VRS',
+        })
+        self.assertEqual(report['zone_width_deg'], 6)
+        self.assertTrue(report['rtcm1025_used'])
+        self.assertFalse(report['receiver_write_completed'])
+        self.assertEqual(report['sample_count'], 2)
+        self.assertEqual(report['parameters']['dX'], 0)
+
+    def test_unicore_and_unknown_chip_keep_their_coordinate_precision(self):
+        unicore = self.result('Unicorecomm', self.datum(0.9999))
+        self.assertEqual(unicore['averaged_coord'], {
+            'lat': '21.1234567899', 'lon': '105.1234567899', 'alt': '10.12349',
+        })
+        self.assertEqual(unicore['conversion_report']['zone_width_deg'], 3)
+
+        unknown = self.result('Other', self.datum(0.9996), transformed=False, enabled=False)
+        report = unknown['conversion_report']
+        self.assertEqual(unknown['averaged_coord']['alt'], '10.12349')
+        self.assertFalse(unknown['transform_applied'])
+        self.assertFalse(report['transform_requested'])
+        self.assertIsNone(report['zone_width_deg'])
+        self.assertIsNone(report['projected_coord'])
+        self.assertEqual(report['output_reference'], 'receiver_reported')
+
+
 if __name__ == '__main__':
     unittest.main()

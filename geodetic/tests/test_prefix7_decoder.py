@@ -75,6 +75,58 @@ class Prefix7DecoderTests(unittest.TestCase):
         self.assertIsNone(rejected._target_sock)
         self.assertFalse(rejected.is_connected)
 
+    def test_relay_source_auth_sends_basic_auth_and_optional_gga(self):
+        worker = self.relay_worker()
+        worker.cfg['source_send_gga'] = True
+        worker.publish_status = Mock()
+        source = MagicMock()
+        settings = {
+            'source_host': 'source.test', 'source_user': 'source-user',
+            'source_pass': 'synthetic-source-secret',
+        }
+        with patch.object(relay, 'read_http_header', return_value=(relay.NTRIP_HTTP_SUCCESS, b'first-frame')):
+            leftover, gga, send_gga = worker._authenticate_source(source, settings)
+
+        request = source.sendall.call_args_list[0].args[0]
+        encoded = base64.b64encode(b'source-user:synthetic-source-secret')
+        self.assertIn(b'Authorization: Basic ' + encoded, request)
+        self.assertIn(b'GET /UPSTREAM HTTP/1.1', request)
+        self.assertEqual((leftover, send_gga), (b'first-frame', True))
+        self.assertEqual(source.sendall.call_args_list[1].args[0], gga.encode())
+        self.assertTrue(worker.source_connected)
+        worker.publish_status.assert_called_once()
+
+        rejected = self.relay_worker()
+        rejected_socket = MagicMock()
+        with patch.object(relay, 'read_http_header', return_value=(b'HTTP/1.0 401 Unauthorized', b'')):
+            with self.assertRaisesRegex(ConnectionError, 'Source rejected'):
+                rejected._authenticate_source(rejected_socket, settings)
+        self.assertFalse(rejected.source_connected)
+        self.assertEqual(rejected_socket.sendall.call_count, 1)
+
+    def test_relay_source_read_errors_set_disconnect_reason_and_inactive_target_closes(self):
+        worker = self.relay_worker()
+        source = MagicMock()
+        source.recv.side_effect = relay.socket.timeout('idle')
+        self.assertIsNone(worker._read_source_data(source))
+        source.recv.side_effect = OSError(10054, 'remote closed')
+        self.assertEqual(worker._read_source_data(source), b'')
+        self.assertEqual(worker._last_disconnect_reason, 'source_remote_close')
+        source.recv.side_effect = RuntimeError('decode failure')
+        self.assertEqual(worker._read_source_data(source), b'')
+        self.assertEqual(worker._last_disconnect_reason, 'source_data_error')
+
+        target = MagicMock()
+        worker.desired_active = False
+        worker._keep_target_connected = Mock(return_value=False)
+        worker._target_sock = target
+        worker.is_connected = True
+        self.assertIsNone(worker._disconnect_inactive_target(target))
+        target.shutdown.assert_called_once_with(relay.socket.SHUT_RDWR)
+        target.close.assert_called_once()
+        self.assertIsNone(worker._target_sock)
+        self.assertFalse(worker.is_connected)
+
     def test_relay_forwards_only_active_rtcm_and_resets_failed_target(self):
         worker = self.relay_worker()
         target = MagicMock()
@@ -159,6 +211,36 @@ class Prefix7DecoderTests(unittest.TestCase):
         with patch.object(relay.mqtt, 'Client', return_value=client), \
              patch.object(relay, '_load_control_command_ids', return_value={}):
             self.assertIsNone(relay.setup_mqtt({}))
+
+    def test_json_satellite_cache_refreshes_expired_angles(self):
+        decoder = relay.RTCMSignalDecoder()
+        decoder._azel_cache['S1'] = {}
+        self.assertIsNone(decoder._decode_json_satellite('S1', 'G', {}, 121000, 121.0, (1, 2, 3)))
+        self.assertIsNone(decoder._decode_json_satellite(
+            'S1', 'G', {'prn': 2, 'snr': 0}, 121000, 121.0, (1, 2, 3)
+        ))
+
+        decoder._satpos = Mock(return_value=(4, 5, 6))
+        decoder._satazel = Mock(return_value=(210.0, 40.0))
+        result = decoder._decode_json_satellite(
+            'S1', 'G', {'prn': 2, 'snr': 37}, 121000, 121.0, (1, 2, 3)
+        )
+        self.assertEqual((result['azimuth'], result['elevation']), (210.0, 40.0))
+        decoder._satpos.assert_called_once_with('G', 2, 121000)
+        decoder._satazel.assert_called_once_with((4, 5, 6), (1, 2, 3))
+        self.assertEqual(decoder._azel_cache['S1']['RTCM:G:2'], (121.0, 210.0, 40.0))
+
+        cached = decoder._decode_json_satellite(
+            'S1', 'G', {'prn': 2, 'snr': 38}, 122000, 122.0, (1, 2, 3)
+        )
+        self.assertEqual((cached['azimuth'], cached['elevation']), (210.0, 40.0))
+        decoder._satpos.assert_called_once()
+
+        expired = decoder._decode_json_satellite(
+            'S1', 'G', {'prn': 2, 'snr': 39}, 242000, 242.0, None
+        )
+        self.assertEqual((expired['azimuth'], expired['elevation']), (0.0, 0.0))
+        self.assertEqual(decoder._satpos.call_count, 1)
 
     def test_mobile_has_no_sleep_or_on_demand_state(self):
         worker = self.worker()
