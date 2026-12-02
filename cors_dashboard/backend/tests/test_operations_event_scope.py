@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 from app import main
 from app.map_routes import _public_map_item
-from app.operations_routes import _build_ops_alerts, _ops_events_query
+from app.operations_routes import _build_ops_alerts, _ops_events_query, get_ops_events
 
 
 class OperationsEventScopeTests(unittest.IsolatedAsyncioTestCase):
@@ -92,6 +92,40 @@ class OperationsEventScopeTests(unittest.IsolatedAsyncioTestCase):
 
         sql = str(db.execute.await_args.args[0].compile(compile_kwargs={'literal_binds': True}))
         self.assertIn('WHERE false', sql)
+
+    async def test_events_route_passes_coordinator_station_and_actor_scope(self):
+        db, auth_db = object(), object()
+        user = SimpleNamespace(role="coordinator", id=17)
+        visible_device = SimpleNamespace(serial="OWNED-1")
+        with patch("app.operations_routes._ops_visible_devices", AsyncMock(return_value=[visible_device])) as visible, \
+             patch("app.operations_routes._ops_events_query", AsyncMock(return_value=[])) as query:
+            result = await get_ops_events(
+                limit=25, severity="warning", device_serial="OTHER", q="probe",
+                db=db, auth_db=auth_db, current_user=user,
+            )
+
+        self.assertEqual(result, {"items": []})
+        visible.assert_awaited_once_with(db, auth_db, user)
+        query.assert_awaited_once_with(
+            db, limit=25, severity="warning", device_serial="OTHER", q="probe",
+            allowed_serials={"OWNED-1"}, actor_user_id=17,
+        )
+
+    async def test_events_route_leaves_scope_unrestricted_only_for_admin(self):
+        db, auth_db = object(), object()
+        user = SimpleNamespace(role="admin", id=1)
+        with patch("app.operations_routes._ops_visible_devices", AsyncMock(return_value=[])) as visible, \
+             patch("app.operations_routes._ops_events_query", AsyncMock(return_value=[])) as query:
+            await get_ops_events(
+                limit=50, severity=None, device_serial=None, q=None,
+                db=db, auth_db=auth_db, current_user=user,
+            )
+
+        visible.assert_awaited_once_with(db, auth_db, user)
+        query.assert_awaited_once_with(
+            db, limit=50, severity=None, device_serial=None, q=None,
+            allowed_serials=None, actor_user_id=None,
+        )
 
 
 if __name__ == '__main__':
