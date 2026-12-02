@@ -1,7 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('cors_dashboard/src/js/zalo-settings.js', 'utf8');
+const path = require('node:path');
+const sourcePath = path.resolve('cors_dashboard/src/js/zalo-settings.js');
+const source = fs.readFileSync(sourcePath, 'utf8');
 const table = {innerHTML:''};
 const state = {query:'', isAdmin:true, items:[
     {id:1, chat_id:'group-1', chat_type:'group', binding_type:'cors_public', is_active:true, station_scope_mode:'none'},
@@ -9,8 +11,16 @@ const state = {query:'', isAdmin:true, items:[
 ]};
 const scope = {state, document:{getElementById:()=>table}, fmtTime:()=>'', escapeHtml:value=>String(value || '')};
 vm.createContext(scope);
-vm.runInContext(source.slice(source.indexOf('    function bindingLabel'), source.indexOf('    function renderStats')), scope);
-vm.runInContext(source.slice(source.indexOf('    function renderBindings'), source.indexOf('    async function loadBindings')), scope);
+function runSection(startMarker, endMarker) {
+    const start = source.indexOf(startMarker);
+    const end = source.indexOf(endMarker, start);
+    vm.runInContext(source.slice(start, end), scope, {
+        filename: sourcePath,
+        lineOffset: source.slice(0, start).split('\n').length - 1,
+    });
+}
+runSection('    function bindingLabel', '    function renderBindings');
+runSection('    function renderBindings', '    async function loadBindings');
 scope.renderBindings();
 assert(table.innerHTML.includes('Dừng gửi'));
 assert(table.innerHTML.includes('Cho gửi'));
@@ -42,7 +52,7 @@ function field(id) {
 field('edit-binding-id').value = 1;
 field('edit-binding-type').value = 'cors_public';
 scope.document = {getElementById:field, querySelector:()=>({value:deliveryMode})};
-vm.runInContext(source.slice(source.indexOf('    function updateScopeEditor'), source.indexOf('    function openEditor')), scope);
+runSection('    function updateScopeEditor', '    function openEditor');
 scope.updateScopeEditor();
 assert.equal(field('cors-delivery-settings').classList.hidden, false);
 assert.equal(field('standard-scope-settings').classList.hidden, true);
@@ -59,7 +69,7 @@ console.log('PASS: public chat labels, per-chat pause/resume controls, admin-onl
 field('group-otp-type').value = 'cors_public';
 field('group-otp-scope').value = 'selected';
 scope.clearInterval = () => {};
-vm.runInContext(source.slice(source.indexOf('    function updateGroupOtpFields'), source.indexOf('    function startGroupOtpCountdown')), scope);
+    runSection('    function updateGroupOtpFields', '    function startGroupOtpCountdown');
 scope.updateGroupOtpFields();
 assert.equal(field('group-public-guide').classList.hidden, false);
 assert.equal(field('group-otp-action').classList.hidden, true);
@@ -67,7 +77,7 @@ assert.equal(field('group-otp-scope-field').classList.hidden, true);
 assert.equal(field('group-otp-result').classList.hidden, true);
 let otpRequests = 0;
 scope.apiJson = async () => { otpRequests++; };
-vm.runInContext(source.slice(source.indexOf('    async function generateGroupOtp'), source.indexOf('    // ═', source.indexOf('    async function generateGroupOtp'))), scope);
+    runSection('    async function generateGroupOtp', '    // ═');
 (async () => {
     await scope.generateGroupOtp();
     assert.equal(otpRequests, 0, 'Public CORS must never create a registration OTP');
@@ -93,7 +103,12 @@ vm.runInContext(source.slice(source.indexOf('    async function generateGroupOtp
                 web_check_interval_seconds:30, rtcm_check_interval_seconds:900};
         }};
     vm.createContext(controlScope);
-    vm.runInContext(source.slice(source.indexOf('    function syncCorsCheckControls'), source.indexOf('    async function loadSystemState')), controlScope);
+    const start = source.indexOf('    function corsCheckBadgeText');
+    const end = source.indexOf('    async function loadSystemState', start);
+    vm.runInContext(source.slice(start, end), controlScope, {
+        filename: sourcePath,
+        lineOffset: source.slice(0, start).split('\n').length - 1,
+    });
     await controlScope.updateCorsCheck();
     assert.equal(field('cors-check-toggle').checked, true);
     assert.equal(field('cors-check-toggle').disabled, false);
