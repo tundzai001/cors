@@ -11,7 +11,7 @@ from httpx import ASGITransport, AsyncClient
 from app.command_builder import build_base_survey_in_command
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
-from app import auth, device_command_routes
+from app import auth, device_command_routes, lifecycle
 from app.routers import devices
 from app import caster_routes, crud, main, models, schemas, station_runtime
 from app.zalo_bot_service import ZaloBotService
@@ -110,6 +110,140 @@ class SecurityReportRegressionTests(unittest.TestCase):
         self.assertEqual(decoded["serial"], "LP_001122334455")
 
 
+class ZaloAdminAuthorizationTests(unittest.IsolatedAsyncioTestCase):
+    def test_selected_zalo_scope_keeps_only_owned_stations_and_rovers(self):
+        devices = [
+            SimpleNamespace(serial="OWN", service_config={"mountpoint1": "OWN.MP"}),
+            SimpleNamespace(serial="OTHER", service_config={"mountpoint1": "OTHER.MP"}),
+        ]
+        rovers = [
+            SimpleNamespace(username="owned-by-base", base_serial="OWN", mountpoints="OUTSIDE"),
+            SimpleNamespace(username="owned-by-mountpoint", base_serial="OTHER", mountpoints="OUTSIDE, OWN.MP"),
+            SimpleNamespace(username="outside", base_serial="OTHER", mountpoints="OTHER.MP"),
+        ]
+
+        visible_devices, visible_rovers = lifecycle._zalo_visible_scope(
+            None,
+            {"station_scope_mode": "selected", "allowed_bases": ["OWN"]},
+            devices,
+            rovers,
+        )
+
+        self.assertEqual([item.serial for item in visible_devices], ["OWN"])
+        self.assertEqual([item.username for item in visible_rovers], ["owned-by-base", "owned-by-mountpoint"])
+
+    def test_zalo_scope_none_and_linked_actor_scope(self):
+        devices = [SimpleNamespace(serial="OWN", service_config={"mountpoint1": "OWN.MP"})]
+        rovers = [SimpleNamespace(username="own", base_serial="OWN", mountpoints="OWN.MP")]
+
+        self.assertEqual(
+            lifecycle._zalo_visible_scope(None, {"station_scope_mode": "none"}, devices, rovers),
+            ([], []),
+        )
+        self.assertEqual(
+            lifecycle._zalo_visible_scope(
+                SimpleNamespace(id=7),
+                {"station_scope_mode": "selected", "allowed_bases": []},
+                devices,
+                rovers,
+            ),
+            (devices, rovers),
+        )
+
+    def test_zalo_action_rechecks_permission_and_write_switch(self):
+        read_payload = {"permissions": [auth.Permission.VIEW_DEVICES]}
+        with patch.object(lifecycle.settings, "ZALO_ENABLE_WRITE_ACTIONS", False):
+            required, granted = lifecycle._zalo_validate_action_permissions("stations", read_payload)
+            self.assertEqual(required, auth.Permission.VIEW_DEVICES)
+            self.assertEqual(granted, {auth.Permission.VIEW_DEVICES})
+            with self.assertRaises(PermissionError):
+                lifecycle._zalo_validate_action_permissions(
+                    "station_delete", {"permissions": [auth.Permission.DELETE_DEVICE]}
+                )
+
+        with patch.object(lifecycle.settings, "ZALO_ENABLE_WRITE_ACTIONS", True):
+            with self.assertRaises(PermissionError):
+                lifecycle._zalo_validate_action_permissions("station_delete", {"permissions": []})
+            self.assertEqual(
+                lifecycle._zalo_validate_action_permissions(
+                    "station_delete", {"permissions": [auth.Permission.DELETE_DEVICE]}
+                )[0],
+                auth.Permission.DELETE_DEVICE,
+            )
+
+    async def test_zalo_admin_context_uses_fresh_user_permissions_and_bot_rover_grant(self):
+        actor = SimpleNamespace(id=7, role=auth.Role.COORDINATOR, is_active=True)
+        visible_devices = [SimpleNamespace(serial="OWN")]
+        visible_rovers = [SimpleNamespace(username="ROVER-1")]
+        auth_db = SimpleNamespace(get=AsyncMock(return_value=actor))
+
+        with patch.object(
+            lifecycle.auth,
+            "get_user_permissions",
+            return_value={auth.Permission.VIEW_DEVICES, auth.Permission.MANAGE_CASTER},
+        ), patch.object(
+            lifecycle,
+            "_ops_visible_devices",
+            AsyncMock(return_value=visible_devices),
+        ), patch.object(
+            lifecycle,
+            "_ops_visible_rovers",
+            AsyncMock(return_value=visible_rovers),
+        ):
+            context = await lifecycle._zalo_admin_context(
+                auth_db,
+                object(),
+                SimpleNamespace(role=auth.Role.ADMIN),
+                {"actor_user_id": 7},
+                auth.Permission.VIEW_DEVICES,
+                {auth.Permission.VIEW_DEVICES},
+            )
+
+        self.assertEqual(context.visible_devices, visible_devices)
+        self.assertEqual(context.visible_rovers, [])
+        self.assertFalse(context.can_view_rovers)
+
+    async def test_zalo_admin_context_rejects_inactive_or_revoked_actor_before_queries(self):
+        service_admin = SimpleNamespace(role=auth.Role.ADMIN)
+        with patch.object(lifecycle, "_ops_visible_devices", AsyncMock()) as visible_devices:
+            with self.assertRaises(PermissionError):
+                await lifecycle._zalo_admin_context(
+                    SimpleNamespace(get=AsyncMock(return_value=SimpleNamespace(is_active=False))),
+                    object(),
+                    service_admin,
+                    {"actor_user_id": 7},
+                    auth.Permission.VIEW_DEVICES,
+                    {auth.Permission.VIEW_DEVICES},
+                )
+            visible_devices.assert_not_awaited()
+
+        auth_db = SimpleNamespace(
+            get=AsyncMock(return_value=SimpleNamespace(is_active=True, role=auth.Role.VIEWER))
+        )
+        with patch.object(lifecycle.auth, "get_user_permissions", return_value=set()), \
+             patch.object(lifecycle, "_ops_visible_devices", AsyncMock()) as visible_devices:
+            with self.assertRaises(PermissionError):
+                await lifecycle._zalo_admin_context(
+                    auth_db,
+                    object(),
+                    service_admin,
+                    {"actor_user_id": 7},
+                    auth.Permission.VIEW_DEVICES,
+                    {auth.Permission.VIEW_DEVICES},
+                )
+            visible_devices.assert_not_awaited()
+
+    def test_zalo_smart_search_does_not_guess_tied_targets_or_expose_rovers(self):
+        first = SimpleNamespace(serial="BASE-1")
+        second = SimpleNamespace(serial="BASE-2")
+        self.assertIsNone(
+            lifecycle._zalo_smart_search_winner([(first, 10), (second, 10)], [])
+        )
+        message = lifecycle._zalo_smart_search_fallback("unknown", [], [], False)["message"]
+        self.assertIn("trạm", message)
+        self.assertNotIn("rover", message)
+
+
 class DeviceListScopeRegressionTests(unittest.IsolatedAsyncioTestCase):
     async def test_unfiltered_device_list_uses_current_user(self):
         coordinator = SimpleNamespace(id=7, username='coord', role=auth.Role.COORDINATOR)
@@ -162,6 +296,70 @@ class DeviceListScopeRegressionTests(unittest.IsolatedAsyncioTestCase):
         scoped_list.assert_awaited_once_with(7, db, auth_db, coordinator)
         viewer_list.assert_not_awaited()
         all_devices.assert_not_awaited()
+
+
+class AutoCorsConfigSecurityTests(unittest.TestCase):
+    def valid_config(self):
+        return {
+            "auto_cors": {
+                "ip": "caster.internal",
+                "port": 2101,
+                "user": "base-user",
+                "password": "preserved-secret",
+                "mountpoint": "BASE.MP",
+            }
+        }
+
+    def test_valid_config_preserves_credentials_and_adds_safe_projection_defaults(self):
+        result = devices._normalize_auto_cors_config(self.valid_config())
+
+        self.assertEqual(result["password"], "preserved-secret")
+        self.assertEqual(result["port"], 2101)
+        self.assertTrue(result["enable_itrf_vn2000_transform"])
+        self.assertNotIn("l0_deg", result)
+
+    def test_required_connection_fields_reject_missing_or_line_breaks(self):
+        for field, value in (("ip", "caster.internal\r\nmalicious"), ("user", "user\nnext"),
+                             ("password", "secret\rnext"), ("mountpoint", "BASE\nOTHER")):
+            with self.subTest(field=field):
+                payload = self.valid_config()
+                payload["auto_cors"][field] = value
+                with self.assertRaisesRegex(ValueError, "invalid line breaks"):
+                    devices._normalize_auto_cors_config(payload)
+
+        payload = self.valid_config()
+        payload["auto_cors"].pop("password")
+        with self.assertRaisesRegex(ValueError, "are required"):
+            devices._normalize_auto_cors_config(payload)
+
+    def test_port_projection_pair_and_boolean_are_validated(self):
+        for port in (0, 65536, "not-a-port", True):
+            with self.subTest(port=port):
+                payload = self.valid_config()
+                payload["auto_cors"]["port"] = port
+                with self.assertRaises(ValueError):
+                    devices._normalize_auto_cors_config(payload)
+
+        payload = self.valid_config()
+        payload["auto_cors"]["l0_deg"] = 106.0
+        with self.assertRaisesRegex(ValueError, "requires both"):
+            devices._normalize_auto_cors_config(payload)
+
+        payload = self.valid_config()
+        payload["auto_cors"]["enable_itrf_vn2000_transform"] = 1
+        with self.assertRaisesRegex(ValueError, "must be a boolean"):
+            devices._normalize_auto_cors_config(payload)
+
+    def test_manual_projection_rejects_nonfinite_and_out_of_range_values(self):
+        for key, value in (("l0_deg", float("inf")), ("l0_deg", 99.0),
+                           ("k0", 1.01), ("resE", float("nan")), ("resN", True)):
+            with self.subTest(key=key, value=value):
+                payload = self.valid_config()
+                payload["auto_cors"]["l0_deg"] = 106.0
+                payload["auto_cors"]["k0"] = 0.9996
+                payload["auto_cors"][key] = value
+                with self.assertRaisesRegex(ValueError, f"Invalid {key}"):
+                    devices._normalize_auto_cors_config(payload)
 
 
 class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):

@@ -31,8 +31,11 @@ VIEW_ONLY_STATION = "Trạm này chỉ được xem"
 
 
 def _auto_cors_port(raw_config: dict) -> int:
+    raw_port = raw_config.get("port")
+    if isinstance(raw_port, bool):
+        raise ValueError("Base port must be a valid number")
     try:
-        port = int(raw_config.get("port"))
+        port = int(raw_port)
     except (TypeError, ValueError):
         raise ValueError("Base port must be a valid number") from None
     if not 1 <= port <= 65535:
