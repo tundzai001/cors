@@ -1968,7 +1968,7 @@ window.openPublicMap = async function() {
 
             const popup = `<div style="color:#333;min-width:180px;font-family:sans-serif;">
                 <strong style="font-size:1.1em;display:block;margin-bottom:5px;">${escapeHtmlMain(st.name || st.serial || 'Station')}</strong>
-                <div class="mb-2"><span class="badge ${badgeClass}">${label}</span>${isVirtual ? '<span class="badge bg-info text-dark ms-1">VIRTUAL</span>' : ''}</div>
+                <div class="mb-2"><span class="badge ${badgeClass}">${escapeHtmlMain(label)}</span>${isVirtual ? '<span class="badge bg-info text-dark ms-1">VIRTUAL</span>' : ''}</div>
                 <div class="small text-muted">Lat: ${stLat.toFixed(6)} | Lon: ${stLon.toFixed(6)}</div>
             </div>`;
 

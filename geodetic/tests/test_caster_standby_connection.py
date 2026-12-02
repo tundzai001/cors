@@ -34,7 +34,8 @@ class CasterStandbyTests(unittest.TestCase):
         nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in helpers
                  or isinstance(n, ast.ClassDef) and n.name == 'NTRIPServerWorker']
         manager = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'AgentManager')
-        nodes.append(next(n for n in manager.body if isinstance(n, ast.FunctionDef) and n.name == 'set_rtcm_stream_active'))
+        nodes.extend(next(n for n in manager.body if isinstance(n, ast.FunctionDef) and n.name == name)
+                     for name in ('_set_explicit_server_stream', 'set_rtcm_stream_active'))
         class CasterSocket:
             def __init__(self):
                 self.sent = []
@@ -60,6 +61,7 @@ class CasterStandbyTests(unittest.TestCase):
         worker = scope['NTRIPServerWorker'](sid, cfg, Mock(), stats, Lock(), connected)
         agent = SimpleNamespace(config={'services': cfg}, save_config=Mock(), restart_services=Mock(),
                                 _normalize_mountpoint=lambda value: str(value or '').strip().lower())
+        agent._set_explicit_server_stream = scope['_set_explicit_server_stream'].__get__(agent)
         worker.start()
         try:
             wait_for(lambda: connected.get(f'server{sid}') is True)
@@ -88,7 +90,8 @@ class CasterStandbyTests(unittest.TestCase):
     def test_lte_sleep_keeps_target_enabled_but_blocks_rtcm(self):
         tree = ast.parse((ROOT / 'geotek_daithanh_aitogy.py').read_text())
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MqttSourceWorker')
-        names = {'_server_target_config', '_server_target_enabled', '_server_target_can_push', 'set_stream_active'}
+        names = {'_matching_stream_servers', '_server_target_config', '_server_target_enabled', '_server_target_can_push',
+                 '_apply_stream_runtime', '_reset_paused_stream_stats', 'set_stream_active'}
         nodes = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in names]
         runtime = {}
         scope = {'status_mgr': SimpleNamespace(get_runtime_config=lambda serial: dict(runtime),
