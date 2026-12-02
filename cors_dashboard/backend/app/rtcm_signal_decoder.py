@@ -293,7 +293,7 @@ class RTCMSignalDecoder:
         e2 = f * (2 - f)
         r = math.sqrt(x**2 + y**2)
         if r < 1e-12:
-            return 0.0, math.pi/2 if z > 0 else -math.pi/2, z - a*(1-f)
+            return math.copysign(math.pi / 2, z), 0.0, abs(z) - a * (1 - f)
         v = a
         lat = math.atan2(z, r * (1 - e2))
         for _ in range(10):
