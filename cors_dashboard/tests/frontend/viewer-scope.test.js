@@ -90,3 +90,116 @@ test('assignment changes reload only the affected viewer', () => {
     ui.message({ type: 'user_assignment_updated', data: { user_id: 20 } });
     assert.equal(ui.reloads, 1);
 });
+
+test('unsynced station updates retain desired configuration and normalize offline state', () => {
+    const ui = app();
+    ui.window.globalState.currentView = 'homepage';
+    ui.window.globalState.devices = [{
+        serial: 'OWN', name: 'Owned station', status: 'online', detected_chip_type: 'Unicorecomm',
+        base_config: { coords: { lat: 20, lon: 106 } },
+        service_config: { serverhost1: 'caster.test', password1: 'synthetic-secret' },
+        is_provisioned: true, bps: 80, ntrip_connected: true,
+        ntrip_status: { server1: { connected: true, bps: 80 } },
+    }];
+
+    ui.context.updateGlobalDevices({
+        serial: 'OWN', status: 'offline', status_revision: 1, server_received_at: 50,
+        is_synced: false, service_config: { serverhost1: 'partial.test' },
+    });
+
+    const station = ui.window.globalState.devices[0];
+    assert.equal(station.offline_since, 50);
+    assert.equal(station.detected_chip_type, 'Unicorecomm');
+    assert.equal(station.name, 'Owned station');
+    assert.deepEqual(station.base_config, { coords: { lat: 20, lon: 106 } });
+    assert.deepEqual(station.service_config, {
+        serverhost1: 'caster.test', password1: 'synthetic-secret',
+    });
+    assert.equal(station.is_provisioned, true);
+    assert.equal(station.bps, 0);
+    assert.equal(station.ntrip_connected, false);
+});
+
+test('status batching rejects older packets but accepts a newer receipt after revision reset', () => {
+    const ui = app();
+    ui.window.globalState.currentView = 'homepage';
+    ui.window.globalState.devices = [{ serial: 'OWN', status: 'online' }];
+
+    ui.context.enqueueStatusUpdate({ serial: 'OWN', status: 'rebooting', status_revision: 9, server_received_at: 100 });
+    ui.context.flushPendingStatusUpdates();
+    ui.context.enqueueStatusUpdate({ serial: 'OWN', status: 'online', status_revision: 8, server_received_at: 99 });
+    ui.context.flushPendingStatusUpdates();
+    assert.equal(ui.window.globalState.devices[0].status, 'rebooting');
+
+    ui.context.enqueueStatusUpdate({ serial: 'OWN', status: 'online', status_revision: 1, server_received_at: 101 });
+    ui.context.flushPendingStatusUpdates();
+    assert.equal(ui.window.globalState.devices[0].status, 'online');
+});
+
+test('NTRIP telemetry clamps invalid values and overlays live stream state', () => {
+    const ui = app();
+    const station = {
+        ntrip_stats: { server1_bps: '12', server2_bps: -4, rtcm_input_bps: 'invalid' },
+        ntrip_status: { server1: { connected: false }, server2: false },
+        ntrip_stream_state: { server1: { enabled: true, mountpoint: 'OWN.MP' }, server2: { on_demand: true } },
+    };
+    ui.context.normalizeDeviceNtripStatus(station, null);
+    assert.equal(station.bps, 12);
+    assert.equal(station.rtcm_input_bps, 0);
+    assert.equal(station.ntrip_connected, true);
+    assert.equal(station.ntrip_status.server1.connected, true);
+    assert.equal(station.ntrip_status.server1.enabled, true);
+    assert.equal(station.ntrip_status.server1.mountpoint, 'OWN.MP');
+    assert.equal(station.ntrip_status.server2.bps, 0);
+    assert.equal(station.ntrip_status.server2.on_demand, true);
+
+    const retained = { status: 'online' };
+    ui.context.normalizeDeviceNtripStatus(retained, {
+        ntrip_status: { server1: { connected: true, bps: 20 } }, bps: 20, ntrip_connected: true,
+    });
+    assert.equal(retained.bps, 20);
+    assert.equal(retained.ntrip_connected, true);
+
+    const offline = { status: 'offline', bps: 99, ntrip_connected: true };
+    ui.context.normalizeDeviceNtripStatus(offline, null);
+    assert.equal(offline.bps, 0);
+    assert.equal(offline.ntrip_connected, false);
+    assert.equal(offline.ntrip_status.server2.connected, false);
+});
+
+test('satellite updates retain known position when RTCM only reports signal strength', () => {
+    const ui = app();
+    ui.window.globalState.currentView = 'homepage';
+    ui.context.handleNmeaUpdateMessage({ type: 'GSV', satellites: [
+        { id: 'GPS:1', prn: 1, azimuth: 82, elevation: 36, snr: 40 },
+    ] });
+    ui.context.handleRtcmSignalUpdate('OWN', {
+        packets: { s1: 5 },
+        satellites: [{ id: 'GPS:1', prn: 1, azimuth: 0, elevation: 0, snr: 48 }],
+    });
+    ui.context.updateTrackedSatellites([1]);
+
+    const satellite = ui.window.getCurrentNmeaData().satellites['GPS:1'];
+    assert.equal(satellite.azimuth, 82);
+    assert.equal(satellite.elevation, 36);
+    assert.equal(satellite.snr, 48);
+    assert.equal(satellite.telemetry_source, 'rtcm');
+    assert.equal(satellite.isTracking, true);
+    assert.deepEqual(ui.window.getCurrentNmeaData().rtcm.packets, { s1: 5 });
+});
+
+test('station filtering is cached by state version and sorts names naturally', () => {
+    const ui = app();
+    ui.window.globalState.devices = [
+        { serial: 'S10', name: 'PT 10' }, { serial: 'S2', name: 'PT 2' }, { serial: 'S1', name: 'Alpha' },
+    ];
+    ui.window.globalState.searchTerm = 'pt';
+    ui.window.globalState.stateVersion = 3;
+
+    const filtered = ui.context.getFilteredDevices();
+    assert.deepEqual(Array.from(filtered, item => item.name), ['PT 2', 'PT 10']);
+    assert.equal(ui.context.getFilteredDevices(), filtered);
+    ui.window.globalState.searchTerm = 'alpha';
+    ui.window.globalState.stateVersion++;
+    assert.deepEqual(Array.from(ui.context.getFilteredDevices(), item => item.name), ['Alpha']);
+});
