@@ -46,6 +46,25 @@ class RtcmJsonSkyviewTests(unittest.TestCase):
             self.assertNotIn('A', cache)
             self.assertIn('B', cache)
 
+    def test_decoder_enforces_production_serial_state_limit(self):
+        decoder = RTCMSignalDecoder()
+        limit = decoder_module.MAX_SERIAL_STATES
+        for index in range(limit + 1):
+            serial = f'BASE-{index}'
+            self.assertEqual(decoder._touch_serial(serial), serial)
+            decoder._buffers[serial] = b'data'
+            decoder._base_positions[serial] = (1.0, 2.0, 3.0)
+            decoder._ephemeris_data[serial] = {'G01': {}}
+            decoder._azel_cache[serial] = {'G01': (0.0, 0.0, 0.0)}
+
+        caches = (decoder._buffers, decoder._base_positions,
+                  decoder._ephemeris_data, decoder._azel_cache)
+        self.assertEqual(len(decoder._serial_lru), limit)
+        for cache in caches:
+            self.assertEqual(len(cache), limit)
+            self.assertNotIn('BASE-0', cache)
+            self.assertIn(f'BASE-{limit}', cache)
+
     def test_decoder_bounds_packets_and_satellites_per_call(self):
         header_and_payload = b'\xd3\x00\x02\xfa\x00'
         frame = header_and_payload + crc24q(header_and_payload).to_bytes(3, 'big')
