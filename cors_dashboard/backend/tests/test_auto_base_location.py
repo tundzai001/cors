@@ -52,10 +52,12 @@ class AutoBaseConfigTests(unittest.TestCase):
         import ast
         import math
         from pathlib import Path
+        from app.routers.devices import _add_auto_cors_projection, _auto_cors_port
         path = Path(__file__).resolve().parents[1] / 'app/routers/devices.py'
         node = next(n for n in ast.parse(path.read_text()).body
                     if isinstance(n, ast.FunctionDef) and n.name == '_normalize_auto_cors_config')
-        scope = {'math': math}
+        scope = {'math': math, '_auto_cors_port': _auto_cors_port,
+                 '_add_auto_cors_projection': _add_auto_cors_projection}
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
         normalize = scope['_normalize_auto_cors_config']
         connection = dict(ip='any-caster.example', port=2101, user='user', password='pass', mountpoint='M3')

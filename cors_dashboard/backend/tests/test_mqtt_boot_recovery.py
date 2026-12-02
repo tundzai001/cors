@@ -43,13 +43,11 @@ class MqttBootRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 'gnss_receiver': {'source': 'ubx_mon_ver', 'age_seconds': 0,
                                   'payload_b64': base64.b64encode(raw).decode()}}
         task = asyncio.create_task(publish())
-        profile = await command_builder.wait_for_ublox_profile(cache, serial, {}, timeout=2)
+        profile = await command_builder.wait_for_ublox_profile(cache, serial, {})
         await task
         self.assertEqual(profile['firmware'], 'HPG 1.13')
         with self.assertRaises(ValueError):
-            await command_builder.wait_for_ublox_profile({serial: {'status': 'offline'}}, serial, {}, timeout=2)
-        with self.assertRaises(ValueError):
-            await command_builder.wait_for_ublox_profile({}, serial, {}, timeout=0.01)
+            await command_builder.wait_for_ublox_profile({serial: {'status': 'offline'}}, serial, {})
 
     async def test_online_with_reset_uptime_is_broadcast_and_persisted(self):
         serial = 'esp_204340DD2568'

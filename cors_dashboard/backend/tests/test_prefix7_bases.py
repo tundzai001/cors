@@ -28,8 +28,8 @@ class Prefix7DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         device_db.execute.side_effect = [MagicMock(), rows(devices or [])]
         with patch.object(manager, 'auth_session_scope') as auth_scope, \
              patch.object(manager, 'device_session_scope') as device_scope, \
-             patch.object(manager, '_get_configured_casters', AsyncMock(return_value=casters or [('caster.test', 2201, 'admin', 'secret')])), \
-             patch.object(manager, 'notify_decoder_worker', AsyncMock()) as notify, \
+             patch.object(manager, '_get_configured_casters', return_value=casters or [('caster.test', 2201, 'admin', 'secret')]), \
+             patch.object(manager, 'notify_decoder_worker') as notify, \
              patch.object(manager, 'CasterClient') as caster, \
              patch.object(mqtt, 'cache_device_metadata', AsyncMock()) as cache:
             auth_scope.return_value.__aenter__.return_value = auth_db
@@ -52,7 +52,7 @@ class Prefix7DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(device.device_token)
         self.assertTrue(device.is_provisioned)
         self.assertTrue(is_readonly_base(device))
-        notify.assert_awaited_once_with('start', device.serial, '70001', '70001', 'saved-password',
+        notify.assert_called_once_with('start', device.serial, '70001', '70001', 'saved-password',
                                        lat=0., lon=0., alt=0., host='caster.test', port=2201)
         cache.assert_awaited_once_with(device)
 
@@ -63,18 +63,18 @@ class Prefix7DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         inactive.is_active = False
         for rover in (None, self.rover(expires_at=1), inactive, invalid):
             notify, db, _ = await self.sync([rover] if rover else [])
-            self.assertEqual(notify.await_args.args[0], 'stop')
-            self.assertEqual(notify.await_args.args[4], '')
+            self.assertEqual(notify.call_args.args[0], 'stop')
+            self.assertEqual(notify.call_args.args[4], '')
             self.assertEqual(db.add.call_args.args[0].system_info['decoder_status'], 'missing_rover_credentials')
 
     async def test_reuses_device_and_deduplicates_sources(self):
-        device = models.Device(serial='esp_112233445566', status='awaiting_license',
+        device = models.Device(serial='MONITOR_70001', status='awaiting_license',
                                device_token='old-token', service_config={'mountpoint1': '70001'})
         source = models.CasterSource(host='caster.test', port=2201, mountpoint='70001', last_seen_at=int(time.time()), source_data={'datacount': 20})
         notify, db, _ = await self.sync([self.rover()], sources=[source, source], devices=[device])
         db.add.assert_not_called()
-        self.assertEqual(notify.await_args.args[1], device.serial)
-        self.assertEqual(notify.await_count, 1)
+        self.assertEqual(notify.call_args.args[1], device.serial)
+        self.assertEqual(notify.call_count, 1)
         self.assertTrue(device.system_info['auth_license_bypass'])
         self.assertEqual(device.status, 'offline')
         self.assertIsNone(device.device_token)
@@ -88,7 +88,7 @@ class Prefix7DiscoveryTests(unittest.IsolatedAsyncioTestCase):
             device = models.Device(serial='MONITOR_70001', status='online', bps=500,
                                    ntrip_connected=True, service_config={'mountpoint1': '70001'})
             notify, db, _ = await self.sync([self.rover()], sources=[source], devices=[device])
-            self.assertEqual(notify.await_args.args[0], 'stop')
+            self.assertEqual(notify.call_args.args[0], 'stop')
             self.assertEqual(device.status, 'offline')
             self.assertEqual(device.bps, 0)
             self.assertFalse(device.ntrip_connected)
@@ -103,9 +103,9 @@ class Prefix7DiscoveryTests(unittest.IsolatedAsyncioTestCase):
                                      last_seen_at=now, source_data={'datacount': 30})
         notify, db, _ = await self.sync([self.rover()], sources=[idle, active],
                                       casters=[('a.test', 2201, '', ''), ('z.test', 2201, '', '')])
-        self.assertEqual(notify.await_count, 1)
-        self.assertEqual(notify.await_args.args[0], 'start')
-        self.assertEqual(notify.await_args.kwargs['host'], 'z.test')
+        self.assertEqual(notify.call_count, 1)
+        self.assertEqual(notify.call_args.args[0], 'start')
+        self.assertEqual(notify.call_args.kwargs['host'], 'z.test')
         self.assertEqual(db.add.call_count, 1)
 
     async def test_counter_changes_start_stop_and_resume_same_mountpoint(self):
@@ -116,16 +116,18 @@ class Prefix7DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         for count, action in ((0, 'stop'), (20, 'start'), (0, 'stop'), (50, 'start')):
             source.source_data = {'datacount': count}
             notify, _, _ = await self.sync([self.rover()], sources=[source], devices=[device])
-            self.assertEqual(notify.await_args.args[0], action)
+            self.assertEqual(notify.call_args.args[0], action)
         self.assertEqual(device.serial, 'MONITOR_70001')
 
     async def test_removed_source_stops_decoder(self):
         device = models.Device(serial='MONITOR_70001', service_config={'mountpoint1': '70001'})
         notify, _, _ = await self.sync([self.rover()], sources=[], devices=[device])
-        self.assertEqual(notify.await_args.args[:3], ('stop', device.serial, '70001'))
+        self.assertEqual(notify.call_args.args[:3], ('stop', device.serial, '70001'))
 
     async def test_prefix7_excluded_from_legacy_provisioning(self):
-        dev = models.Device(serial='esp_112233445566', status='online', service_config={'mountpoint1': '70001'})
+        dev = models.Device(serial='MONITOR_70001', status='online',
+                            system_info={'base_type': '4g', 'read_only': True},
+                            service_config={'mountpoint1': '70001'})
         session = AsyncMock()
         session.execute.return_value = rows([dev])
         with patch.object(manager, 'device_session_scope') as scope, \

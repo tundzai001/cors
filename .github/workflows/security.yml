@@ -106,6 +106,7 @@ jobs:
             tests.test_public_seo tests.test_rover_password_visibility tests.test_rtcm_json_skyview tests.test_rtcm_stream_state tests.test_satellites \
             tests.test_security_fingerprint_limits tests.test_security_observability tests.test_security_report_regressions tests.test_seo \
             tests.test_service_password_preservation tests.test_session_control tests.test_station_host_lock tests.test_station_name_preservation tests.test_station_scope tests.test_status_reconciler tests.test_token_onboarding tests.test_visitor_connection_limits \
+            tests.test_auto_base_location tests.test_caster_restore tests.test_esp_base_manager tests.test_mqtt_boot_recovery tests.test_prefix7_bases tests.test_rover_form_and_expiry \
             tests.test_zalo_cors_report tests.test_zalo_intent_matching tests.test_zalo_public_cors tests.test_zalo_routes_wiring tests.test_zalo_two_bots
           python -m coverage xml -o coverage.xml
       - name: Run agent regression tests with coverage

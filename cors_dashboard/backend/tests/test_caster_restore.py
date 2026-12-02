@@ -36,7 +36,7 @@ class RoverRestoreTests(unittest.IsolatedAsyncioTestCase):
              patch('app.crud.update_rover_account', AsyncMock(return_value=rover)) as update, \
              patch('app.routers.devices.validate_caster_hosts', side_effect=lambda hosts: hosts), \
              patch('app.routers.devices.redis_client.get_all_caster_cache', AsyncMock(return_value={})), \
-             patch('app.caster_client.CasterClient', return_value=caster):
+             patch('app.routers.devices.CasterClient', return_value=caster):
             await update_rover(7, schemas.RoverUpdate(), db, AsyncMock(), admin)
             payload = caster.create_user.await_args.kwargs
             self.assertEqual(payload['password'], 'saved-secret')
