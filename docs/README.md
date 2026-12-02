@@ -28,8 +28,6 @@ owners. Start with the system overview in the [repository README](../README.md).
 - [Dependency security and CI](dependency-security.md)
 - [Device-token migration](device-token-rotation.md)
 - [MQTT credential migration](mqtt-credential-migration.md)
-- [Security scan findings](../reports/security-scan/report.md)
-- [Security remediation status](security-scan-progress.md)
 
 ## ESP32 deployment guides
 

@@ -81,7 +81,7 @@ flowchart LR
 └── tools/diagnostics/    # Công cụ phân tích RTCM/MQTT độc lập
 ```
 
-Tài liệu production: [mục lục hướng dẫn vận hành](docs/README.md), [đồng bộ trạng thái Caster qua HTTP](docs/caster-status-sync.md), [chuyển token thiết bị](docs/device-token-rotation.md), [chuyển credential MQTT](docs/mqtt-credential-migration.md), [security scan](reports/security-scan/report.md) và [tiến độ xử lý](docs/security-scan-progress.md).
+Tài liệu production: [mục lục hướng dẫn vận hành](docs/README.md), [đồng bộ trạng thái Caster qua HTTP](docs/caster-status-sync.md), [chuyển token thiết bị](docs/device-token-rotation.md) và [chuyển credential MQTT](docs/mqtt-credential-migration.md).
 
 <p align="center">
   <a href="https://base.aitogy.com/">🌐 Mở website</a> &nbsp;·&nbsp;
