@@ -285,6 +285,7 @@ CONFIG_PATH = os.path.join(BASE_DIR, "agent_config.json")
 LICENSE_PATH = os.path.join(BASE_DIR, "license.key")
 PENDING_LICENSE_PATH = LICENSE_PATH + '.pending'
 COMMAND_REPLAY_CACHE_PATH = os.path.join(BASE_DIR, "command_replay_cache.json")
+COMMAND_REPLAY_CACHE_READY_PATH = COMMAND_REPLAY_CACHE_PATH + ".ready"
 LOCK_FILE_PATH = os.path.join(BASE_DIR, "agent.lock")
 REMOTE_LOCK_PATH = os.path.join(BASE_DIR, "remote.lock") 
 
@@ -380,27 +381,69 @@ def _decode_seen_command_entry(entry, now):
     return (command_id, expiry) if expiry >= now else None
 
 
+def _ensure_command_replay_ready_marker():
+    directory = os.path.dirname(os.path.abspath(COMMAND_REPLAY_CACHE_READY_PATH))
+    try:
+        fd = os.open(
+            COMMAND_REPLAY_CACHE_READY_PATH,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+            0o600,
+        )
+    except FileExistsError:
+        return
+    try:
+        os.write(fd, b"ready")
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    directory_fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
+
+
+command_replay_cache_healthy = True
+
+
 def _load_seen_command_ids():
+    global command_replay_cache_healthy
+    ready_marker_exists = os.path.exists(COMMAND_REPLAY_CACHE_READY_PATH)
     try:
         with open(COMMAND_REPLAY_CACHE_PATH, "r", encoding="utf-8") as cache_file:
             entries = json.load(cache_file)
     except FileNotFoundError:
+        if ready_marker_exists:
+            command_replay_cache_healthy = False
+            logging.error("Command replay cache is missing after prior initialization; MQTT commands are disabled")
         return OrderedDict()
     except (OSError, ValueError):
-        logging.warning("Command replay cache could not be read; starting with an empty cache")
+        command_replay_cache_healthy = False
+        logging.error("Command replay cache could not be read; MQTT commands are disabled")
+        return OrderedDict()
+
+    if not isinstance(entries, list):
+        command_replay_cache_healthy = False
+        logging.error("Command replay cache has an invalid format; MQTT commands are disabled")
         return OrderedDict()
 
     now = int(time.time())
     loaded = OrderedDict()
-    if isinstance(entries, list):
-        for entry in entries[-2048:]:
-            decoded = _decode_seen_command_entry(entry, now)
-            if decoded is not None:
-                loaded[decoded[0]] = decoded[1]
+    for entry in entries[-2048:]:
+        decoded = _decode_seen_command_entry(entry, now)
+        if decoded is not None:
+            loaded[decoded[0]] = decoded[1]
+    if not ready_marker_exists:
+        try:
+            _ensure_command_replay_ready_marker()
+        except OSError as error:
+            command_replay_cache_healthy = False
+            logging.error("Command replay cache readiness could not be persisted (%s)", type(error).__name__)
     return loaded
 
 
 def _persist_seen_command_ids():
+    _ensure_command_replay_ready_marker()
     payload = json.dumps(list(seen_command_ids.items()), separators=(",", ":"))
     directory = os.path.dirname(COMMAND_REPLAY_CACHE_PATH)
     fd, temporary_path = tempfile.mkstemp(prefix=".command-replay-", dir=directory)
@@ -410,6 +453,11 @@ def _persist_seen_command_ids():
             cache_file.flush()
             os.fsync(cache_file.fileno())
         os.replace(temporary_path, COMMAND_REPLAY_CACHE_PATH)
+        directory_fd = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     finally:
         if os.path.exists(temporary_path):
             os.unlink(temporary_path)
@@ -6831,7 +6879,12 @@ async def _extract_command_payload(data, source, agent, mqtt_client):
 
 
 async def _accept_command_envelope(command, source, command_id, data, agent, mqtt_client):
+    global command_replay_cache_healthy
     now = int(time.time())
+    if not command_replay_cache_healthy:
+        _record_command_result(command, source, "rejected", "command replay cache unavailable", command_id or None)
+        await send_status(agent, mqtt_client)
+        return False
     try:
         issued_at = int(data.get("issued_at"))
         expires_at = int(data.get("expires_at"))
@@ -6860,6 +6913,7 @@ async def _accept_command_envelope(command, source, command_id, data, agent, mqt
     try:
         await asyncio.to_thread(_persist_seen_command_ids)
     except OSError as error:
+        command_replay_cache_healthy = False
         logging.warning("Command replay cache could not be persisted (%s)", type(error).__name__)
         return False
     return True

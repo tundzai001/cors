@@ -74,14 +74,12 @@ flowchart LR
 │   ├── README.md         # Mục lục tài liệu production
 │   └── assets/           # Ảnh dùng trong tài liệu
 ├── reports/
-│   ├── geodetic/         # Log vận hành đã lưu
-│   ├── pdf/              # Báo cáo tổng hợp
-│   └── security-scan/    # Kết quả rà soát bảo mật
+│   └── geodetic/         # Log chẩn đoán đã lưu
 ├── scripts/              # Build assets và self-check
 └── tools/diagnostics/    # Công cụ phân tích RTCM/MQTT độc lập
 ```
 
-Tài liệu production: [mục lục hướng dẫn vận hành](docs/README.md), [đồng bộ trạng thái Caster qua HTTP](docs/caster-status-sync.md), [chuyển token thiết bị](docs/device-token-rotation.md) và [chuyển credential MQTT](docs/mqtt-credential-migration.md).
+Tài liệu production: [mục lục hướng dẫn vận hành](docs/README.md), [đồng bộ trạng thái Caster qua HTTP](docs/caster-status-sync.md), [tương thích và rollout agent/backend](geodetic/PROTOCOL_COMPATIBILITY.md), [chuyển token thiết bị](docs/device-token-rotation.md) và [chuyển credential MQTT](docs/mqtt-credential-migration.md).
 
 <p align="center">
   <a href="https://base.aitogy.com/">🌐 Mở website</a> &nbsp;·&nbsp;
