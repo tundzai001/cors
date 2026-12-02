@@ -17,9 +17,10 @@ import struct
 import subprocess
 import threading
 import time
+from typing import Any, NamedTuple
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock
 from agent_test_support import load_agent
 
 SOURCE = Path(__file__).resolve().parents[1] / 'agent_universal.py'
@@ -28,13 +29,14 @@ NAMES = {'_ubx_security_payload', '_ubx_cfg_values', '_ubx_tmode_fields', '_read
          'refresh_receiver_base_status', 'receiver_base_system_info', '_crc24q',
          'is_valid_rtcm3_packet', '_ubx_navigation_quality', 'refresh_receiver_quality',
          'receiver_quality_status', '_ubx_dop', '_ubx_satellite_payload', '_ubx_rf_payload', '_unicore_rf_log', '_ubx_version_payload', '_refresh_ubx_receiver_info',
-         'GnssRfMonitor', '_rf_monitor_age', '_rf_monitor_decode', '_update_automatic_rf_monitor'}
+         'GnssRfMonitor', '_rf_monitor_age', '_rf_monitor_decode', '_update_automatic_rf_monitor', '_probe_unicore',
+         'RTCMSignalDecoder'}
 
 
 def load():
     scope = dict(asyncio=asyncio, threading=threading, Queue=Queue, Empty=Empty, Full=Full,
                  time=time, logging=logging, math=math, struct=struct, re=re, copy=copy, base64=base64, statistics=statistics, sqlite3=sqlite3, deque=deque,
-                 dataclass=dataclass,
+                 dataclass=dataclass, serial=SimpleNamespace(), Any=Any, NamedTuple=NamedTuple,
                  PARSER_DEBUG_ENABLED=False, PARSER_DEBUG_INTERVAL_SECONDS=30,
                  dispatch_rtcm_data=Mock(), dispatch_nmea_data=Mock())
     load_agent(NAMES, scope, SOURCE)
@@ -63,6 +65,91 @@ class ReadbackTests(unittest.IsolatedAsyncioTestCase):
         self.mode = bytes.fromhex('0000010000000000000000000000000000000000000000007800000050C300000000000000000000')
         self.svin = bytes.fromhex('00000000605BDE1AEB0B0000C77A58F644EE25227C46970D1627F0004DC30000A20B000001000000')
         self.pack = self.s['_ubx_packet']
+
+    def test_nmea_parser_accepts_important_sentence_and_rejects_bad_inputs(self):
+        self.s['is_valid_nmea_checksum'] = lambda sentence: True
+        self.s['dispatch_nmea_data'].reset_mock()
+        sentence = bytearray(b'$GPGGA,123*00\r\n')
+
+        remaining = self.reader._parse_nmea_sentence(sentence, len(sentence))
+
+        self.assertEqual(remaining, b'')
+        self.s['dispatch_nmea_data'].assert_called_once_with(bytes(sentence))
+        self.assertEqual(self.reader.nmea_valid_packets, 1)
+        self.assertEqual(self.reader.bytes_read, len(sentence))
+
+        unimportant = bytearray(b'$GPRMC,123*00\r\n')
+        self.assertEqual(self.reader._parse_nmea_sentence(unimportant, len(unimportant)), b'')
+        self.assertEqual(self.reader.nmea_unimportant_skipped, 1)
+
+        self.s['is_valid_nmea_checksum'] = lambda sentence: False
+        invalid = bytearray(b'$GPGGA,123*00\r\n')
+        self.assertEqual(self.reader._parse_nmea_sentence(invalid, len(invalid)), invalid)
+        self.assertEqual(self.reader.nmea_invalid_checksum, 1)
+
+        self.s['is_valid_nmea_checksum'] = lambda sentence: True
+        self.s['dispatch_nmea_data'].side_effect = RuntimeError('test dispatch failure')
+        dispatch_error = bytearray(b'$GPGGA,456*00\r\n')
+        self.reader._parse_nmea_sentence(dispatch_error, len(dispatch_error))
+        self.assertEqual(self.reader.parse_errors, 2)
+        self.s['dispatch_nmea_data'].side_effect = None
+
+    def test_nmea_incomplete_buffers_wait_trim_and_reject_invalid_prefix(self):
+        waiting = bytearray(b'$GPGGA')
+        self.assertIsNone(self.reader._parse_incomplete_nmea(waiting))
+        self.assertEqual(self.reader.nmea_incomplete_waits, 1)
+
+        oversized = bytearray(b'$GPGGA' + b'x' * 510 + b'$tail')
+        trimmed = self.reader._parse_incomplete_nmea(oversized)
+        self.assertEqual(trimmed, b'$tail')
+        self.assertEqual(self.reader.parse_errors, 1)
+
+        invalid = bytearray(b'notnmea')
+        self.assertEqual(self.reader._parse_incomplete_nmea(invalid), bytearray(b'otnmea'))
+        self.assertEqual(self.reader.parse_errors, 1)
+        self.assertIsNone(self.reader._parse_incomplete_nmea(bytearray(b'$')))
+        self.assertEqual(self.reader.nmea_incomplete_waits, 2)
+
+    def test_unicore_probe_retries_commands_and_returns_matching_receiver(self):
+        serial_client = MagicMock()
+        serial_factory = Mock(return_value=serial_client)
+        self.s['serial'].Serial = serial_factory
+        self.s['_wait_for_serial_response'] = Mock(side_effect=[b'', b'UM982 firmware 1.2'])
+        self.s['_remember_baud_hint'] = Mock()
+
+        detection = self.s['_probe_unicore']('COM7', 115200)
+
+        self.assertEqual(detection, {'port': 'COM7', 'type': 'Unicorecomm', 'baud': 115200})
+        self.assertEqual(serial_factory.call_count, 2)
+        self.s['_remember_baud_hint'].assert_called_once_with('COM7', 115200)
+
+        serial_factory.reset_mock()
+        self.s['_wait_for_serial_response'] = Mock(return_value=b'not a receiver')
+        self.assertIsNone(self.s['_probe_unicore']('COM8', 38400))
+        self.assertEqual(serial_factory.call_count, 3)
+
+    def test_rtcm_json_decoder_uses_cached_angles_and_skips_invalid_satellites(self):
+        decoder = self.s['RTCMSignalDecoder']()
+        self.assertIsNone(decoder.decode_json('S1', {}))
+        self.assertIsNone(decoder.decode_json('S1', {'navSystem': 'unknown', 'satellites': [{'prn': 1, 'snr': 30}]}))
+        decoder._azel_cache['S1'] = {'RTCM:G:1': (time.time(), 120.0, 35.0)}
+
+        result = decoder.decode_json('S1', {
+            'navSystem': 'GPS',
+            'satellites': [
+                {'prn': 1, 'snr': 42},
+                {'prn': 0, 'snr': 45},
+                {'prn': 2, 'snr': 0},
+            ],
+        })
+
+        self.assertEqual(result['navSystem'], 'GPS')
+        self.assertEqual(result['msmLevel'], 'JSON')
+        self.assertEqual(len(result['satellites']), 1)
+        self.assertEqual(result['satellites'][0]['id'], 'RTCM:G:1')
+        self.assertEqual(result['satellites'][0]['snr'], 42)
+        self.assertEqual(result['satellites'][0]['azimuth'], 120.0)
+        self.assertEqual(result['satellites'][0]['elevation'], 35.0)
 
     async def test_receiver_version_and_running_itfm(self):
         payload = b'EXT CORE 1.00'.ljust(30, b'\0') + b'00190000'.ljust(10, b'\0') + b'FWVER=HPG 1.13'.ljust(30, b'\0') + b'PROTVER=27.12'.ljust(30, b'\0')
