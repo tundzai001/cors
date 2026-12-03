@@ -1,16 +1,17 @@
 """Exercise real status JSON capacity with three populated configuration objects."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[2]
-status=(root/'src/functions/backend/Backend_Agent_Status.cpp').read_text()
+status=backend_source((root/'src/functions/backend/Backend_Agent_Status.cpp'))
 start=status.index('    DynamicJsonDocument doc(STATUS_DOCUMENT_SIZE',status.index('String BackendAgent::buildStatusPayload('))
 end=status.index(';',start)+1
 allocation=status[start:end]
 action_start=status.index('    copyJsonObject(doc, "last_command_result"')
 action_end=status.index('    JsonObject control =',action_start)
 action=status[action_start:action_end]
-agent=(root/'src/functions/backend/Backend_Agent.cpp').read_text()
+agent=backend_source((root/'src/functions/backend/Backend_Agent.cpp'))
 copy=agent[agent.index('    bool copyJsonObject('):agent.index('\n} // namespace BackendAgentInternal')]
 harness=r'''
 #include <Arduino.h>

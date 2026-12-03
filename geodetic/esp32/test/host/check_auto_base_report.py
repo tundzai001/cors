@@ -1,9 +1,10 @@
 """Verify result serialization keeps the conversion report and exact strings."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[2]
-source=(root/'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source=backend_source((root/'src/functions/backend/Backend_Agent_Workflows.cpp'))
 a=source.index('String BackendAgent::buildAutoBaseResult('); b=source.index('\nbool BackendAgent::completeAutoBaseSetup(',a)
 method=source[a:b]
 progress=source[source.index('void BackendAgent::setWorkflowProgress('):source.index('bool BackendAgent::startWorkflow(')]

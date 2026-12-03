@@ -2,10 +2,10 @@
 from pathlib import Path
 import subprocess
 import tempfile
-from host_coverage import compile_cpp, mapped, run_cpp
+from host_coverage import backend_source, compile_cpp, mapped, run_cpp
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent.cpp'))
 method = source[source.index('void BackendAgent::evaluateControlPlaneFailover()'):source.index('void BackendAgent::loop()')]
 ack = source[source.index('void BackendAgent::handleControlAck('):source.index('\nvoid BackendAgent::onMqttMessage(')]
 harness = r'''

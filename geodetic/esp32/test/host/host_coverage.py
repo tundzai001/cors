@@ -8,6 +8,22 @@ import subprocess
 _compiled = {}
 
 
+def _normalize_backend_source(source):
+    for facet in (
+        "BackendAgentCore", "BackendAgentTransport", "BackendAgentCommands",
+        "BackendAgentGnss", "BackendAgentStartup", "BackendAgentStatus",
+        "BackendAgentStorage", "BackendAgentWorkflowRuntime",
+        "BackendAgentAutoBase", "BackendAgentReferenceCheck",
+    ):
+        source = source.replace(f"{facet}::", "BackendAgent::")
+    return source.replace("owner_->", "")
+
+
+def backend_source(path):
+    """Normalize role-facet dispatch for source-fragment behavior harnesses."""
+    return _normalize_backend_source(Path(path).read_text())
+
+
 def remap_lcov(lcov, sources):
     """LLVM reports physical lines; map only explicitly marked, verified fragments."""
     mappings = {}
@@ -46,13 +62,19 @@ def mapped(path, fragment, *, stripped_includes=False):
     path = Path(path).resolve()
     source = path.read_text()
     if stripped_includes:
-        if fragment != re.sub(r"^#include.*$", "", source, flags=re.M):
+        stripped_source = re.sub(r"^#include.*$", "", source, flags=re.M)
+        normalized_source = re.sub(r"^#include.*$", "", _normalize_backend_source(source), flags=re.M)
+        if fragment not in (stripped_source, normalized_source):
             raise ValueError(f"Modified source cannot receive coverage: {path}")
         line = 1
     else:
         start = source.find(fragment)
         if start < 0 or not fragment:
-            raise ValueError(f"Fragment does not match production source: {path}")
+            normalized_source = _normalize_backend_source(source)
+            start = normalized_source.find(fragment)
+            if start < 0 or not fragment:
+                raise ValueError(f"Fragment does not match production source: {path}")
+            source = normalized_source
         if source.find(fragment, start + 1) >= 0:
             raise ValueError(f"Ambiguous source fragment: {path}")
         line = source.count("\n", 0, start) + 1

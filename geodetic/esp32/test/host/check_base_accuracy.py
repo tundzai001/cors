@@ -1,10 +1,11 @@
 """Check persisted and incoming Base settings normalize to the configured policy."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Storage.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Storage.cpp'))
 function = source[source.index('    bool enforceBaseAccuracy('):source.index('    const char *backendPreferencesPartition()')]
 harness = r'''
 #include <Arduino.h>

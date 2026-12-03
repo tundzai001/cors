@@ -1,10 +1,11 @@
 """Validate CORS connection fields before workflows touch the receiver."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 methods = []
 for name in ('prepareAutoBaseConfig', 'prepareReferenceCheckConfig'):
     start = source.index('bool BackendAgent::' + name + '(')

@@ -143,7 +143,7 @@ namespace BackendAgentInternal
 
 } // namespace BackendAgentInternal
 
-void BackendAgent::loadPreferences()
+void BackendAgentStorage::loadPreferences()
 {
     useDedicatedBackendPrefs() = migrateBackendPreferences();
     if (!beginBackendPreferences(true))
@@ -230,10 +230,10 @@ void BackendAgent::loadPreferences()
     snprintf(bootId.data(), bootId.size(), "%s-%08lx", serialNumber_.c_str(),
              static_cast<unsigned long>(bootCounter));
     statusBootId_ = String(bootId.data());
-    agentState_ = normalAgentState();
+    agentState_ = owner_->normalAgentState();
 }
 
-void BackendAgent::ensureDefaultServiceConfig()
+void BackendAgentStorage::ensureDefaultServiceConfig()
 {
     DynamicJsonDocument parsed(CONFIG_DOCUMENT_SIZE);
     const auto parseError = deserializeJson(parsed, serviceConfig_);
@@ -276,10 +276,10 @@ void BackendAgent::ensureDefaultServiceConfig()
     serializeJson(defaults, serviceConfig_);
     Serial.printf("[BACKEND][NVS] Default SERVICE_JSON (%u bytes): %s.\n",
                   serviceConfig_.length(),
-                  saveStatePreferences() ? "da luu" : "LOI luu");
+                  owner_->saveStatePreferences() ? "da luu" : "LOI luu");
 }
 
-bool BackendAgent::saveStatePreferences() const
+bool BackendAgentStorage::saveStatePreferences() const
 {
     if (serialNumber_.isEmpty())
     {

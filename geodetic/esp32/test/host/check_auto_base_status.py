@@ -1,9 +1,10 @@
 """Survey-In fallback must not be reported as an unverified fixed result."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Status.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Status.cpp'))
 begin = source.index('void BackendAgent::appendAutoBaseProgress(')
 end = source.index('\nvoid BackendAgent::appendSystemInfo(', begin)
 method = source[begin:end]

@@ -23,41 +23,26 @@ namespace
 
 namespace
 {
-  class MqttGsmClient : public Client
+  class MqttGsmClient : public TinyGsmClient
   {
   public:
-    MqttGsmClient(TinyGsm &modem, uint8_t mux) : inner_(modem, mux) {}
+    MqttGsmClient(TinyGsm &modem, uint8_t mux) : TinyGsmClient(modem, mux) {}
     using Print::write;
 
-    int connect(IPAddress ip, uint16_t port) override { return inner_.connect(ip, port); }
-    int connect(const char *host, uint16_t port) override { return inner_.connect(host, port); }
-    int connect(const char *host, uint16_t port, int timeout_s) { return inner_.connect(host, port, timeout_s); }
-    size_t write(uint8_t value) override { return inner_.write(value); }
     size_t write(const uint8_t *data, size_t size) override
     {
       const auto sent = writeMqttChunks(data, size, [this](const uint8_t *part, size_t count)
-                                        { return inner_.write(part, count); });
+                                        { return TinyGsmClient::write(part, count); });
       if (sent != size)
       {
         Serial.printf("[MQTT][ERROR] Modem short write: %u/%u bytes; reconnect required\n",
                       static_cast<unsigned>(sent), static_cast<unsigned>(size));
         // The broker may have received a packet prefix. Discard this TCP stream
         // so the next CONNECT starts a fresh MQTT frame boundary.
-        inner_.stop();
+        TinyGsmClient::stop();
       }
       return sent;
     }
-    int available() override { return inner_.available(); }
-    int read() override { return inner_.read(); }
-    int read(uint8_t *buf, size_t size) override { return inner_.read(buf, size); }
-    int peek() override { return inner_.peek(); }
-    void flush() override { inner_.flush(); }
-    void stop() override { inner_.stop(); }
-    uint8_t connected() override { return inner_.connected(); }
-    explicit operator bool() override { return static_cast<bool>(inner_); }
-
-  private:
-    TinyGsmClient inner_;
   };
 
   MqttGsmClient &gsmMqttClient()

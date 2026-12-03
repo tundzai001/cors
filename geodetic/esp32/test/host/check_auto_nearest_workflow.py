@@ -1,9 +1,10 @@
 """Exercise AutoNearest selection, waiting, and Survey-In fallback."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 start = source.index('bool BackendAgent::runAutoBaseWorkflow(')
 end = source.index('\nbool BackendAgent::', start + 5)
 method = source[source.index('namespace\n{\n    bool missingAutoNearestPosition('):start] + source[start:end]

@@ -1,9 +1,10 @@
 """Stopping pending AutoNearest must prevent the scheduler from starting it."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[2]
-source=(root/'src/functions/backend/Backend_Agent_Commands.cpp').read_text()
+source=backend_source((root/'src/functions/backend/Backend_Agent_Commands.cpp'))
 a=source.index('bool BackendAgent::executeStopWorkflowCommand('); b=source.index('\nbool BackendAgent::executeVerifyGnssCommand(',a)
 method=source[a:b]
 harness=r'''

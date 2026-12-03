@@ -1,9 +1,10 @@
 """Exercise the real Auto Base config update and its persistence failure path."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 start = source.index('    DynamicJsonDocument baseConfig(CONFIG_DOCUMENT_SIZE);', source.index('bool BackendAgent::completeAutoBaseSetup('))
 end = source.index('    setAgentState(normalAgentState());', start)
 update = source[start:end]

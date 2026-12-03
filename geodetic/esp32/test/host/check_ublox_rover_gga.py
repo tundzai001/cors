@@ -1,11 +1,11 @@
 """Check Rover GGA waiting after the receiver has confirmed its mode."""
 from pathlib import Path
 import tempfile
-from host_coverage import compile_cpp, mapped, run_cpp
+from host_coverage import backend_source, compile_cpp, mapped, run_cpp
 
 root = Path(__file__).resolve().parents[2]
 source_path = root / 'src/functions/backend/Backend_Agent_Workflows.cpp'
-source = source_path.read_text()
+source = backend_source(source_path)
 method = source[source.index('bool BackendAgent::waitForRoverGga('):source.index('bool BackendAgent::configureUbloxRover(')]
 harness = r'''
 #include <Arduino.h>

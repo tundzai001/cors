@@ -2,11 +2,11 @@
 from pathlib import Path
 import subprocess
 import tempfile
-from host_coverage import compile_cpp, mapped, run_cpp
+from host_coverage import backend_source, compile_cpp, mapped, run_cpp
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 number = source[source.index('double coordinateNumber('):source.index('    void appendAutoBaseDatumReport(')]
-startup = (root / 'src/functions/backend/Backend_Agent_Startup.cpp').read_text()
+startup = backend_source((root / 'src/functions/backend/Backend_Agent_Startup.cpp'))
 config_number = startup[startup.index('    constexpr uint32_t AUTO_SURVEY_IN_SECONDS'):startup.index('\n}\n\nbool BackendAgent::buildStartupCommands')]
 build = startup[startup.index('bool BackendAgent::buildStartupCommands('):startup.index('bool BackendAgent::initializeBaseAtBoot(')]
 builder = (root / 'src/functions/gnss/gnss_cmd_builder.cpp').read_text()

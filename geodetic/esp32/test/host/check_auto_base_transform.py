@@ -2,11 +2,11 @@
 from pathlib import Path
 import subprocess
 import tempfile
-from host_coverage import compile_cpp, mapped, run_cpp
+from host_coverage import backend_source, compile_cpp, mapped, run_cpp
 root = Path(__file__).resolve().parents[2]
-agent = (root / 'src/functions/backend/Backend_Agent.cpp').read_text()
+agent = backend_source((root / 'src/functions/backend/Backend_Agent.cpp'))
 json_bool = agent[agent.index('    bool jsonBool('):agent.index('    String jsonString(')]
-workflow = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+workflow = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 datum_report = workflow[workflow.index('    void appendAutoBaseDatumReport('):workflow.index('    bool acceptAutoBaseLocationReply(')]
 location_method = workflow[workflow.index('bool BackendAgent::resolveAutoBaseLocation('):workflow.index('bool BackendAgent::waitForAutoBaseFix(')]
 begin = workflow.index('bool BackendAgent::completeAutoBaseSetup(')

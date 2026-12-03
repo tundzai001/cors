@@ -14,7 +14,7 @@
 
 using namespace BackendAgentInternal;
 
-String BackendAgent::buildLwtPayload() const
+String BackendAgentStatus::buildLwtPayload() const
 {
     DynamicJsonDocument doc(1024);
     doc["serial"] = serialNumber_;
@@ -29,7 +29,7 @@ String BackendAgent::buildLwtPayload() const
     return output;
 }
 
-String BackendAgent::statusForPayload(bool anyStream, bool onDemand) const
+String BackendAgentStatus::statusForPayload(bool anyStream, bool onDemand) const
 {
     if (stationLock_.all)
         return "locked";
@@ -44,7 +44,7 @@ String BackendAgent::statusForPayload(bool anyStream, bool onDemand) const
     return "online";
 }
 
-void BackendAgent::appendStatusFields(JsonDocument &doc, const String &status,
+void BackendAgentStatus::appendStatusFields(JsonDocument &doc, const String &status,
                                       const GnssTelemetrySnapshot &gnss, uint32_t nowMs,
                                       const String &timestamp) const
 {
@@ -81,7 +81,7 @@ void BackendAgent::appendStatusFields(JsonDocument &doc, const String &status,
     copyJsonObject(doc, "auto_base_progress", autoBaseProgress_);
 }
 
-void BackendAgent::appendAutoBaseProgress(JsonDocument &doc,
+void BackendAgentStatus::appendAutoBaseProgress(JsonDocument &doc,
                                           const GnssTelemetrySnapshot &gnss,
                                           [[maybe_unused]] uint32_t nowMs) const
 {
@@ -105,7 +105,7 @@ void BackendAgent::appendAutoBaseProgress(JsonDocument &doc,
     current["alt"] = gnss.altitude;
 }
 
-void BackendAgent::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
+void BackendAgentStatus::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
                                     const String &timestamp) const
 {
     JsonObject system = doc.createNestedObject("system_info");
@@ -126,10 +126,10 @@ void BackendAgent::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
             system["gnss_verification"]["age_seconds"] = (nowMs - gnssVerificationMs_) / 1000UL;
         }
     }
-    appendStartupInfo(system);
-    JsonObject survey = appendSurveyInfo(system, nowMs);
-    appendReceiverReadback(system, survey);
-    appendResourceInfo(system, timestamp);
+    owner_->appendStartupInfo(system);
+    JsonObject survey = owner_->appendSurveyInfo(system, nowMs);
+    owner_->appendReceiverReadback(system, survey);
+    owner_->appendResourceInfo(system, timestamp);
     appendStorageStatus(system);
     if (!nvsInventory_.isEmpty())
     {
@@ -142,11 +142,11 @@ void BackendAgent::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
     deviceLock["all"] = stationLock_.all;
     JsonArray lockedServers = deviceLock.createNestedArray("locked_servers");
     for (uint8_t id = 1; id <= 2; ++id)
-        if (isServerLocked(id))
+        if (owner_->isServerLocked(id))
             lockedServers.add(id);
 }
 
-void BackendAgent::appendStartupInfo(JsonObject system) const
+void BackendAgentStatus::appendStartupInfo(JsonObject system) const
 {
     JsonObject startup = system.createNestedObject("base_startup");
     startup["state"] = baseStartupState_;
@@ -160,7 +160,7 @@ void BackendAgent::appendStartupInfo(JsonObject system) const
     }
 }
 
-JsonObject BackendAgent::appendSurveyInfo(JsonObject system, uint32_t nowMs) const
+JsonObject BackendAgentStatus::appendSurveyInfo(JsonObject system, uint32_t nowMs) const
 {
     JsonObject survey = system.createNestedObject("survey_in_status");
     const auto readbackFresh = receiverBaseReadbackMs_ > 0 && nowMs - receiverBaseReadbackMs_ <= 45000UL && surveyInReadbackHasPosition_;
@@ -189,7 +189,7 @@ JsonObject BackendAgent::appendSurveyInfo(JsonObject system, uint32_t nowMs) con
     return survey;
 }
 
-void BackendAgent::appendReceiverReadback(JsonObject system, JsonObject survey) const
+void BackendAgentStatus::appendReceiverReadback(JsonObject system, JsonObject survey) const
 {
     if (receiverBaseReadback_.length() > 2)
     {
@@ -212,7 +212,7 @@ void BackendAgent::appendReceiverReadback(JsonObject system, JsonObject survey) 
     }
 }
 
-void BackendAgent::appendResourceInfo(JsonObject system, const String &timestamp) const
+void BackendAgentStatus::appendResourceInfo(JsonObject system, const String &timestamp) const
 {
     JsonObject cpu = system.createNestedObject("cpu");
     cpu["usage_percent"] = 0.0;
@@ -279,7 +279,7 @@ void appendNmeaHealth(JsonDocument &doc, const GnssTelemetrySnapshot &gnss, uint
 }
 } // namespace
 
-void BackendAgent::appendGnssStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
+void BackendAgentStatus::appendGnssStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
                                     uint32_t nowMs) const
 {
     appendNmeaHealth(doc, gnss, nowMs);
@@ -367,7 +367,7 @@ void BackendAgent::appendGnssStatus(JsonDocument &doc, const GnssTelemetrySnapsh
     parser["nmea_valid_packets"] = gnss.traffic.nmeaSentences;
 }
 
-void BackendAgent::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &service,
+void BackendAgentStatus::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &service,
                                      bool server1Active, bool server2Active) const
 {
     JsonObject stats = doc.createNestedObject("ntrip_stats");
@@ -399,7 +399,7 @@ void BackendAgent::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &s
         const auto onDemand = jsonBool(service, prefix + "_stream_on_demand",
                                        jsonBool(service, "stream_on_demand", false));
         const auto enabled = jsonBool(service, prefix + "_enabled", false);
-        const auto configured = licenseValid_ && provisioned_ && effectiveStreamActive(service, id, false);
+        const auto configured = licenseValid_ && provisioned_ && owner_->effectiveStreamActive(service, id, false);
         JsonObject stream = streams.createNestedObject(prefix);
         stream["enabled"] = enabled;
         stream["on_demand"] = onDemand;
@@ -407,7 +407,7 @@ void BackendAgent::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &s
         stream["can_push"] = active;
         stream["configured_can_push"] = configured;
         stream["effective_can_push"] = active;
-        stream["locked"] = isServerLocked(id);
+        stream["locked"] = owner_->isServerLocked(id);
         stream["fail_open_forced"] = active && controlPlaneFailOpen_ && !configured;
         stream["sleep"] = enabled && onDemand && !active;
         stream["connected"] = ntripServerConnected(id);
@@ -416,12 +416,12 @@ void BackendAgent::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &s
     }
 }
 
-void BackendAgent::appendTransportStatus(JsonDocument &doc,
+void BackendAgentStatus::appendTransportStatus(JsonDocument &doc,
                                          const GnssTelemetrySnapshot &gnss,
                                          uint32_t nowMs, int32_t signal) const
 {
-    const auto mqtt_connected = mqttConnected();
-    const auto websocket = websocketConnected();
+    const auto mqtt_connected = owner_->mqttConnected();
+    const auto websocket = owner_->websocketConnected();
     JsonObject antenna = doc.createNestedObject("antenna_status");
     const auto gnssOk = gnss.hasData && nowMs - gnss.lastDataMs <= 15000UL;
     antenna["state"] = gnssOk ? "OK" : "FAULT";
@@ -458,7 +458,7 @@ void BackendAgent::appendTransportStatus(JsonDocument &doc,
     doc["uptime_s"] = millis() / 1000UL;
 }
 
-String BackendAgent::buildStatusPayload()
+String BackendAgentStatus::buildStatusPayload()
 {
     if (!nvsInventory_.isEmpty() && millis() - nvsInventoryMs_ >= 60000UL)
         nvsInventory_.clear();
@@ -484,20 +484,20 @@ String BackendAgent::buildStatusPayload()
     DynamicJsonDocument serviceDoc(serviceDocSize < 256 ? 256 : serviceDocSize);
     deserializeJson(serviceDoc, serviceConfig_);
     const JsonObjectConst service = serviceDoc.as<JsonObjectConst>();
-    const auto server1Active = licenseValid_ && provisioned_ && !isServerLocked(1) && effectiveStreamActive(service, 1, controlPlaneFailOpen_);
-    const auto server2Active = licenseValid_ && provisioned_ && !isServerLocked(2) && effectiveStreamActive(service, 2, controlPlaneFailOpen_);
+    const auto server1Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(1) && owner_->effectiveStreamActive(service, 1, controlPlaneFailOpen_);
+    const auto server2Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(2) && owner_->effectiveStreamActive(service, 2, controlPlaneFailOpen_);
     const auto onDemand = jsonBool(service, "stream_on_demand", false);
     const GnssTelemetrySnapshot gnss = getGnssTelemetrySnapshot();
     const uint32_t nowMs = millis();
     const int32_t signal = isWifiConnection() ? WiFi.RSSI() : getModem().getSignalQuality();
     const auto timestamp = epochString();
-    appendStatusFields(doc, statusForPayload(server1Active || server2Active, onDemand),
+    owner_->appendStatusFields(doc, owner_->statusForPayload(server1Active || server2Active, onDemand),
                        gnss, nowMs, timestamp);
-    appendAutoBaseProgress(doc, gnss, nowMs);
-    appendSystemInfo(doc, nowMs, timestamp);
-    appendGnssStatus(doc, gnss, nowMs);
-    appendNtripStatus(doc, service, server1Active, server2Active);
-    appendTransportStatus(doc, gnss, nowMs, signal);
+    owner_->appendAutoBaseProgress(doc, gnss, nowMs);
+    owner_->appendSystemInfo(doc, nowMs, timestamp);
+    owner_->appendGnssStatus(doc, gnss, nowMs);
+    owner_->appendNtripStatus(doc, service, server1Active, server2Active);
+    owner_->appendTransportStatus(doc, gnss, nowMs, signal);
     if (doc.capacity() == 0)
     {
         Serial.printf("[BACKEND][ERROR] Status doc malloc failed (free=%u)\n",

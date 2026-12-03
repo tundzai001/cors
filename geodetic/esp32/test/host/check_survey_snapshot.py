@@ -1,10 +1,11 @@
 """Check both workflow snapshots preserve the active receiver duration."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 blocks = []
 snapshot = source[source.index('bool BackendAgent::prepareAutoBaseSnapshot('):source.index('bool BackendAgent::restoreAutoBaseAfterReview(')]
 snapshot = snapshot.replace('bool BackendAgent::prepareAutoBaseSnapshot(JsonDocument &previousBase) const',
