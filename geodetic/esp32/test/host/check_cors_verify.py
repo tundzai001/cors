@@ -5,6 +5,7 @@ Usage: python3 test/host/check_cors_verify.py /path/to/cors
 import importlib.util
 import json
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,7 @@ builder_path = Path(sys.argv[1]) / 'cors_dashboard/backend/app/command_builder.p
 spec = importlib.util.spec_from_file_location('cors_command_builder', builder_path)
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
-gnss = (root / 'src/functions/backend/Backend_Agent_Gnss.cpp').read_text()
+gnss = backend_source((root / 'src/functions/backend/Backend_Agent_Gnss.cpp'))
 a = gnss.index('void describeTmode(')
 describe = gnss[a:gnss.index('\n}', a) + 2]
 a = gnss.index('int ubxPortIndex(')

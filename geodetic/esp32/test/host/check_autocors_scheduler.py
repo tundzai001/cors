@@ -1,9 +1,10 @@
 """Run local AutoNearest only after connectivity, license and lock checks."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[2]
-source=(root/'src/functions/backend/Backend_Agent_Startup.cpp').read_text()
+source=backend_source((root/'src/functions/backend/Backend_Agent_Startup.cpp'))
 method=source[source.index('void BackendAgent::startBootAutoBaseWhenReady('):]
 harness=r'''
 #include <Arduino.h>

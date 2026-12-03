@@ -1,10 +1,11 @@
 """Exercise the real Auto Base wait and sampling loops with simulated telemetry."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 methods = source[source.index('bool BackendAgent::waitForAutoBaseFix('):source.index('String BackendAgent::buildAutoBaseResult(')]
 methods += source[source.index('bool BackendAgent::waitForReferenceFix('):source.index('String BackendAgent::buildReferenceCheckResult(')]
 harness = r'''

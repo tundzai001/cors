@@ -1,10 +1,11 @@
 """Backend restart paths close transports after status and reset work."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Commands.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Commands.cpp'))
 finish = source[source.index('void BackendAgent::finishCommand('):source.index('void BackendAgent::executeCommand(')]
 entry_start = source.index('void BackendAgent::executeCommand(')
 entry = source[entry_start:source.index('    String error;', entry_start)] + '}\n'

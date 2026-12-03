@@ -78,7 +78,7 @@ namespace
     }
 }
 
-bool BackendAgent::buildStartupCommands(JsonObjectConst base,
+bool BackendAgentStartup::buildStartupCommands(JsonObjectConst base,
                                         GnssCmdBuilder::GnssSensorType detected,
                                         bool restoreFixed,
                                         GnssCmdBuilder::CommandList &commands,
@@ -135,7 +135,7 @@ bool BackendAgent::buildStartupCommands(JsonObjectConst base,
     return true;
 }
 
-bool BackendAgent::verifyStartupReadback(GnssCmdBuilder::GnssSensorType detected,
+bool BackendAgentStartup::verifyStartupReadback(GnssCmdBuilder::GnssSensorType detected,
                                          bool restoreFixed, const StartupPosition &expected,
                                          String &error) const
 {
@@ -188,7 +188,7 @@ bool BackendAgent::verifyStartupReadback(GnssCmdBuilder::GnssSensorType detected
     return true;
 }
 
-void BackendAgent::reconcileBaseStartupReadback()
+void BackendAgentStartup::reconcileBaseStartupReadback()
 {
     // Only retry delayed position confirmation, never command or persistence errors.
     if (baseStartupState_ != "error" || baseStartupError_ != "Receiver has not confirmed the saved fixed position")
@@ -213,11 +213,11 @@ void BackendAgent::reconcileBaseStartupReadback()
     if (chip == GnssCmdBuilder::GnssSensorType::Unicore && reference != "ELLIPSOID" && reference != "LEGACY")
         return;
     expected.ellipsoid = chip == GnssCmdBuilder::GnssSensorType::Ublox || reference == "ELLIPSOID";
-    if (String error; !verifyStartupReadback(chip, true, expected, error))
+    if (String error; !owner_->verifyStartupReadback(chip, true, expected, error))
         return;
     baseStartupState_ = "fixed_restored";
     baseStartupError_.clear();
-    markStatusDirty();
+    owner_->markStatusDirty();
 }
 
 bool BackendAgent::initializeBaseAtBoot(GnssCmdBuilder::GnssSensorType detected)
@@ -276,9 +276,9 @@ bool BackendAgent::initializeBaseAtBoot(GnssCmdBuilder::GnssSensorType detected)
     return true;
 }
 
-void BackendAgent::startBootAutoBaseWhenReady()
+void BackendAgentStartup::startBootAutoBaseWhenReady()
 {
-    if (baseStartupState_ != "awaiting_auto_base" || stationLock_.all || !licenseValid_ || workflowActive())
+    if (baseStartupState_ != "awaiting_auto_base" || stationLock_.all || !licenseValid_ || owner_->workflowActive())
         return;
     if (isGsmConnection() ? !getModem().isGprsConnected() : WiFiClass::status() != WL_CONNECTED)
         return;
@@ -293,10 +293,10 @@ void BackendAgent::startBootAutoBaseWhenReady()
     String error;
     String detail;
     baseStartupState_ = "auto_base_running";
-    if (!executeAutoBaseCommand(request.as<JsonObject>(), error, detail))
+    if (!owner_->executeAutoBaseCommand(request.as<JsonObject>(), error, detail))
     {
         baseStartupState_ = "error";
         baseStartupError_ = error;
-        markStatusDirty();
+        owner_->markStatusDirty();
     }
 }

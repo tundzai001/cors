@@ -2,9 +2,9 @@
 from pathlib import Path
 import subprocess
 import tempfile
-from host_coverage import compile_cpp, mapped, run_cpp
+from host_coverage import backend_source, compile_cpp, mapped, run_cpp
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Commands.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Commands.cpp'))
 helper = source[source.index('bool BackendAgent::saveNearestAutoBaseConfig('):source.index('bool BackendAgent::executeAutoBaseCommand(')]
 begin = source.index('bool BackendAgent::executeAutoBaseCommand(')
 end = source.index('\nbool BackendAgent::', begin + 5)

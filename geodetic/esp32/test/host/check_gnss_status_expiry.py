@@ -1,10 +1,11 @@
 """Ensure stale GNSS telemetry is cleared rather than retained by the backend cache."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root/'src/functions/backend/Backend_Agent_Status.cpp').read_text()
+source = backend_source((root/'src/functions/backend/Backend_Agent_Status.cpp'))
 method = source[source.index('namespace {\nvoid appendNmeaHealth('):source.index('\nvoid BackendAgent::appendNtripStatus(')]
 harness = r'''
 #include <Arduino.h>

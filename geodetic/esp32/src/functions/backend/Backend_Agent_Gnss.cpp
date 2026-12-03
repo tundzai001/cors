@@ -20,7 +20,8 @@ bool readUnicoreExpectations(JsonObjectConst payload, std::array<double, 3> &wan
     const JsonArrayConst expectedLogs = payload["logs"].as<JsonArrayConst>();
     const String reference = payload["altitude_reference"] | "LEGACY";
     size_t coordinate = 0;
-    for (const char *key : {"lat", "lon", "alt"}) {
+    const std::array<const char *, 3> coordinateKeys = {"lat", "lon", "alt"};
+    const bool hasInvalidCoordinate = std::any_of(coordinateKeys.begin(), coordinateKeys.end(), [&](const char *key) {
         const JsonVariantConst input = payload["coords"][key];
         double value = NAN;
         if (input.is<const char *>()) {
@@ -32,9 +33,13 @@ bool readUnicoreExpectations(JsonObjectConst payload, std::array<double, 3> &wan
             value = input.as<double>();
         }
         if (!std::isfinite(value)) {
-            error = "Invalid Unicore verification coordinates"; return false;
+            return true;
         }
         wanted[coordinate++] = value;
+        return false;
+    });
+    if (hasInvalidCoordinate) {
+        error = "Invalid Unicore verification coordinates"; return false;
     }
     if (std::abs(wanted[0]) > 90 || std::abs(wanted[1]) > 180 || wanted[2] < -12000 || wanted[2] > 100000
         || (reference != "LEGACY" && reference != "ELLIPSOID")
@@ -128,7 +133,7 @@ void verifyUnicorePosition(JsonObject result, JsonObject groups, JsonObject actu
 }
 } // namespace
 
-bool BackendAgent::verifyUnicoreConfig(JsonObjectConst payload, const String &commandId, String &error) {
+bool BackendAgentGnss::verifyUnicoreConfig(JsonObjectConst payload, const String &commandId, String &error) {
     gnssVerification_.clear();
     const JsonArrayConst expectedLogs = payload["logs"].as<JsonArrayConst>();
     std::array<double, 3> wanted{};
@@ -193,7 +198,7 @@ bool BackendAgent::verifyUnicoreConfig(JsonObjectConst payload, const String &co
     result["state"] = state;
     if (result.overflowed()) { error = "GNSS verification result overflow"; return false; }
     serializeJson(result, gnssVerification_);
-    gnssVerificationMs_ = millis(); markStatusDirty();
+    gnssVerificationMs_ = millis(); owner_->markStatusDirty();
     return true;
 }
 
@@ -329,7 +334,7 @@ bool inspectUbxPorts(JsonObjectConst inspection, JsonObject details, const uint8
 
 }
 
-bool BackendAgent::verifyGnssConfig(JsonObjectConst payload, const String &commandId, String &error) {
+bool BackendAgentGnss::verifyGnssConfig(JsonObjectConst payload, const String &commandId, String &error) {
     gnssVerification_.clear();
     std::array<uint8_t, 40> expectedMode{};
     std::array<uint8_t, UbxConfigVerification::MAX_KEYS * 5> expectedOutput{};
@@ -393,11 +398,11 @@ bool BackendAgent::verifyGnssConfig(JsonObjectConst payload, const String &comma
     if (result.overflowed()) { error = "GNSS verification result overflow"; return false; }
     serializeJson(result, gnssVerification_);
     gnssVerificationMs_ = millis();
-    markStatusDirty();
+    owner_->markStatusDirty();
     return true; // Command completion is separate from match/mismatch/unread.
 }
 
-void BackendAgent::saveSurveyResult(JsonObjectConst bestPosition, const String &mode)
+void BackendAgentGnss::saveSurveyResult(JsonObjectConst bestPosition, const String &mode)
 {
     if (!surveyInMonitoring_ || !surveyInReadbackReady_ || !surveyInReadbackHasPosition_ || (!surveyInResultPending_ && surveyInResult_.length() > 2))
         return;
@@ -408,10 +413,10 @@ void BackendAgent::saveSurveyResult(JsonObjectConst bestPosition, const String &
     savedSurvey["recorded_at"] = epochString().toInt();
     surveyInResult_.clear();
     serializeJson(savedSurvey, surveyInResult_);
-    surveyInResultPending_ = !saveStatePreferences();
+    surveyInResultPending_ = !owner_->saveStatePreferences();
 }
 
-bool BackendAgent::refreshUbloxReadback(String &error)
+bool BackendAgentGnss::refreshUbloxReadback(String &error)
 {
     UbxBaseStatus status;
     const auto success = UbloxReadback::readBaseStatus(status, error);
@@ -445,30 +450,30 @@ bool BackendAgent::refreshUbloxReadback(String &error)
     }
     else
     {
-        logUbloxReadback(status);
-        updateUbloxSurveyState(status);
+        owner_->logUbloxReadback(status);
+        owner_->updateUbloxSurveyState(status);
         doc["elapsed_seconds"] = status.duration;
         doc["observations"] = status.observations;
         doc["mean_accuracy_m"] = status.accuracy;
         doc["active"] = status.active;
-        appendUbloxPosition(doc, status, mode);
+        owner_->appendUbloxPosition(doc, status, mode);
     }
     receiverBaseReadback_.clear();
     serializeJson(doc, receiverBaseReadback_);
-    reconcileBaseStartupReadback();
+    owner_->reconcileBaseStartupReadback();
     receiverBaseReadbackMs_ = millis();
-    markStatusDirty();
+    owner_->markStatusDirty();
     return success;
 }
 
-void BackendAgent::updateUbloxSurveyState(const UbxBaseStatus &status)
+void BackendAgentGnss::updateUbloxSurveyState(const UbxBaseStatus &status)
 {
     surveyInMonitoring_ = status.mode == 1;
     if (surveyInMonitoring_)
         surveyInTargetSeconds_ = status.targetSeconds;
 }
 
-void BackendAgent::logUbloxReadback(const UbxBaseStatus &status) const
+void BackendAgentGnss::logUbloxReadback(const UbxBaseStatus &status) const
 {
     if (status.mode == 1)
     {
@@ -484,7 +489,7 @@ void BackendAgent::logUbloxReadback(const UbxBaseStatus &status) const
                   status.hasPosition ? "valid" : "unavailable");
 }
 
-void BackendAgent::appendUbloxPosition(JsonDocument &doc,
+void BackendAgentGnss::appendUbloxPosition(JsonDocument &doc,
                                        const UbxBaseStatus &status, const String &mode)
 {
     JsonObject position = doc["bestpos"].to<JsonObject>();
@@ -503,10 +508,10 @@ void BackendAgent::appendUbloxPosition(JsonDocument &doc,
     snprintf(value.data(), value.size(), "%.4f", status.height);
     position["alt"] = String(value.data());
     if (surveyInReadbackReady_)
-        saveSurveyResult(position, mode);
+        owner_->saveSurveyResult(position, mode);
 }
 
-bool BackendAgent::refreshUnicoreReadback(String &error)
+bool BackendAgentGnss::refreshUnicoreReadback(String &error)
 {
     unicoreQualityMs_ = 0;
     String mode;
@@ -554,7 +559,7 @@ bool BackendAgent::refreshUnicoreReadback(String &error)
             }
             surveyInReadbackReady_ = String(bestPosition["position_type"] | "") == "FIXEDPOS";
         }
-        saveSurveyResult(bestPosition, mode);
+        owner_->saveSurveyResult(bestPosition, mode);
     }
     else
     {
@@ -563,36 +568,36 @@ bool BackendAgent::refreshUnicoreReadback(String &error)
     }
     receiverBaseReadback_.clear();
     serializeJson(readbackDoc, receiverBaseReadback_);
-    reconcileBaseStartupReadback();
+    owner_->reconcileBaseStartupReadback();
     receiverBaseReadbackMs_ = millis();
-    markStatusDirty();
+    owner_->markStatusDirty();
     return success;
 }
 
-bool BackendAgent::refreshReceiverReadback(String &error)
+bool BackendAgentGnss::refreshReceiverReadback(String &error)
 {
     lastReceiverPollMs_ = millis();
     surveyInReadbackReady_ = false;
     surveyInReadbackHasPosition_ = false;
     if (sensorType_ == "Ublox")
-        return refreshUbloxReadback(error);
-    return refreshUnicoreReadback(error);
+        return owner_->refreshUbloxReadback(error);
+    return owner_->refreshUnicoreReadback(error);
 }
 
-void BackendAgent::pollGnssStatus()
+void BackendAgentGnss::pollGnssStatus()
 {
-    if ((sensorType_ != "Unicorecomm" && sensorType_ != "Ublox") || workflowActive() || stationLock_.all)
+    if ((sensorType_ != "Unicorecomm" && sensorType_ != "Ublox") || owner_->workflowActive() || stationLock_.all)
         return;
     if (const uint32_t now = millis(); lastReceiverPollMs_ == 0 ? now < 5000UL : now - lastReceiverPollMs_ < 30000UL)
         return;
     String error;
-    refreshReceiverReadback(error);
+    owner_->refreshReceiverReadback(error);
     if (sensorType_ != "Ublox") return;
     if (UbxNavigation navigation; UbloxReadback::readNavigation(navigation, error))
     {
         navigation_ = navigation;
         navigationMs_ = millis();
-        markStatusDirty();
+        owner_->markStatusDirty();
     }
     if (versionReadback_.isEmpty())
     {
@@ -601,20 +606,20 @@ void BackendAgent::pollGnssStatus()
         if (!UbloxReadback::readVersion(versionReadback_, error))
             versionReadbackError_ = error;
         receiverInfoMs_ = millis();
-        markStatusDirty();
+        owner_->markStatusDirty();
     }
     if (String satellites; UbloxReadback::readSatellites(satellites, error))
     {
         satelliteReadback_ = satellites;
         satelliteReadbackMs_ = millis();
-        markStatusDirty();
+        owner_->markStatusDirty();
     }
     UbxDop dop;
     if (UbloxReadback::readDop(dop, error))
     {
         dop_ = dop;
         dopMs_ = millis();
-        markStatusDirty();
+        owner_->markStatusDirty();
     }
 
     // MODE/BESTNAV are read-only receiver logs; do not request NMEA output.

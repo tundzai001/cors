@@ -1,5 +1,6 @@
 """Exercise BESTNAV position/sigma parsing with a fake query boundary."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[2]
@@ -54,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='unicore-quality-') as directory:
     subprocess.run([str(path / 'check')], check=True)
 print('PASS: BESTNAV sigma, invalid sigma/datum, checksum and timeout')
 
-source = (root / 'src/functions/backend/Backend_Agent_Gnss.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Gnss.cpp'))
 refresh = source[source.index('bool BackendAgent::refreshUnicoreReadback('):source.index('bool BackendAgent::refreshReceiverReadback(')]
 refresh_harness = r'''
 #include <Arduino.h>

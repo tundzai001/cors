@@ -138,7 +138,10 @@ void initializeBackendGsmClient()
     (void)backendWebsocketGsmClient();
 }
 
-BackendAgent::BackendAgent() = default;
+BackendAgent::BackendAgent()
+{
+    setOwner(this);
+}
 BackendAgent::~BackendAgent() = default;
 
 BackendAgent &backendAgent()
@@ -192,14 +195,14 @@ void BackendAgent::setDetectedChipIfUnknown(const String &chipType)
     }
 }
 
-void BackendAgent::saveDetectedChip(const char *chipType)
+void BackendAgentCore::saveDetectedChip(const char *chipType)
 {
     sensorType_ = chipType;
-    saveStatePreferences();
-    markStatusDirty();
+    owner_->saveStatePreferences();
+    owner_->markStatusDirty();
 }
 
-bool BackendAgent::probeUnicore(Stream &stream, String &identityLine) const
+bool BackendAgentCore::probeUnicore(Stream &stream, String &identityLine) const
 {
     stream.print("VERSIONA\r\n");
     UnicoreIdentification identity;
@@ -219,7 +222,7 @@ bool BackendAgent::probeUnicore(Stream &stream, String &identityLine) const
     return false;
 }
 
-bool BackendAgent::probeUblox(Stream &stream) const
+bool BackendAgentCore::probeUblox(Stream &stream) const
 {
     while (stream.available())
         stream.read();
@@ -243,7 +246,7 @@ bool BackendAgent::probeUblox(Stream &stream) const
     return false;
 }
 
-bool BackendAgent::probePassiveUblox(Stream &stream) const
+bool BackendAgentCore::probePassiveUblox(Stream &stream) const
 {
     const uint32_t startMs = millis();
     String passiveStr;
@@ -305,7 +308,7 @@ void BackendAgent::setAgentState(const String &state)
     markStatusDirty();
 }
 
-String BackendAgent::normalAgentState() const
+String BackendAgentTransport::normalAgentState() const
 {
     if (stationLock_.all)
         return "locked";
@@ -316,22 +319,22 @@ String BackendAgent::normalAgentState() const
 
 String BackendAgent::serviceConfigJson() const { return serviceConfig_; }
 
-String BackendAgent::statusTopic() const
+String BackendAgentTransport::statusTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/status";
 }
 
-String BackendAgent::rawDataTopic() const
+String BackendAgentTransport::rawDataTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/raw_data";
 }
 
-String BackendAgent::commandTopic() const
+String BackendAgentTransport::commandTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/command";
 }
 
-String BackendAgent::controlAckTopic() const
+String BackendAgentTransport::controlAckTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/control_ack";
 }
@@ -466,17 +469,17 @@ void BackendAgent::enqueueRtcm(const uint8_t *data, size_t length) const
 #endif
 }
 
-void BackendAgent::drainDataQueues()
+void BackendAgentTransport::drainDataQueues()
 {
     NmeaPacket nmea;
     while (nmeaQueue_ && xQueueReceive(nmeaQueue_, &nmea, 0) == pdTRUE)
     {
         auto delivered = false;
-        if (mqttConnected())
+        if (owner_->mqttConnected())
         {
-            delivered = mqttClient().publish(rawDataTopic().c_str(), nmea.data.data(), nmea.length);
+            delivered = mqttClient().publish(owner_->rawDataTopic().c_str(), nmea.data.data(), nmea.length);
         }
-        if (!delivered && websocketConnected())
+        if (!delivered && owner_->websocketConnected())
         {
             DynamicJsonDocument message(1024);
             message["type"] = "nmea_update";
@@ -499,7 +502,7 @@ void BackendAgent::drainDataQueues()
     DataPacket rtcm;
     while (rtcmQueue_ && xQueueReceive(rtcmQueue_, &rtcm, 0) == pdTRUE)
     {
-        if (!mqttConnected() || !mqttClient().publish(rawDataTopic().c_str(), rtcm.data.data(), rtcm.length))
+        if (!owner_->mqttConnected() || !mqttClient().publish(owner_->rawDataTopic().c_str(), rtcm.data.data(), rtcm.length))
         {
             xQueueSendToFront(rtcmQueue_, &rtcm, 0);
             break;
@@ -508,7 +511,7 @@ void BackendAgent::drainDataQueues()
 #endif
 }
 
-void BackendAgent::setupWebsocket() const
+void BackendAgentTransport::setupWebsocket() const
 {
 #if BACKEND_WEBSOCKET_ENABLED
     if (!websocket_)
@@ -529,15 +532,15 @@ void BackendAgent::setupWebsocket() const
 #endif
 }
 
-void BackendAgent::refreshWebsocket()
+void BackendAgentTransport::refreshWebsocket()
 {
     if (!websocket_)
         return;
     websocket_->disconnect(false);
-    setupWebsocket();
+    owner_->setupWebsocket();
 }
 
-void BackendAgent::loopWebsocket() const
+void BackendAgentTransport::loopWebsocket() const
 {
 #if BACKEND_WEBSOCKET_ENABLED
     if (websocket_)
@@ -545,7 +548,7 @@ void BackendAgent::loopWebsocket() const
 #endif
 }
 
-void BackendAgent::evaluateControlPlaneFailover()
+void BackendAgentTransport::evaluateControlPlaneFailover()
 {
     if (millis() - lastControlCheckMs_ < 2000UL)
         return;
@@ -556,7 +559,7 @@ void BackendAgent::evaluateControlPlaneFailover()
         recoveryStartedMs_ = 0;
         return;
     }
-    if (statusSequence_ <= 0 || workflowActive())
+    if (statusSequence_ <= 0 || owner_->workflowActive())
         return;
 
     const uint32_t now = millis();
@@ -619,14 +622,14 @@ void BackendAgent::loop()
     publishStatus(false);
 }
 
-void BackendAgent::retryUnknownChipProbe()
+void BackendAgentTransport::retryUnknownChipProbe()
 {
     // Retry an unidentified receiver every 8 seconds while no base workflow is running.
     if (sensorType_ != "UNKNOWN" && !sensorType_.isEmpty())
         return;
 
     const uint32_t now = millis();
-    if (now - lastChipProbeMs_ < 8000UL || workflowActive())
+    if (now - lastChipProbeMs_ < 8000UL || owner_->workflowActive())
         return;
 
     lastChipProbeMs_ = now;
@@ -641,12 +644,12 @@ void BackendAgent::retryUnknownChipProbe()
         return;
     }
 
-    detectGnssChip(Serial1);
+    owner_->detectGnssChip(Serial1);
     xSemaphoreGive(gnssSerialMutex());
     xSemaphoreGive(rtcmBufferMutex());
 }
 
-void BackendAgent::handleControlAck(const String &source, const String &message, bool retained)
+void BackendAgentTransport::handleControlAck(const String &source, const String &message, bool retained)
 {
     if (retained)
         return;
@@ -664,7 +667,7 @@ void BackendAgent::handleControlAck(const String &source, const String &message,
         return;
     if (const JsonObjectConst location = doc["auto_base_location"].as<JsonObjectConst>();
         autoBaseLocationQueue_
-        && workflowActive() && !location.isNull()
+        && owner_->workflowActive() && !location.isNull()
         && measureJson(location) < AutoBaseLocationReply::capacity)
     {
         AutoBaseLocationReply reply{};
@@ -710,17 +713,17 @@ void BackendAgent::onMqttMessage(const char *topic, const uint8_t *payload, size
     }
 }
 
-void BackendAgent::handleWebsocketText(const String &message)
+void BackendAgentTransport::handleWebsocketText(const String &message)
 {
     DynamicJsonDocument envelope(4096);
     if (deserializeJson(envelope, message) != DeserializationError::Ok)
         return;
     if (envelope["type"] == "control_plane_ack")
     {
-        handleControlAck("websocket", message, false);
+        owner_->handleControlAck("websocket", message, false);
         return;
     }
-    handleCommand("websocket", message);
+    owner_->handleCommand("websocket", message);
 }
 
 

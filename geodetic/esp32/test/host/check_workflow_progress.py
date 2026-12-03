@@ -1,9 +1,10 @@
 """Exercise actual workflow JSON merging under ASan, including Vietnamese values."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root=Path(__file__).resolve().parents[2]
-source=(root/'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+source=backend_source((root/'src/functions/backend/Backend_Agent_Workflows.cpp'))
 method=source[source.index('void BackendAgent::setWorkflowProgress('):source.index('bool BackendAgent::startWorkflow(')]
 harness=r'''
 #include <Arduino.h>

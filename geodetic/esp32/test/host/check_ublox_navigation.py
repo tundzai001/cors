@@ -1,9 +1,10 @@
 """Exercise NAV-PVT/NAV-DOP decoding and actual GNSS status serialization."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Status.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Status.cpp'))
 status = source[source.index('namespace {\nvoid appendNmeaHealth('):source.index('void BackendAgent::appendNtripStatus(')]
 header = (root / 'include/functions/ntrip/RTCM_Receiver.h').read_text()
 snapshot = header[header.index('inline constexpr size_t RTCM_SUPPORTED_MESSAGE_TYPE_COUNT'):header.index('String receiveRtcmFromGnss();')]
@@ -143,7 +144,7 @@ with tempfile.TemporaryDirectory(prefix='ublox-nav-query-') as directory:
     subprocess.run([str(path / 'check')], check=True)
 print('PASS: NAV-PVT/NAV-DOP query IDs, invalid payloads and timeout propagation')
 
-poll_source = (root / 'src/functions/backend/Backend_Agent_Gnss.cpp').read_text()
+poll_source = backend_source((root / 'src/functions/backend/Backend_Agent_Gnss.cpp'))
 poll = poll_source[poll_source.index('void BackendAgent::pollGnssStatus()'):]
 poll_harness = r'''
 #include <Arduino.h>

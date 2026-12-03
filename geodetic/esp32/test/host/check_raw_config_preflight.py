@@ -1,10 +1,11 @@
 """Reject invalid saved configuration before stopping a workflow or sending GNSS commands."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent_Commands.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent_Commands.cpp'))
 method = source[source.index('bool BackendAgent::executeRawCommand('):source.index('bool BackendAgent::saveNearestAutoBaseConfig(')]
 validator = source[source.index('static bool validateRawCommands('):source.index('bool BackendAgent::executeRawCommands(')]
 codec = (root / 'src/functions/backend/Backend_Agent_Codec.cpp').read_text()

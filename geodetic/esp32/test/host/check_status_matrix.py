@@ -4,7 +4,7 @@ import json
 import re
 import subprocess
 import tempfile
-from host_coverage import compile_cpp, mapped, run_cpp
+from host_coverage import backend_source, compile_cpp, mapped, run_cpp
 
 root = Path(__file__).resolve().parents[2]
 shim = (root / 'test/host/Arduino.h').read_text().replace('#pragma once', '')
@@ -67,11 +67,11 @@ String readPreference(const char *, const String &fallback) { return fallback; }
 }
 '''
 checks = r'''
-BackendAgent::BackendAgent() = default;
+BackendAgent::BackendAgent() { setOwner(this); }
 BackendAgent::~BackendAgent() = default;
 bool BackendAgent::mqttConnected() const { return true; }
 bool BackendAgent::websocketConnected() const { return false; }
-bool BackendAgent::saveStatePreferences() const { ++saves; return true; }
+bool BackendAgentStorage::saveStatePreferences() const { ++saves; return true; }
 int main() {
     for (const char *state : {"online", "configuring", "rebooting", "rebooting_for_reset", "auto_setup_base", "reference_check_queued"})
         for (unsigned flags = 0; flags < 8; ++flags)
@@ -97,7 +97,9 @@ int main() {
 '''
 
 header = (root / 'include/functions/backend/Backend_Agent.h').read_text()
-header = re.sub(r'^#include.*$', '', header, flags=re.M).replace('private:', 'public:')
+header = re.sub(r'^#include.*$', '', header, flags=re.M).replace('private:', 'public:').replace('protected:', 'public:')
+header = re.sub(r'\bprivate(?=\s+(?:virtual\s+)?BackendAgent)', 'public', header)
+header = re.sub(r'\bprotected(?=\s+(?:virtual\s+)?BackendAgent)', 'public', header)
 status = (root / 'src/functions/backend/Backend_Agent_Status.cpp').read_text()
 status = re.sub(r'^#include.*$', '', status, flags=re.M)
 agent = (root / 'src/functions/backend/Backend_Agent.cpp').read_text()

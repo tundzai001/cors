@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
-from host_coverage import compile_cpp, mapped, run_cpp
+from host_coverage import backend_source, compile_cpp, mapped, run_cpp
 root = Path(__file__).resolve().parents[2]
 rover = (root / 'src/functions/ntrip/ntrip_rover.cpp').read_text()
 start = rover[rover.index('String buildNtripRoverRequest('):rover.index('/** @brief Implements loopNtripRover.')]
@@ -137,7 +137,7 @@ bool startNtripRover(const String &host, uint16_t port, const String &username,
     run_cpp([str(path / 'check')], check=True)
 print('PASS: allowlisted caster errors, sanitized fallback, invalid input and successful Rover connection')
 
-workflow = (root / 'src/functions/backend/Backend_Agent_Workflows.cpp').read_text()
+workflow = backend_source((root / 'src/functions/backend/Backend_Agent_Workflows.cpp'))
 methods = []
 for name in ('startAutoBaseRover', 'startReferenceRover'):
     begin = workflow.index('bool BackendAgent::' + name + '(')

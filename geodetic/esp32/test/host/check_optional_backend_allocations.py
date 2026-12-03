@@ -1,10 +1,11 @@
 """Exercise optional backend allocations with features enabled and disabled."""
 from pathlib import Path
+from host_coverage import backend_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / 'src/functions/backend/Backend_Agent.cpp').read_text()
+source = backend_source((root / 'src/functions/backend/Backend_Agent.cpp'))
 start = source.index('#if BACKEND_PUBLISH_RAW_RTCM', source.index('void BackendAgent::begin()'))
 end = source.index('    // Initialize the WebSocket endpoint', start)
 allocations = source[start:end]
