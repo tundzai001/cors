@@ -240,6 +240,26 @@ class LifecycleAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(configure.await_args.args[1].reconnectioninterval, 15)
         context.devices_db.refresh.assert_awaited_once_with(device)
 
+    async def test_zalo_station_lock_unlock_and_reset_use_visible_device(self):
+        device = SimpleNamespace(serial="S1", name="Base")
+        context = SimpleNamespace(
+            visible_devices=[device], devices_db=object(), execution_user=object()
+        )
+        with patch.object(lifecycle, "lock_device", AsyncMock()) as lock, \
+             patch.object(lifecycle, "unlock_device", AsyncMock()) as unlock, \
+             patch.object(lifecycle, "reset_pi_device", AsyncMock()) as reset:
+            locked = await lifecycle._zalo_admin_station_lock(context, {"station": "S1"})
+            unlocked = await lifecycle._zalo_admin_station_unlock(context, {"station": "Base"})
+            reset_result = await lifecycle._zalo_admin_station_reset(context, {"station": "S1"})
+
+        expected = ("S1", context.devices_db, context.execution_user)
+        lock.assert_awaited_once_with(*expected)
+        unlock.assert_awaited_once_with(*expected)
+        reset.assert_awaited_once_with(*expected)
+        self.assertIn("đã khóa", locked["message"].lower())
+        self.assertIn("đã mở khóa", unlocked["message"].lower())
+        self.assertIn("đã gửi lệnh reset", reset_result["message"].lower())
+
     async def test_zalo_station_delete_requires_exact_identifier_and_clears_caches(self):
         device = SimpleNamespace(serial="S1", name="Base")
         context = SimpleNamespace(
