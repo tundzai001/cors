@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 import time
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -191,6 +191,199 @@ class NotificationWizardTests(unittest.IsolatedAsyncioTestCase):
         complete.assert_awaited_once_with(5)
         self.assertNotIn(key, service._conversation_states)
         self.assertIn("22:00-07:00", update.message.reply_text.await_args.args[0])
+
+    async def test_notification_router_severity_disable_and_locked_scope(self):
+        service = zalo_bot_service.ZaloBotService("tb")
+        update = make_update()
+        key = "tb:42:7"
+        state = {"step": "severity", "data": {"binding_id": 5}}
+        self.assertIsNone(await service._handle_notification_setup(update, key, state, "invalid"))
+        self.assertIn("Chọn 1, 2 hoặc 3", update.message.reply_text.await_args.args[0])
+
+        await service._handle_notification_setup(update, key, state, "2")
+        self.assertEqual(state["step"], "scope")
+        self.assertEqual(state["data"]["min_severity"], "warning")
+
+        locked = {"step": "severity", "data": {"binding_id": 5, "scope_locked": True,
+            "binding_type": "group_public", "scopes": {"mode": "selected", "values": ["S1", "S2"]}}}
+        await service._handle_notification_setup(update, key, locked, "1")
+        self.assertEqual(locked["step"], "quiet")
+        self.assertIn("group", update.message.reply_text.await_args.args[0])
+        self.assertIn("2 trạm admin", update.message.reply_text.await_args.args[0])
+
+        disabled = {"step": "severity", "data": {"binding_id": 5, "scope_locked": True,
+            "scopes": {"mode": "selected", "values": ["S1", "S2"]}}}
+        service._conversation_states[key] = disabled
+        with patch.object(conversation.zalo_repository, "set_notification_preference", AsyncMock()) as save, \
+             patch.object(conversation.zalo_repository, "complete_onboarding", AsyncMock()) as complete:
+            await service._handle_notification_setup(update, key, disabled, "3")
+        save.assert_awaited_once_with(5, enabled=False, min_severity="critical",
+            scopes={"mode": "selected", "values": ["S1", "S2"]}, quiet_start=None, quiet_end=None,
+            timezone="Asia/Saigon", critical_override=True)
+        complete.assert_awaited_once_with(5)
+        self.assertNotIn(key, service._conversation_states)
+        self.assertFalse(await service._handle_notification_setup(update, key, {"step": "unknown", "data": {}}, "1"))
+
+    async def test_editor_boolean_mountpoint_and_value_handlers_validate_pending_changes(self):
+        service = zalo_bot_service.ZaloBotService("tb")
+        update = make_update()
+        state = {"step": "boolean_value", "data": {"current": {"stream_on_demand": False},
+            "changes": {}, "current_field": "stream_on_demand"}}
+        await service._handle_config_editor(update, "k", {"flow": "config_set", **state}, "maybe")
+        self.assertIn("Chọn 1", update.message.reply_text.await_args.args[0])
+        await service._handle_editor_boolean_value(update, state, "1", "config_set", "stream_on_demand")
+        self.assertIs(state["data"]["changes"]["stream_on_demand"], True)
+        await service._handle_editor_boolean_value(update, state, "0", "config_set", "stream_on_demand")
+        self.assertEqual(state["step"], "field")
+
+        data = {"current": {"mountpoints": "BASE"}, "changes": {},
+            "available_mountpoints": ["base", "NEW"]}
+        state = {"step": "mountpoint_action", "data": data}
+        await service._handle_editor_mountpoint_action(update, state, "1", "config_set", "BASE")
+        self.assertEqual(data["selection_options"], ["NEW"])
+        await service._handle_editor_mountpoint_selection(update, state, " ; ", "config_set", "BASE")
+        self.assertEqual(state["step"], "mountpoint_add")
+        await service._handle_editor_mountpoint_selection(update, state, "1 99", "config_set", "BASE")
+        self.assertEqual(data["changes"]["mountpoints"], "BASE;NEW")
+
+        state["step"] = "mountpoint_action"
+        await service._handle_editor_mountpoint_action(update, state, "2", "config_set", "BASE;NEW")
+        self.assertEqual(data["selection_options"], ["BASE", "NEW"])
+        await service._handle_editor_mountpoint_selection(update, state, "1", "config_set", "BASE;NEW")
+        self.assertEqual(data["changes"]["mountpoints"], "NEW")
+        self.assertNotIn("selection_options", data)
+
+        await service._handle_editor_mountpoint_action(update, state, "3", "config_set", "NEW")
+        await service._handle_editor_mountpoint_replace(update, state, " ; ", "config_set")
+        self.assertIn("Danh sách không hợp lệ", update.message.reply_text.await_args.args[0])
+        await service._handle_editor_mountpoint_replace(update, state, "A;B;A", "config_set")
+        self.assertEqual(data["changes"]["mountpoints"], "A;B")
+        await service._handle_editor_mountpoint_action(update, state, "4", "config_set", "A;B")
+        self.assertEqual(data["changes"]["mountpoints"], "")
+        await service._handle_editor_mountpoint_action(update, state, "2", "config_set", "")
+        self.assertIn("đang trống", update.message.reply_text.await_args.args[0])
+
+        await service._handle_editor_value(update, state, "giữ", "config_set", "serverhost1")
+        self.assertNotIn("serverhost1", data["changes"])
+        await service._handle_editor_value(update, state, "caster.example", "config_set", "serverhost1")
+        self.assertEqual(data["changes"]["serverhost1"], "caster.example")
+
+    async def test_coordinate_flow_validates_every_step_before_queueing(self):
+        service = zalo_bot_service.ZaloBotService("tb")
+        update = make_update()
+        key = "tb:42:7"
+        state = {"step": "station", "data": {}}
+        queue = AsyncMock()
+        service._queue_admin_action = queue
+
+        self.assertTrue(await service._handle_coordinate_flow(update, key, state, "S1"))
+        self.assertEqual(state["step"], "lat")
+        await service._handle_coordinate_flow(update, key, state, "north")
+        await service._handle_coordinate_flow(update, key, state, "91")
+        self.assertEqual(state["step"], "lat")
+        await service._handle_coordinate_flow(update, key, state, "21,5")
+        self.assertEqual(state["step"], "lon")
+        await service._handle_coordinate_flow(update, key, state, "181")
+        self.assertEqual(state["step"], "lon")
+        await service._handle_coordinate_flow(update, key, state, "105.25")
+        await service._handle_coordinate_flow(update, key, state, "12")
+        self.assertEqual(state["step"], "accuracy")
+        await service._handle_coordinate_flow(update, key, state, "0.01")
+        queue.assert_awaited_once()
+        self.assertEqual(queue.await_args.args[1:3], ("coord_set", {
+            "station": "S1", "lat": 21.5, "lon": 105.25, "alt": 12.0, "accuracy": 0.01,
+        }))
+        self.assertNotIn(key, service._conversation_states)
+        self.assertFalse(await service._handle_coordinate_flow(update, key, {"step": "unknown", "data": {}}, "x"))
+
+    async def test_rover_and_station_wizards_validate_then_queue_requested_actions(self):
+        service = zalo_bot_service.ZaloBotService("tb")
+        update = make_update()
+        key = "tb:42:7"
+        queue = AsyncMock()
+        service._queue_admin_action = queue
+
+        create = {"step": "station", "data": {}}
+        for step, answer, next_step in (
+            ("station", "S1", "username"), ("username", "rover1", "password"),
+            ("password", "synthetic-password", "expiry_days"),
+        ):
+            create["step"] = step
+            self.assertTrue(await service._handle_rover_create(update, key, create, answer))
+            self.assertEqual(create["step"], next_step)
+        await service._handle_rover_create(update, key, create, "0")
+        await service._handle_rover_create(update, key, create, "3651")
+        self.assertEqual(create["step"], "expiry_days")
+        await service._handle_rover_create(update, key, create, "365")
+        await service._handle_rover_create(update, key, create, "mặc định")
+        self.assertEqual(queue.await_args.args[1:3], ("rover_create", {
+            "station": "S1", "username": "rover1", "password": "synthetic-password",
+            "expiry_days": 365, "mountpoint": None,
+        }))
+
+        renew = {"step": "username", "data": {}}
+        await service._handle_rover_renew(update, key, renew, "rover1")
+        await service._handle_rover_renew(update, key, renew, "0")
+        await service._handle_rover_renew(update, key, renew, "30")
+        self.assertEqual(queue.await_args.args[1:3], ("rover_renew", {"username": "rover1", "expiry_days": 30}))
+
+        block = {"step": "username", "data": {}}
+        await service._handle_rover_block(update, key, block, "rover1")
+        await service._handle_rover_block(update, key, block, "abuse")
+        self.assertEqual(queue.await_args.args[1:3], ("rover_block", {"username": "rover1", "reason": "abuse"}))
+
+        delete = {"flow": "station_delete", "data": {}}
+        await service._handle_station_power_or_delete(update, key, delete, "S1")
+        self.assertEqual(queue.await_args.args[1:3], ("station_delete", {"station": "S1"}))
+        power = {"flow": "station_power", "data": {"action": "station_power_off", "label": "Tắt nguồn"}}
+        await service._handle_station_power_or_delete(update, key, power, "S2")
+        self.assertEqual(queue.await_args.args[1:3], ("station_power_off", {"station": "S2"}))
+
+    async def test_object_context_and_message_router_clear_cancelled_or_invalid_workflows(self):
+        service = zalo_bot_service.ZaloBotService("tb")
+        update = make_update("answer")
+        key = "tb:42:7"
+        service._conversation_states[key] = {"flow": "object_context", "step": "choice",
+                                             "data": {"type": "station", "target": "S1"}}
+        service._configset_cmd = AsyncMock()
+        self.assertTrue(await service._handle_object_context(update, key, service._conversation_states[key], "1"))
+        service._configset_cmd.assert_awaited_once()
+        self.assertNotIn(key, service._conversation_states)
+
+        service._parse_key_values = Mock(return_value={"port": "2101"})
+        service._configset_cmd.reset_mock()
+        result = await service._handle_object_context(
+            update, key, {"data": {"type": "station", "target": "S1"}}, "port 2101"
+        )
+        self.assertIsNone(result)
+        service._configset_cmd.assert_awaited_once()
+
+        service._parse_key_values = Mock(side_effect=ValueError("not an assignment"))
+        service._try_dispatch_intent = AsyncMock(return_value=False)
+        service._resolve_principal = AsyncMock(return_value=SimpleNamespace(is_linked=False))
+        await service._handle_object_context(update, key, {"data": {"type": "station", "target": "S1"}}, "hello")
+        self.assertIn("chưa liên kết", update.message.reply_text.await_args.args[0])
+
+        expired = {"flow": "coord", "step": "lat", "data": {}, "expires_at": 0}
+        service._conversation_states[key] = expired
+        await service._conversation_message_impl(update, None)
+        self.assertNotIn(key, service._conversation_states)
+        self.assertIn("đã hết hạn", update.message.reply_text.await_args.args[0])
+
+        service._conversation_states[key] = {"flow": "coord", "step": "lat", "data": {}, "expires_at": time.time() + 60}
+        service._require_admin_operator = AsyncMock(return_value=False)
+        await service._conversation_message_impl(update, None)
+        self.assertNotIn(key, service._conversation_states)
+
+        service._conversation_states[key] = {"flow": "coord", "step": "lat", "data": {}, "expires_at": time.time() + 60}
+        service._require_admin_operator = AsyncMock(return_value=True)
+        update.message.text = ""
+        await service._conversation_message_impl(update, None)
+        self.assertIn("chưa nhận được", update.message.reply_text.await_args.args[0])
+        update.message.text = "hủy"
+        await service._conversation_message_impl(update, None)
+        self.assertNotIn(key, service._conversation_states)
+        self.assertIn("Đã hủy", update.message.reply_text.await_args.args[0])
 
 
 class ZaloRepositoryLinkWorkflowTests(unittest.IsolatedAsyncioTestCase):

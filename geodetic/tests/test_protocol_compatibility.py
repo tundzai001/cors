@@ -1,8 +1,13 @@
+Warning: truncated output (original token count: 12112)
+Total output lines: 857
+
 """Mixed-version license and command checks without hardware or app startup."""
 import ast
 import asyncio
 import base64
 from collections import OrderedDict
+from contextlib import redirect_stdout
+import io
 import importlib.util
 import json
 import logging
@@ -19,6 +24,7 @@ import urllib.parse
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 from queue import Empty, Full, Queue
+from typing import Any, NamedTuple
 from agent_test_support import load_agent
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -353,137 +359,7 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
                  and any(isinstance(t, ast.Name) and t.id in names for t in node.targets)]
         scope = {'os': SimpleNamespace(getenv=lambda key, default=None: default), 'DEFAULT_BACKEND_HOST': 'aitogy.click'}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(AGENT), 'exec'), scope)
-        self.assertEqual((scope['BACKEND_WS_HOST'], scope['BACKEND_WS_SCHEME'], scope['BACKEND_WS_PORT']),
-                         ('base.aitogy.com', 'wss', 443))
-        self.assertEqual(scope['BACKEND_HOST'], 'aitogy.click')
-
-    def test_websocket_log_uri_excludes_auth_token(self):
-        scope = load_functions(AGENT, {'_websocket_urls'}, dict(
-            BACKEND_WS_SCHEME='wss', BACKEND_WS_HOST='backend.example',
-            BACKEND_WS_PORT=443, MACHINE_SERIAL='LP_001122334455', urllib=urllib,
-        ))
-        token = 'synthetic-secret-token'
-        safe_uri, request_uri = scope['_websocket_urls'](token)
-        self.assertEqual(safe_uri, 'wss://backend.example:443/ws/pi/LP_001122334455')
-        self.assertNotIn(token, safe_uri)
-        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(request_uri).query), {'token': [token]})
-
-    def test_plaintext_websocket_requires_explicit_opt_in(self):
-        scope = load_functions(AGENT, {'_websocket_urls'}, dict(
-            BACKEND_WS_SCHEME='ws', BACKEND_WS_HOST='backend.example',
-            BACKEND_WS_PORT=8000, MACHINE_SERIAL='LP_001122334455', urllib=urllib,
-            ALLOW_INSECURE_AGENT_WS=False,
-        ))
-        with self.assertRaisesRegex(ValueError, 'requires ALLOW_INSECURE_AGENT_WS'):
-            scope['_websocket_urls']('synthetic-token')
-
-        scope['ALLOW_INSECURE_AGENT_WS'] = True
-        safe_uri, request_uri = scope['_websocket_urls']('synthetic-token')
-        self.assertEqual(safe_uri, 'ws://backend.example:8000/ws/pi/LP_001122334455')
-        self.assertTrue(request_uri.startswith(safe_uri + '?token='))
-
-        scope['BACKEND_WS_SCHEME'] = 'ftp'
-        with self.assertRaisesRegex(ValueError, 'must be ws or wss'):
-            scope['_websocket_urls']('synthetic-token')
-
-    async def test_dispatch_envelope_fallback_and_freshness(self):
-        class HTTPException(Exception):
-            def __init__(self, status_code, detail):
-                self.status_code = status_code
-        mqtt = SimpleNamespace(is_connected=lambda: True)
-        handler = SimpleNamespace(publish_message=Mock(), get_device_metadata=AsyncMock(return_value={}))
-        manager = SimpleNamespace(send_personal_message=AsyncMock(return_value=False))
-        scope = load_functions(ROOT / 'cors_dashboard/backend/app/command_dispatcher.py', {'send_command_to_pi'},
-                               dict(json=json, logging=logging, secrets=secrets,
-                                    time=SimpleNamespace(time=lambda: 1000), mqtt_client=mqtt,
-                                    mqtt_handler=handler, pi_manager=manager, HTTPException=HTTPException,
-                                    SimpleNamespace=SimpleNamespace, is_readonly_base=Mock(return_value=False)))
-        original = {'command': 'PROVISION_DEVICE', 'payload': {'name': 'New name'}}
-        result = await scope['send_command_to_pi']('test-device', original)
-        self.assertEqual(result['channel'], 'mqtt')
-        envelope = json.loads(handler.publish_message.call_args.args[1])
-        self.assertEqual(original, {'command': 'PROVISION_DEVICE', 'payload': {'name': 'New name'}})
-        self.assertEqual(envelope['payload'], original['payload'])
-        self.assertRegex(envelope['command_id'], r'^[A-Za-z0-9_-]{16,100}$')
-        self.assertEqual((envelope['issued_at'], envelope['expires_at']), (1000, 1300))
-        # Run the real agent's ingress validation up to payload validation.
-        record = Mock()
-        agent_scope = load_functions(AGENT, {'process_command', '_process_command',
-                                           '_extract_command_payload', '_accept_command_envelope',
-                                           '_validate_received_command'}, dict(
-            asyncio=asyncio, command_execution_lock=asyncio.Lock(),
-            AgentManager=object, GNSSReader=object, mqtt=SimpleNamespace(Client=object),
-            time=SimpleNamespace(time=lambda: 1000), re=re, logging=logging,
-            _record_command_result=record, send_status=AsyncMock(),
-            command_replay_cache_healthy=True,
-            seen_command_ids=OrderedDict(),
-            _persist_seen_command_ids=Mock(),
-            _validate_command_payload=lambda *args: (False, 'stop after envelope validation'),
-        ))
-        await agent_scope['process_command']('mqtt', envelope, object(), None, mqtt)
-        self.assertIn(envelope['command_id'], agent_scope['seen_command_ids'])
-        record.reset_mock()
-        await agent_scope['process_command']('mqtt', envelope, object(), None, mqtt)
-        self.assertEqual(record.call_args.args[3], 'replayed command id')
-        expired = {**envelope, 'command_id': secrets.token_urlsafe(18), 'expires_at': 999}
-        await agent_scope['process_command']('mqtt', expired, object(), None, mqtt)
-        self.assertNotIn(expired['command_id'], agent_scope['seen_command_ids'])
-        handler.publish_message.side_effect = ConnectionError('publish failed')
-        manager.send_personal_message.return_value = True
-        result = await scope['send_command_to_pi']('test-device', original)
-        self.assertEqual(result['channel'], 'websocket')
-        manager.send_personal_message.return_value = False
-        with self.assertRaises(HTTPException) as error:
-            await scope['send_command_to_pi']('test-device', original)
-        self.assertEqual(error.exception.status_code, 503)
-
-    def test_agent_command_validators_reject_bad_caster_and_raw_command_fields(self):
-        scope = load_functions(AGENT, {'_validate_auto_base_payload', '_validate_raw_commands_payload'}, {
-            'base64': base64,
-        })
-        validate_base = scope['_validate_auto_base_payload']
-        valid = {'ip': 'caster.test', 'port': 2101, 'user': 'rover', 'password': 'secret', 'mountpoint': 'BASE'}
-        self.assertIsNone(validate_base(valid))
-        for payload, error in (
-            ({**valid, 'enable_itrf_vn2000_transform': 'true'}, 'must be a boolean'),
-            ({**valid, 'ip': ''}, 'missing CORS'),
-            ({**valid, 'password': ''}, 'missing CORS'),
-            ({**valid, 'port': 'invalid'}, 'invalid CORS port'),
-            ({**valid, 'port': 65536}, 'invalid CORS port'),
-            ({**valid, 'user': 'rover\r\nSOURCE injected'}, 'invalid CORS connection fields'),
-        ):
-            self.assertIn(error, validate_base(payload))
-
-        agent = SimpleNamespace(detected_chip={'port': 'COM3'})
-        validate_commands = scope['_validate_raw_commands_payload']
-        encoded = base64.b64encode(b'config').decode()
-        self.assertIsNone(validate_commands({'commands_b64': [encoded]}, agent))
-        self.assertEqual(validate_commands({'commands_b64': []}, agent), 'missing payload.commands_b64')
-        self.assertEqual(validate_commands({'commands_b64': ['%%%']}, agent), 'raw command is not valid base64')
-        self.assertEqual(validate_commands({'commands_b64': ['x' * 4097]}, agent), 'invalid raw command item')
-        self.assertEqual(validate_commands({'commands_b64': [encoded] * 201}, agent), 'too many raw commands')
-        self.assertEqual(validate_commands({'commands_b64': [encoded]}, SimpleNamespace(detected_chip={})),
-                         'no detected serial port')
-
-    async def test_device_lock_command_success_failure_and_unlock_paths(self):
-        record = Mock()
-        send_status = AsyncMock()
-        unlock_event = SimpleNamespace(set=Mock())
-        scope = load_functions(AGENT, {'_handle_device_lock_commands'}, {
-            'create_remote_lock': Mock(side_effect=[True, False]),
-            'is_remote_locked': Mock(return_value=False),
-            'remove_remote_lock': Mock(side_effect=[True, False]),
-            'current_state': 'LOCKED', 'remote_unlock_event': unlock_event,
-            'get_device_lock_status': Mock(return_value={'locked_servers': [1]}),
-            '_record_command_result': record, 'send_status': send_status, 'logging': logging,
-        })
-        handle = scope['_handle_device_lock_commands']
-        agent = object(); mqtt = object()
-        self.assertTrue(await handle('LOCK_DEVICE', 'mqtt', {'locked_servers': [1]}, 'lock-ok', agent, mqtt))
-        self.assertEqual(record.call_args.args[2:4], ('success', 'device locked'))
-        unlock_event.set.assert_called_once()
-        self.assertTrue(await handle('LOCK_DEVICE', 'mqtt', {}, 'lock-error', agent, mqtt))
-        self.assertEqual(record.call_args.args[2:4], ('error', 'failed to create remote lock'))
+        self.assertEqual((scope['BAC…2112 tokens truncated… lock'))
         self.assertTrue(await handle('UNLOCK_DEVICE', 'mqtt', {}, 'unlock-ok', agent, mqtt))
         self.assertEqual(record.call_args.args[2:4], ('success', 'device unlocked'))
         self.assertTrue(await handle('UNLOCK_DEVICE', 'mqtt', {}, 'unlock-error', agent, mqtt))
@@ -542,6 +418,312 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(subscribers.get_nowait(), b'next-frame')
         self.assertEqual(subscribers.qsize(), 0)
         telemetry.assert_called_once_with('queue', 'rtcm_dispatch_drops')
+
+
+class DiagnosticUtilityTests(unittest.TestCase):
+    def test_serial_rtcm_diagnostic_handles_connect_failure_interrupt_and_stats(self):
+        source = ROOT / 'geodetic/check_ublox_rtcm_output.py'
+        serial = SimpleNamespace(Serial=Mock(side_effect=[OSError('no port'), Mock(read=Mock(side_effect=KeyboardInterrupt))]))
+        decoder = Mock()
+        decoder.get_stats.side_effect = [{}, {'1005': {'count': 2, 'interval': 1.5}}]
+        scope = load_functions(source, {'_print_decoded', '_listen_for_rtcm', '_print_stats', 'main'}, {
+            'time': time, 'serial': serial, 'RTCMSignalDecoder': Mock(return_value=decoder),
+        })
+        with redirect_stdout(io.StringIO()) as output:
+            scope['main']('missing-port', 115200)
+            scope['main']('test-port', 38400)
+            scope['_print_stats'](decoder)
+        self.assertIn('Lỗi kết nối', output.getvalue())
+        self.assertIn('Không đếm được bản tin nào', output.getvalue())
+        self.assertIn('1005', output.getvalue())
+        serial.Serial.assert_any_call('missing-port', 115200, timeout=1)
+        serial.Serial.assert_any_call('test-port', 38400, timeout=1)
+
+        with redirect_stdout(io.StringIO()) as decoded_output:
+            scope['_print_decoded']({
+                'packets': [{'messageType': 1077, 'satelliteCount': 8}],
+                'satellites': [{'id': str(index), 'cnr': 45} for index in range(6)],
+            })
+        self.assertIn('PHÁT HIỆN BẢN TIN MSM7', decoded_output.getvalue())
+        self.assertIn('và 1 vệ tinh khác', decoded_output.getvalue())
+
+    def test_rtcm_flow_framer_resynchronizes_and_keeps_partial_frames(self):
+        source = ROOT / 'tools/diagnostics/debug_rtcm_flow.py'
+        scope = load_functions(source, {'crc24q', '_next_rtcm3_frame', 'extract_rtcm3_frames'}, {})
+        payload = b'\x3e\xd0\x01'
+        header = b'\xd3\x00' + bytes([len(payload)]) + payload
+        crc = scope['crc24q'](header)
+        frame = header + crc.to_bytes(3, 'big')
+
+        self.assertEqual(scope['extract_rtcm3_frames'](bytearray(b'noise' + frame + frame)), [frame, frame])
+        self.assertEqual(scope['extract_rtcm3_frames'](bytearray(b'noise')), [])
+        partial_header = bytearray(b'\xd3\x00')
+        self.assertEqual(scope['extract_rtcm3_frames'](partial_header), [])
+        self.assertEqual(partial_header, b'\xd3\x00')
+        partial_frame = bytearray(header)
+        self.assertEqual(scope['extract_rtcm3_frames'](partial_frame), [])
+        self.assertEqual(partial_frame, header)
+        self.assertEqual(scope['extract_rtcm3_frames'](bytearray(b'\xd3\xfc\x00\x00\x00\x00')), [])
+        corrupt = bytearray(frame)
+        corrupt[-1] ^= 0xff
+        self.assertEqual(scope['extract_rtcm3_frames'](corrupt), [])
+
+    def test_tracker_parser_handles_nmea_rtcm_fragments_and_mqtt_callbacks(self):
+        source = ROOT / 'geodetic/track_rtcm_mqtt.py'
+        scope = load_functions(source, {'_parse_nmea_sentence', '_parse_rtcm_message', 'parse_payload',
+                                        'on_connect', 'on_message'}, {
+            'time': SimpleNamespace(time=Mock(side_effect=[10.0, 12.5])),
+            'datetime': SimpleNamespace(now=Mock(return_value=SimpleNamespace(strftime=lambda _fmt: 'test-time'))),
+            'MQTT_HOST': 'broker.test', 'MQTT_PORT': 1883, 'MQTT_TOPIC': 'device/test/upload',
+            'last_msg_time': None, 'msg_count': 0,
+        })
+        parser = scope['parse_payload']
+        complete = b'\xd3\x00\x03\x3e\xd0\x01\x00\x00\x00'
+        self.assertEqual(parser(b'$GPGGA,1\r\n' + complete + b'\xd3\x00\x02\x3e\xd0'),
+                         'NMEA ($GPGGA) + RTCM3 (Type: 1005) + RTCM3 (Type: 1005) + '
+                         'RTCM3 (Type: 1005 - Bị phân mảnh)')
+        self.assertIn('NMEA ($GPRMC)', parser(b'$GPRMC,partial'))
+        self.assertEqual(parser(b'junk'), 'Dữ liệu Hex không xác định (Unknown Binary)')
+        self.assertEqual(parser(b'\xd3\x00'), 'Dữ liệu Hex không xác định (Unknown Binary)')
+
+        client = Mock()
+        with redirect_stdout(io.StringIO()):
+            scope['on_connect'](client, None, None, 0)
+            scope['on_connect'](client, None, None, 5)
+            scope['on_message'](client, None, SimpleNamespace(payload=b'$GPGGA,1\r\n'))
+            scope['on_message'](client, None, SimpleNamespace(payload=b'junk'))
+        client.subscribe.assert_called_once_with('device/test/upload')
+        self.assertEqual(scope['msg_count'], 2)
+
+    def test_rtcm_analyzer_buffer_recovers_after_garbage_and_decode_errors(self):
+        source = ROOT / 'tools/diagnostics/rtcm_mqtt_analyzer.py'
+
+        class Reader:
+            def __init__(self, stream, quitonerror):
+                self.stream = stream
+                self.quitonerror = quitonerror
+
+            def __iter__(self):
+                return iter([(self.stream.read(), SimpleNamespace(identity=1005))])
+
+        scope = load_functions(source, {'_parse_rtcm_message', '_process_next_rtcm_message', 'on_message'}, {
+            'BytesIO': io.BytesIO, 'RTCMReader': Reader, 'buffer': bytearray(),
+        })
+        frame = b'\xd3\x00\x00\x00\x00\x00'
+        self.assertFalse(scope['_process_next_rtcm_message']())
+        self.assertEqual(scope['buffer'], bytearray())
+        scope['buffer'] = bytearray(b'noise' + frame)
+        self.assertTrue(scope['_process_next_rtcm_message']())
+        self.assertEqual(scope['buffer'], bytearray(frame))
+        with redirect_stdout(io.StringIO()):
+            self.assertTrue(scope['_process_next_rtcm_message']())
+        self.assertEqual(scope['buffer'], bytearray())
+
+        scope['_parse_rtcm_message'] = lambda _frame, _length: False
+        scope['buffer'] = bytearray(frame)
+        self.assertTrue(scope['_process_next_rtcm_message']())
+        self.assertEqual(scope['buffer'], bytearray(frame[1:]))
+        scope['buffer'] = bytearray(b'\xd3\x00')
+        self.assertFalse(scope['_process_next_rtcm_message']())
+        scope['buffer'] = bytearray(b'\xd3\x00\x04')
+        self.assertFalse(scope['_process_next_rtcm_message']())
+
+        scope['_parse_rtcm_message'] = lambda _frame, _length: True
+        scope['buffer'] = bytearray()
+        scope['on_message'](None, None, SimpleNamespace(payload=frame))
+        self.assertEqual(scope['buffer'], bytearray())
+
+
+class AgentRecentDecoderTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = load_agent({'RTCMSignalDecoder'}, {
+            'math': math, 'time': time, 'Any': Any, 'NamedTuple': NamedTuple,
+        }, AGENT)
+        self.decoder = self.scope['RTCMSignalDecoder']()
+
+    def publisher(self):
+        scope = load_agent({'RTCMPublisherMQTT'}, {
+            'asyncio': asyncio, 'json': json, 'logging': logging, 'math': math, 'time': time,
+            'threading': threading, 'Queue': Queue, 'Empty': Empty,
+            'Any': Any, 'NamedTuple': NamedTuple,
+            'mqtt': SimpleNamespace(Client=object, MQTT_ERR_SUCCESS=0),
+            'HAS_RTCM_DECODER': True, 'active_websocket_connection': None,
+        }, AGENT)
+        publisher = scope['RTCMPublisherMQTT'].__new__(scope['RTCMPublisherMQTT'])
+        publisher.serial_number = 'S'
+        publisher.decoder = SimpleNamespace(_base_positions={})
+        publisher.agent_manager = None
+        publisher.mqtt_client = None
+        publisher.loop = None
+        return scope, publisher
+
+    def reader(self):
+        ports = SimpleNamespace(comports=Mock(return_value=[]))
+        scope = load_agent({'GNSSReader'}, {
+            'asyncio': asyncio, 'json': json, 'logging': logging, 'math': math, 'time': time,
+            'threading': threading, 'Queue': Queue, 'Empty': Empty,
+            'Any': Any, 'NamedTuple': NamedTuple,
+            'serial': SimpleNamespace(tools=SimpleNamespace(list_ports=ports)),
+            'find_chip_robustly': Mock(return_value=None), 'is_remote_locked': Mock(return_value=False),
+            '_mark_gnss_data_stale': Mock(),
+        }, AGENT)
+        reader = scope['GNSSReader'].__new__(scope['GNSSReader'])
+        reader.port = 'COM1'
+        reader.baudrate = 115200
+        reader.log = Mock()
+        reader.buffer_overflows = 0
+        reader._reader_error_count = 0
+        reader._consecutive_read_failures = 0
+        reader._last_error_log_time = 0
+        return scope, reader
+
+    @staticmethod
+    def ephemeris(*, geo=False):
+        return {
+            'toe': 100.0, 'M0': 0.3, 'deln': 0.0, 'A': 26_560_000.0,
+            'e': 0.01, 'omg': 0.2, 'cuc': 0.0, 'cus': 0.0, 'crc': 0.0,
+            'crs': 0.0, 'i0': 0.94, 'idot': 0.0, 'cic': 0.0, 'cis': 0.0,
+            'OMG0': 1.0, 'OMGd': 0.0, 'is_geo': geo,
+        }
+
+    def test_ephemeris_position_handles_systems_and_week_rollover(self):
+        self.assertIsNone(self.decoder._eph2pos({'toe': 100.0, 'A': 0.0}, 100.0, 'GPS'))
+        for system, eph, epoch in (
+            ('GPS', self.ephemeris(), 700_000.0),
+            ('GALILEO', self.ephemeris(), -700_000.0),
+            ('BEIDOU', self.ephemeris(geo=True), 100.0),
+        ):
+            with self.subTest(system=system):
+                position = self.decoder._eph2pos(eph, epoch, system)
+                self.assertEqual(len(position), 3)
+                self.assertTrue(all(math.isfinite(value) for value in position))
+
+    def test_msm_angles_use_cache_then_ephemeris_and_reject_missing_positions(self):
+        with patch('time.time', return_value=100.0):
+            self.decoder._azel_cache['S'] = {'cached': (98.0, 12.0, 34.0)}
+            self.assertEqual(self.decoder._msm_satellite_angles('S', 'cached', 0, 'GPS', 5), (12.0, 34.0))
+            self.assertEqual(self.decoder._msm_satellite_angles('S', 'missing', 0, 'GPS', 5), (0.0, 0.0))
+            self.decoder._base_positions['S'] = (1.0, 2.0, 3.0)
+            self.decoder._ephemeris_data['S'] = {'gps': {'type': 'gps'}}
+            self.decoder._eph2pos = Mock(return_value=(4.0, 5.0, 6.0))
+            self.decoder._satazel = Mock(return_value=(120.0, 45.0))
+            self.assertEqual(self.decoder._msm_satellite_angles('S', 'gps', 1000, 'GPS', 5), (120.0, 45.0))
+            self.assertEqual(self.decoder._azel_cache['S']['gps'], (100.0, 120.0, 45.0))
+            self.decoder._ephemeris_data['S']['glo'] = {'type': 'glonass'}
+            self.decoder._glonass_eph2pos = Mock(return_value=None)
+            self.assertEqual(self.decoder._msm_satellite_angles('S', 'glo', 1000, 'GLONASS', 0), (0.0, 0.0))
+            self.decoder._glonass_eph2pos.assert_called_once()
+
+    def test_msm_collection_filters_bad_signal_and_offsets_qzss_prn(self):
+        self.decoder._best_signal = Mock(side_effect=[(4, 36.4), (None, -1)])
+        self.decoder._msm_satellite_angles = Mock(return_value=(90.0, 25.0))
+        satellites = self.decoder._collect_msm_satellites(
+            1117, 'S', SimpleNamespace(system='jp', nav_system='QZSS'), [1, 2], {}, 123, 456
+        )
+        self.assertEqual(len(satellites), 1)
+        self.assertEqual(satellites[0]['prn'], 193)
+        self.assertEqual(satellites[0]['snr'], 36)
+        self.assertEqual(satellites[0]['signalId'], 4)
+        self.assertTrue(satellites[0]['isTracking'])
+        self.assertEqual(satellites[0]['lastSeen'], 456)
+
+    def test_rtcm_packet_extraction_and_message_statistics(self):
+        self.assertEqual(self.decoder._extract_rtcm_packet(b'noise'), (None, b''))
+        self.assertEqual(self.decoder._extract_rtcm_packet(b'noise\xd3\x00'), (None, b'\xd3\x00'))
+        frame = b'\xd3\x00\x01\xab\x00\x00\x00'
+        self.assertEqual(self.decoder._extract_rtcm_packet(b'noise' + frame + b'tail'), (frame, b'tail'))
+        with patch('time.time', side_effect=(10.0, 12.5)):
+            self.decoder._record_rtcm_message_stats('S', 1005)
+            self.decoder._record_rtcm_message_stats('S', 1005)
+        stats = self.decoder._stats_by_serial['S']['1005']
+        self.assertEqual(stats['count'], 2)
+        self.assertEqual(stats['interval'], 2.5)
+
+    def test_nmea_health_and_gga_height_paths(self):
+        gst = Mock()
+        gsv = Mock()
+        scope = load_agent({'_update_local_nmea_health', '_gga_ellipsoid_position'}, {
+            '_record_nmea_type': Mock(), '_record_gst_quality': gst, '_record_gsv_quality': gsv,
+            'time': SimpleNamespace(time=lambda: 200.0),
+        }, AGENT)
+        scope['_update_local_nmea_health']('')
+        scope['_update_local_nmea_health']('$GPGST,1,2,3,4,5,6,7,8')
+        scope['_update_local_nmea_health']('$GPGSV,1,1,2,1,2,3,40')
+        gst.assert_called_once()
+        gsv.assert_called_once()
+        parts = [''] * 12
+        parts[9], parts[11] = '100', '2'
+        self.assertEqual(scope['_gga_ellipsoid_position'](parts, 20.0, 106.0), (20.0, 106.0, 102.0))
+        scope['LAST_HPPOSLLH_COORD'] = (20.0001, 106.0001, 103.4)
+        scope['LAST_HPPOSLLH_TS'] = 199.0
+        self.assertEqual(scope['_gga_ellipsoid_position'](parts, 20.0, 106.0), (20.0001, 106.0001, 103.4))
+
+    def test_rtcm_skyview_normalizes_satellites_and_decodes_incremental_chunks(self):
+        scope, publisher = self.publisher()
+        nav_system, satellites = publisher._rtcm_skyview_payload({
+            'packets': [{'navSystem': 'QZSS'}],
+            'satellites': [
+                {'prn': 193, 'system': 'jp', 'cnr': 42.5, 'azimuth': 90, 'elevation': 30},
+                {'prn': 1, 'system': 'custom', 'snr': 5},
+            ],
+        })
+        self.assertEqual(nav_system, 'QZSS')
+        self.assertEqual(satellites[0]['system'], 'QZSS')
+        self.assertEqual(satellites[0]['snr'], 42.5)
+        self.assertEqual(satellites[1]['system'], 'custom')
+
+        parsed = {'satellites': [{'prn': 1}]}
+        publisher._should_publish_rtcm_skyview = Mock(return_value=True)
+        publisher._ensure_rtcm_base_position = Mock()
+        publisher._rtcm_skyview_payload = Mock(return_value=('GPS', satellites))
+        publisher._publish_rtcm_skyview = Mock()
+        publisher.decoder.decode_sync = Mock(side_effect=[parsed, None])
+        publisher._decode_rtcm_chunk(b'frame', 'topic')
+        publisher._ensure_rtcm_base_position.assert_called_once_with(True)
+        publisher._publish_rtcm_skyview.assert_called_once_with('topic', 'GPS', satellites)
+        self.assertEqual(publisher.decoder.decode_sync.call_count, 2)
+        scope['HAS_RTCM_DECODER'] = False
+        publisher._decode_rtcm_chunk(b'ignored', 'topic')
+
+    def test_reader_buffer_resynchronization_and_read_failure_threshold(self):
+        scope, reader = self.reader()
+        oversized = bytearray(b'x' * 5000 + b'$GPGGA' + b'x' * 4000)
+        reader._trim_reader_buffer(oversized)
+        self.assertEqual(oversized[0], ord('$'))
+        self.assertEqual(reader.buffer_overflows, 1)
+        oversized = bytearray(b'x' * 9000)
+        reader._trim_reader_buffer(oversized)
+        self.assertFalse(oversized)
+        self.assertEqual(reader.buffer_overflows, 2)
+
+        reader._parse_buffer = Mock(side_effect=[bytearray(b'ab'), bytearray()])
+        self.assertEqual(reader._parse_reader_buffer_batch(bytearray(b'abcd')), bytearray())
+        self.assertEqual(reader._parse_buffer.call_count, 2)
+        with patch.object(scope['time'], 'sleep'):
+            self.assertEqual([reader._handle_reader_read_error('COM1', OSError('read'), bytearray(b'x'))
+                              for _ in range(4)], [False] * 4)
+            buffer = bytearray(b'stale')
+            self.assertTrue(reader._handle_reader_read_error('COM1', OSError('read'), buffer))
+        self.assertFalse(buffer)
+        scope['_mark_gnss_data_stale'].assert_called_once()
+
+    def test_reader_port_refresh_handles_present_missing_and_redetected_port(self):
+        scope, reader = self.reader()
+        ports = scope['serial'].tools.list_ports
+        ports.comports.return_value = [SimpleNamespace(device='COM1')]
+        self.assertEqual(reader._refresh_reader_port('COM1', bytearray()), ('COM1', True))
+        ports.comports.return_value = []
+        scope['find_chip_robustly'].return_value = None
+        with patch.object(scope['time'], 'sleep'):
+            self.assertEqual(reader._refresh_reader_port('COM1', bytearray()), ('COM1', False))
+        scope['find_chip_robustly'].return_value = {'port': 'COM2', 'baud': 57600}
+        reader._reader_error_count = 3
+        buffer = bytearray(b'partial')
+        self.assertEqual(reader._refresh_reader_port('COM1', buffer), ('COM2', True))
+        self.assertEqual(reader.port, 'COM2')
+        self.assertEqual(reader.baudrate, 57600)
+        self.assertEqual(reader._reader_error_count, 0)
+        self.assertFalse(buffer)
 
 
 if __name__ == '__main__':

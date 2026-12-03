@@ -9,7 +9,8 @@ from unittest.mock import Mock
 
 class MqttSourceStatusTests(unittest.TestCase):
     def setUp(self):
-        tree = ast.parse((Path(__file__).resolve().parents[1] / 'geotek_daithanh_aitogy.py').read_text())
+        source = Path(__file__).resolve().parents[1] / 'geotek_daithanh_aitogy.py'
+        tree = ast.parse(source.read_text())
         worker = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'MqttSourceWorker')
         names = {'_target_enabled', '_server_target_config', '_server_target_enabled', '_server_target_can_push',
                  '_derive_status', '_active_nmea_snapshot', '_base_status_config', '_status_primary_server_config',
@@ -24,7 +25,7 @@ class MqttSourceStatusTests(unittest.TestCase):
                           rtcm_signal_decoder=SimpleNamespace(get_stats=lambda serial: {'1006': {'last_seen': 995}, '1077': {'last_seen': 995}}))
         methods += [node for node in tree.body if isinstance(node, ast.FunctionDef)
                     and node.name == 'normalize_lte_gnss_options']
-        exec(compile(ast.Module(body=methods, type_ignores=[]), 'lte-status.py', 'exec'), self.scope)
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(source), 'exec'), self.scope)
         self.worker = SimpleNamespace(serial='LTE', name='HT.VuQuang', topic_status='test/status',
             cfg=dict(topic='source', server1_enabled=True, target_host='caster', target_port=2101,
                      target_mp='BASE', target_pass='secret', server1_stream_on_demand=True, server1_stream_active=False),

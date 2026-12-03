@@ -32,7 +32,7 @@ def load_method(filename, name, scope, last=False):
                                          '_reconnect_if_target_changed'})
         for helper in helpers:
             helper.decorator_list = []
-    exec(compile(ast.Module(body=[*helpers, methods[-1 if last else 0]], type_ignores=[]), filename, 'exec'), scope)
+    exec(compile(ast.Module(body=[*helpers, methods[-1 if last else 0]], type_ignores=[]), str(ROOT / filename), 'exec'), scope)
     return scope[name]
 
 
@@ -82,7 +82,7 @@ class ServiceConfigPatchTests(unittest.TestCase):
         status = SimpleNamespace(get_runtime_config=lambda serial: dict(stored), update_runtime_config=Mock())
         config = SimpleNamespace(update_mqtt_source_config=Mock(return_value=True))
         scope = {'datetime': datetime, 'timezone': timezone, 'status_mgr': status, 'config_mgr': config}
-        exec(compile(ast.Module(body=helpers, type_ignores=[]), 'relay.py', 'exec'), scope)
+        exec(compile(ast.Module(body=helpers, type_ignores=[]), str(ROOT / 'geotek_daithanh_aitogy.py'), 'exec'), scope)
         apply = load_method('geotek_daithanh_aitogy.py', '_persist_remote_config', scope, last=True)
         agent = SimpleNamespace(serial='LTE', cfg=dict(stored), log=Mock(), socket_lock=Lock(),
                                 _target_socks={}, _target_sock=None)

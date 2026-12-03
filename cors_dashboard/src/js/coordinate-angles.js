@@ -29,7 +29,7 @@
         if (parts.length !== 3 || !/^[+-]?\d{1,3}$/.test(parts[0]) || !/^\d{1,2}$/.test(parts[1]) || !/^\d{1,2}(?:\.\d+)?$/.test(parts[2])) {
             throw new Error('Nhập DMS như 22°20′40.1″N hoặc 22 20 40.1.');
         }
-        return {degrees: Number(parts[0]), minutes: Number(parts[1]), seconds: Number(parts[2])};
+        return {degrees: Math.abs(Number(parts[0])), minutes: Number(parts[1]), seconds: Number(parts[2])};
     }
 
     function parsePackedDms(text, axis) {

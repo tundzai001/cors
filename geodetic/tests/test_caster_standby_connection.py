@@ -52,7 +52,7 @@ class CasterStandbyTests(unittest.TestCase):
                      rtcm_subscribers=[], control_plane_fail_open_event=Event(), is_remote_locked=lambda sid=None: False,
                      is_valid_rtcm3_packet=lambda data: data.startswith(b'\xd3'),
                      _telemetry_inc=Mock(), logging=SimpleNamespace(debug=Mock(), info=Mock()))
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'agent.py', 'exec'), scope)
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / 'agent_universal.py'), 'exec'), scope)
         cfg = dict(server1_enabled=True, serverhost1='caster', port1=2101, mountpoint1='BASE', password1='secret',
                    ntrip_version1=2, stream_on_demand=True, stream_active=False,
                    server1_stream_on_demand=True, server1_stream_active=False)
@@ -96,7 +96,7 @@ class CasterStandbyTests(unittest.TestCase):
         runtime = {}
         scope = {'status_mgr': SimpleNamespace(get_runtime_config=lambda serial: dict(runtime),
                                                update_runtime_config=lambda serial, cfg: runtime.update(cfg))}
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'lte.py', 'exec'), scope)
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / 'geotek_daithanh_aitogy.py'), 'exec'), scope)
         agent = SimpleNamespace(serial='LTE', cfg=dict(server1_enabled=True, target_host='caster', target_port=2101,
                                 target_mp='BASE', target_pass='secret', server1_stream_on_demand=True,
                                 server1_stream_active=True), socket_lock=Lock(), _target_socks={'server1': Mock()},
