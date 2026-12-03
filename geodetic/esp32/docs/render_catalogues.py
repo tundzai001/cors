@@ -1,4 +1,4 @@
-"""Render the four Markdown catalogues to PDF. Requires reportlab."""
+"""Render the customer-facing firmware catalogues to PDF. Requires reportlab."""
 import os
 from pathlib import Path
 import argparse
@@ -99,6 +99,28 @@ class Catalogue(BaseDocTemplate):
             self.canv.addOutlineEntry(flowable.getPlainText(), key, level=level, closed=False)
 
 
+def _output_directory(value):
+    root = ROOT.resolve()
+    path = Path(value)
+    output = (root / path).resolve() if not path.is_absolute() else path.resolve()
+    if output == root or not output.is_relative_to(root):
+        raise ValueError(f"output directory must be a child of {root}")
+    return output
+
+
+def _output_path(value):
+    root = ROOT.resolve()
+    output = Path(value)
+    if not output.is_absolute():
+        output = root / output
+    if output.is_symlink():
+        raise ValueError(f"refusing to write through output symlink: {output}")
+    resolved = output.resolve()
+    if resolved == root or not resolved.is_relative_to(root):
+        raise ValueError(f"output file must be inside {root}")
+    return resolved
+
+
 def _code_block(lines, index, sheet):
     block = []
     index += 1
@@ -192,10 +214,11 @@ def _story(source, sheet):
 
 
 def render(source, output):
+    output = _output_path(output)
     sheet = styles()
     story, title = _story(source, sheet)
 
-    label = "NỘI BỘ" if "inside" in source.stem else "KHÁCH HÀNG"
+    label = "KHÁCH HÀNG"
 
     def page(canvas, doc):
         canvas.saveState()
@@ -229,12 +252,12 @@ def safe_path(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--font-dir", help="Directory containing the four DejaVu TTF fonts")
-    parser.add_argument("--output-dir", type=Path, default=ROOT)
+    parser.add_argument("--output-dir", type=Path, help="Directory inside docs for generated PDFs")
     args = parser.parse_args()
 
-    output_dir = Path(safe_path(args.output_dir))
+    output_dir = ROOT if args.output_dir is None else _output_directory(args.output_dir)
     font_dir = safe_path(args.font_dir) if args.font_dir else None
     fonts(font_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    for source in sorted(ROOT.glob("Catalogue-*.md")):
+    for source in sorted(ROOT.glob("Catalogue-*-customer.md")):
         render(source, output_dir / source.with_suffix(".pdf").name)

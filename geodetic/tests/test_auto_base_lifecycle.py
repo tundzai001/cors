@@ -586,5 +586,189 @@ class ReferenceCheckTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(send_status.await_count, 2)
 
 
+class NtripClientProtocolTests(unittest.TestCase):
+    def setUp(self):
+        self.messages = []
+        self.sink = Mock()
+        self.fresh_gga = Mock(return_value=None)
+        self.scope = load({'NTRIPClientWorker'}, {
+            'threading': threading, 'time': time, 'base64': base64,
+            'socket': SimpleNamespace(timeout=TimeoutError),
+            'dispatch_rtcm_data': Mock(), 'is_remote_locked': Mock(return_value=False),
+            '_get_fresh_outbound_gga': self.fresh_gga, '_telemetry_inc': Mock(),
+        })
+        self.worker = self.scope['NTRIPClientWorker'](
+            {'rtcmserver1': 'caster.test', 'rtcmport1': '2101', 'rtcmmountpoint1': 'VRS',
+             'rtcmusername1': 'rover', 'rtcmpassword1': 'secret', 'reconnectioninterval': 7},
+            lambda level, message: self.messages.append((level, message)),
+            correction_sink=self.sink,
+        )
+        self.raw_packet = b'\xd3\x00\x03\x3e\xd0\x00'
+        self.packet = self.raw_packet + self.scope['_crc24q'](self.raw_packet).to_bytes(3, 'big')
+
+    class Socket:
+        def __init__(self, incoming=b''):
+            self.incoming = bytearray(incoming)
+            self.sent = []
+            self.timeouts = []
+            self.closed = False
+
+        def settimeout(self, value):
+            self.timeouts.append(value)
+
+        def recv(self, size):
+            chunk = bytes(self.incoming[:size])
+            del self.incoming[:size]
+            return chunk
+
+        def sendall(self, data):
+            self.sent.append(bytes(data))
+
+        def close(self):
+            self.closed = True
+
+    def test_connection_settings_reject_incomplete_or_invalid_ports(self):
+        worker = self.scope['NTRIPClientWorker']({}, Mock())
+        self.assertIsNone(worker._client_connection_settings())
+        worker.config = {'rtcmserver1': 'caster', 'rtcmport1': 'bad', 'rtcmmountpoint1': 'VRS', 'rtcmusername1': 'u'}
+        self.assertIsNone(worker._client_connection_settings())
+        self.assertEqual(self.worker._client_connection_settings(),
+                         ('caster.test', 2101, 'VRS', 'rover', 'secret', 7))
+
+    def test_response_header_reads_http_and_icy_and_rejects_failure_paths(self):
+        http = self.Socket(b'HTTP/1.1 200 OK\r\nX-Test: yes\r\n\r\n' + self.packet)
+        self.assertEqual(self.worker._read_client_response_header(http),
+                         b'HTTP/1.1 200 OK\r\nX-Test: yes\r\n\r\n')
+        self.assertTrue(http.timeouts)
+        self.assertLessEqual(max(http.timeouts), 2.0)
+
+        icy = self.Socket(b'ICY 200 OK\r\n' + self.packet)
+        self.assertEqual(self.worker._read_client_response_header(icy), b'ICY 200 OK\r\n')
+        self.assertTrue(icy.incoming.startswith(self.packet))
+
+        with self.assertRaisesRegex(ConnectionError, 'closed connection'):
+            self.worker._read_client_response_header(self.Socket())
+
+        oversized = self.Socket(b'x' * (16 * 1024))
+        with self.assertRaisesRegex(ConnectionError, '16 KiB limit'):
+            self.worker._read_client_response_header(oversized)
+
+    def test_response_header_deadline_and_authentication_outcomes(self):
+        now = [0.0]
+        self.scope['time'] = SimpleNamespace(monotonic=lambda: now[0], time=lambda: 0.0)
+
+        class SlowSocket(self.Socket):
+            def recv(inner, _size):
+                now[0] = 16.0
+                return b'x'
+
+        with self.assertRaisesRegex(TimeoutError, 'timed out'):
+            self.worker._read_client_response_header(SlowSocket())
+
+        self.scope['time'] = time
+        accepted = self.Socket(b'HTTP/1.1 200 OK\r\n\r\n')
+        self.worker._authenticate_client_socket(accepted, 'VRS', 'rover', 'secret')
+        request = accepted.sent[0].decode('ascii')
+        self.assertIn('GET /VRS HTTP/1.0', request)
+        self.assertIn('Authorization: Basic ' + base64.b64encode(b'rover:secret').decode(), request)
+        self.assertIn(('INFO', '[RTCM Client] Authenticated. Receiving correction data.'), self.messages)
+
+        rejected = self.Socket(b'HTTP/1.1 401 Unauthorized\r\n\r\n')
+        with self.assertRaisesRegex(ConnectionError, '401 Unauthorized'):
+            self.worker._authenticate_client_socket(rejected, 'VRS', 'rover', 'secret')
+
+    def test_initial_and_periodic_gga_handle_fresh_missing_and_send_failure(self):
+        sock = self.Socket()
+        self.fresh_gga.return_value = '$GNGGA,fix'
+        self.worker._send_initial_client_gga(sock)
+        self.assertEqual(sock.sent, [b'$GNGGA,fix\r\n'])
+        self.assertEqual(self.worker.last_sent_gga, '$GNGGA,fix')
+        self.assertEqual(self.worker.total_rtcm_bytes, 0)
+
+        early, keep = self.worker._send_periodic_client_gga(sock, 4.0, 1.0)
+        self.assertEqual((early, keep), (1.0, True))
+        self.fresh_gga.return_value = None
+        sent_at, keep = self.worker._send_periodic_client_gga(sock, 7.0, 1.0)
+        self.assertEqual((sent_at, keep), (7.0, True))
+
+        self.fresh_gga.return_value = '$GNGGA,next'
+        failed = self.Socket()
+        failed.sendall = Mock(side_effect=OSError('closed'))
+        sent_at, keep = self.worker._send_periodic_client_gga(failed, 13.0, 7.0)
+        self.assertEqual((sent_at, keep), (7.0, False))
+        self.assertTrue(any(level == 'WARNING' and 'Failed to send GGA' in message for level, message in self.messages))
+
+    def test_initial_gga_reports_raw_or_missing_and_receive_timeout_is_nonfatal(self):
+        self.scope['_get_fresh_outbound_gga'].return_value = None
+        self.scope['LAST_RAW_GGA'] = '$GNGGA,old'
+        self.scope['LAST_RAW_GGA_TS'] = 0.0
+        self.worker._send_initial_client_gga(self.Socket())
+        self.assertTrue(any('Last GGA is' in message for _, message in self.messages))
+
+        self.scope.pop('LAST_RAW_GGA')
+        self.worker._send_initial_client_gga(self.Socket())
+        self.assertTrue(any('Waiting for rover chip' in message for _, message in self.messages))
+
+        self.worker.total_rtcm_bytes = 9
+        self.worker.total_rtcm_pkts = 2
+        sock = self.Socket()
+        sock.recv = Mock(side_effect=TimeoutError())
+        self.assertIsNone(self.worker._receive_client_rtcm(sock))
+        self.assertTrue(any('recv timeout' in message and '9B / 2 pkts' in message for _, message in self.messages))
+
+    def test_rtcm_processing_delivers_valid_frames_preserves_partial_data_and_bounds_buffer(self):
+        buffer = bytearray()
+        first_totals = self.worker._process_client_rtcm_chunk(self.packet[:5], buffer, 0, 0)
+        self.assertEqual(first_totals, (5, 0))
+        self.assertEqual(buffer, self.packet[:5])
+
+        totals = self.worker._process_client_rtcm_chunk(self.packet[5:], buffer, *first_totals)
+        self.assertEqual(totals, (len(self.packet), 1))
+        self.sink.assert_called_once_with(self.packet)
+        self.assertEqual(self.worker.total_rtcm_pkts, 1)
+
+        overflow = bytearray(b'x' * (16 * 1024))
+        totals = self.worker._process_client_rtcm_chunk(b'y', overflow, len(self.packet), 1)
+        self.assertEqual(totals, (len(self.packet) + 1, 1))
+        self.assertFalse(overflow)
+        self.assertTrue(any('buffer overflow' in message for _, message in self.messages))
+
+    def test_stream_stops_on_eof_or_gga_failure_and_counts_received_packets(self):
+        sock = self.Socket()
+        reads = iter([None, self.packet, b''])
+        self.worker._send_periodic_client_gga = Mock(side_effect=lambda _sock, now, _last: (now, True))
+        self.worker._receive_client_rtcm = Mock(side_effect=lambda _sock: next(reads))
+        self.worker._read_client_rtcm_stream(sock)
+        self.assertEqual(self.worker._receive_client_rtcm.call_count, 3)
+        self.assertEqual(self.worker.total_rtcm_pkts, 1)
+        self.sink.assert_called_once_with(self.packet)
+        self.assertTrue(any('Server closed connection' in message for _, message in self.messages))
+
+        self.worker._send_periodic_client_gga = Mock(return_value=(0.0, False))
+        self.worker._receive_client_rtcm.reset_mock()
+        self.worker._read_client_rtcm_stream(sock)
+        self.worker._receive_client_rtcm.assert_not_called()
+
+    def test_run_closes_connected_socket_and_stops_after_stream_or_connect_error(self):
+        sock = self.Socket()
+        self.scope['socket'].create_connection = Mock(return_value=sock)
+        self.worker._authenticate_client_socket = Mock()
+        self.worker._send_initial_client_gga = Mock()
+        self.worker._read_client_rtcm_stream = Mock(side_effect=lambda _sock: self.worker.stop())
+        self.worker.run()
+        self.scope['socket'].create_connection.assert_called_once_with(('caster.test', 2101), timeout=10)
+        self.worker._authenticate_client_socket.assert_called_once_with(sock, 'VRS', 'rover', 'secret')
+        self.assertTrue(sock.closed)
+
+        failing = self.scope['NTRIPClientWorker'](
+            self.worker.config, lambda level, message: (self.messages.append((level, message)), failing.stop()),
+            correction_sink=self.sink,
+        )
+        self.scope['socket'].create_connection = Mock(side_effect=OSError('offline'))
+        failing.run()
+        self.scope['_telemetry_inc'].assert_called_once_with('reconnect', 'ntrip_client')
+        self.assertTrue(any('Connection error: offline' in message for _, message in self.messages))
+
+
 if __name__ == '__main__':
     unittest.main()
