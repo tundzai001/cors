@@ -21,7 +21,7 @@ bool readUnicoreExpectations(JsonObjectConst payload, std::array<double, 3> &wan
     const String reference = payload["altitude_reference"] | "LEGACY";
     size_t coordinate = 0;
     const std::array<const char *, 3> coordinateKeys = {"lat", "lon", "alt"};
-    const bool hasInvalidCoordinate = std::any_of(coordinateKeys.begin(), coordinateKeys.end(), [&](const char *key) {
+    if (const bool hasInvalidCoordinate = std::any_of(coordinateKeys.begin(), coordinateKeys.end(), [&](const char *key) {
         const JsonVariantConst input = payload["coords"][key];
         double value = NAN;
         if (input.is<const char *>()) {
@@ -37,8 +37,7 @@ bool readUnicoreExpectations(JsonObjectConst payload, std::array<double, 3> &wan
         }
         wanted[coordinate++] = value;
         return false;
-    });
-    if (hasInvalidCoordinate) {
+    }); hasInvalidCoordinate) {
         error = "Invalid Unicore verification coordinates"; return false;
     }
     if (std::abs(wanted[0]) > 90 || std::abs(wanted[1]) > 180 || wanted[2] < -12000 || wanted[2] > 100000

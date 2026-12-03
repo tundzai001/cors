@@ -436,9 +436,9 @@ def _load_seen_command_ids():
     if not ready_marker_exists:
         try:
             _ensure_command_replay_ready_marker()
-        except OSError as error:
+        except OSError:
             command_replay_cache_healthy = False
-            logging.error("Command replay cache readiness could not be persisted (%s)", type(error).__name__)
+            logging.exception("Command replay cache readiness could not be persisted")
     return loaded
 
 
