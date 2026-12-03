@@ -297,6 +297,28 @@ class DeviceListScopeRegressionTests(unittest.IsolatedAsyncioTestCase):
         viewer_list.assert_not_awaited()
         all_devices.assert_not_awaited()
 
+    async def test_device_list_routes_viewers_and_admins_without_crossing_scopes(self):
+        db, auth_db = object(), object()
+        viewer = SimpleNamespace(id=8, username='viewer', role=auth.Role.VIEWER)
+        expected = [{'serial': 'VISIBLE'}]
+        with patch.object(devices, '_resolve_device_user_scope', AsyncMock(return_value=(8, auth.Role.VIEWER))), \
+             patch.object(devices, '_viewer_device_list', AsyncMock(return_value=expected)) as scoped_list, \
+             patch.object(crud, 'get_all_devices', AsyncMock()) as all_devices:
+            result = await devices.get_initial_devices(user_id=8, db=db, auth_db=auth_db, current_user=viewer)
+        self.assertEqual(result, expected)
+        scoped_list.assert_awaited_once_with(8, db, auth_db, viewer)
+        all_devices.assert_not_awaited()
+
+        admin = SimpleNamespace(id=1, username='admin', role=auth.Role.ADMIN)
+        all_devices_result = [SimpleNamespace(serial='S1')]
+        with patch.object(devices, '_resolve_device_user_scope', AsyncMock(return_value=(1, auth.Role.ADMIN))), \
+             patch.object(crud, 'get_all_devices', AsyncMock(return_value=all_devices_result)) as get_all, \
+             patch.object(devices, '_device_response_list', return_value=[{'serial': 'S1'}]) as serialize:
+            result = await devices.get_initial_devices(user_id=None, db=db, auth_db=auth_db, current_user=admin)
+        self.assertEqual(result, [{'serial': 'S1'}])
+        get_all.assert_awaited_once_with(db)
+        serialize.assert_called_once_with(all_devices_result, admin)
+
 
 class AutoCorsConfigSecurityTests(unittest.TestCase):
     def valid_config(self):
@@ -958,6 +980,77 @@ class ChipConfigurationHelperTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CurrentChipConfigurationRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chip_configuration_device_lookup_enforces_existence_and_coordinator_ownership(self):
+        coordinator = SimpleNamespace(role=auth.Role.COORDINATOR, id=7)
+        device = SimpleNamespace(user_id=8)
+        with patch.object(crud, 'get_device_by_serial', AsyncMock(return_value=None)):
+            with self.assertRaises(HTTPException) as error:
+                await devices._get_chip_config_device(object(), 'S1', coordinator)
+        self.assertEqual(error.exception.status_code, 404)
+
+        with patch.object(crud, 'get_device_by_serial', AsyncMock(return_value=device)):
+            with self.assertRaises(HTTPException) as error:
+                await devices._get_chip_config_device(object(), 'S1', coordinator)
+            self.assertEqual(error.exception.status_code, 403)
+            device.user_id = coordinator.id
+            self.assertIs(await devices._get_chip_config_device(object(), 'S1', coordinator), device)
+
+    async def test_chip_receiver_profile_is_limited_to_supported_base_setup_and_maps_conflicts(self):
+        device = SimpleNamespace(system_info={'profile': 'device'})
+        live_cache = {'S1': {'system_info': {'profile': 'live'}}}
+        config = {'sensor_type': 'Ublox', 'mode': 'BASE', 'method': 'FIXED_LLA'}
+        with patch.object(devices.mqtt_handler, 'device_telemetry_cache', live_cache), \
+             patch.object(devices.command_builder, 'wait_for_ublox_profile', AsyncMock(return_value='profile')) as wait:
+            self.assertIsNone(await devices._load_chip_receiver_profile(
+                'S1', device, {**config, 'mode': 'ROVER'}
+            ))
+            self.assertEqual(await devices._load_chip_receiver_profile('S1', device, config), 'profile')
+            wait.assert_awaited_once_with(live_cache, 'S1', {'profile': 'live'})
+
+            live_cache.clear()
+            await devices._load_chip_receiver_profile('S1', device, config)
+            self.assertEqual(wait.await_args.args[2], {'profile': 'device'})
+
+        with patch.object(devices.mqtt_handler, 'device_telemetry_cache', {}), \
+             patch.object(devices.command_builder, 'wait_for_ublox_profile',
+                          AsyncMock(side_effect=ValueError('receiver profile unavailable'))):
+            with self.assertRaises(HTTPException) as error:
+                await devices._load_chip_receiver_profile('S1', device, config)
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_chip_parameter_persistence_preserves_receiver_options_and_excludes_coordinates_from_partial_merge(self):
+        device = SimpleNamespace(base_config={'existing': True})
+        with patch.object(crud, 'normalize_base_config', return_value={'base_setup_method': 'FIXED_LLA'}):
+            devices._apply_normalized_chip_params(
+                device, {'coords': {'lat': 1}}, {'GPS': True}, {'gnss_options': {'Galileo': True}}
+            )
+        self.assertEqual(device.base_config, {
+            'base_setup_method': 'FIXED_LLA', 'gnss_options': {'Galileo': True},
+        })
+
+        with patch.object(crud, 'normalize_base_config', return_value={'accuracy': 2}):
+            devices._apply_normalized_chip_params(device, {}, {'GPS': True}, {})
+        self.assertEqual(device.base_config, {'accuracy': 2, 'gnss_options': {'GPS': True}})
+
+        device.base_config = None
+        params = {'coords': {'lat': 1}, 'survey_in_duration': 60}
+        with patch.object(crud, 'normalize_base_config', return_value={}):
+            devices._apply_normalized_chip_params(device, params, {'GPS': True}, {})
+        self.assertEqual(device.base_config, {
+            'survey_in_duration': 60, 'gnss_options': {'GPS': True},
+        })
+
+        device.base_config = {'existing': True}
+        with patch.object(crud, 'normalize_base_config', return_value={}):
+            devices._apply_normalized_chip_params(device, {'coords': {'lat': 1}}, None,
+                                                  {'gnss_options': {'GPS': True}})
+        self.assertEqual(device.base_config, {'existing': True, 'gnss_options': {'GPS': True}})
+
+        device.base_config = None
+        with patch.object(crud, 'normalize_base_config', return_value={}):
+            devices._apply_normalized_chip_params(device, {'coords': {'lat': 1}}, None, {})
+        self.assertIsNone(device.base_config)
+
     def test_request_normalization_preserves_and_normalizes_receiver_options(self):
         saved = {'gnss_options': {'GPS': True}}
         device = SimpleNamespace(base_config=saved)
@@ -1065,8 +1158,150 @@ class CurrentChipConfigurationRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.exception.status_code, 500)
         failed.rollback.assert_awaited_once()
 
+    async def test_configure_chip_endpoint_runs_pipeline_and_maps_command_build_errors(self):
+        request = SimpleNamespace(payload={'mode': 'BASE'})
+        user = SimpleNamespace(username='operator', id=4)
+        device = SimpleNamespace(name='Base')
+        config = {'mode': 'BASE', 'method': 'FIXED_LLA', 'params': {}}
+        command = {'command': 'EXECUTE_RAW_COMMANDS'}
+        with patch.object(devices, '_get_chip_config_device', AsyncMock(return_value=device)), \
+             patch.object(devices, '_normalize_chip_request', return_value=config) as normalize, \
+             patch.object(devices, '_load_chip_receiver_profile', AsyncMock(return_value='profile')), \
+             patch.object(devices, '_prepare_auto_cors', return_value=(None, False, False, 'manual')), \
+             patch.object(devices, '_persist_chip_config', AsyncMock()) as persist, \
+             patch.object(devices, '_build_chip_config_command', return_value=(command, [b'fixed'])), \
+             patch.object(devices, '_send_chip_config', AsyncMock(return_value={'status': 'sent'})) as send:
+            result = await devices.configure_chip_endpoint('S1', request, object(), user)
+
+        self.assertEqual(result, {'status': 'sent'})
+        normalize.assert_called_once_with(request.payload, device)
+        persist.assert_awaited_once_with(unittest.mock.ANY, 'S1', device, config, 'manual')
+        send.assert_awaited_once_with(unittest.mock.ANY, 'S1', device, user, command, [b'fixed'], False)
+
+        with patch.object(devices, '_get_chip_config_device', AsyncMock(return_value=device)), \
+             patch.object(devices, '_normalize_chip_request', return_value=config), \
+             patch.object(devices, '_load_chip_receiver_profile', AsyncMock(return_value=None)), \
+             patch.object(devices, '_prepare_auto_cors', return_value=(None, False, False, 'manual')), \
+             patch.object(devices, '_persist_chip_config', AsyncMock()), \
+             patch.object(devices, '_build_chip_config_command', side_effect=ValueError('invalid config')):
+            with self.assertRaises(HTTPException) as error:
+                await devices.configure_chip_endpoint('S1', request, object(), user)
+        self.assertEqual(error.exception.status_code, 400)
+        self.assertIn('invalid config', error.exception.detail)
+
+    async def test_send_chip_config_reports_success_waiting_for_gga_and_transport_failures(self):
+        db = object()
+        device = SimpleNamespace(name='Base')
+        user = SimpleNamespace(username='operator', id=4)
+        with patch.object(devices, 'send_command_to_pi', AsyncMock(return_value={'channel': 'websocket'})), \
+             patch.object(crud, 'log_system_event', AsyncMock()) as log_event:
+            result = await devices._send_chip_config(db, 'S1', device, user, {'command': 'AUTO'}, [], True)
+        self.assertEqual(result['channel'], 'websocket')
+        self.assertEqual(result['auto_cors_selection'], 'awaiting_gga')
+        self.assertEqual(result['commands_sent'], 1)
+        log_event.assert_awaited_once()
+
+        with patch.object(devices, 'send_command_to_pi', AsyncMock(return_value={'channel': 'mqtt'})), \
+             patch.object(crud, 'log_system_event', AsyncMock()):
+            result = await devices._send_chip_config(db, 'S1', device, user, None, [b'one', b'two'], False)
+        self.assertEqual(result['commands_sent'], 2)
+        self.assertNotIn('auto_cors_selection', result)
+
+        with patch.object(devices, 'send_command_to_pi', AsyncMock(side_effect=HTTPException(404, 'offline'))):
+            with self.assertRaises(HTTPException) as error:
+                await devices._send_chip_config(db, 'S1', device, user, None, [], False)
+        self.assertEqual(error.exception.status_code, 503)
+
+        with patch.object(devices, 'send_command_to_pi', AsyncMock(side_effect=RuntimeError('transport'))):
+            with self.assertRaises(HTTPException) as error:
+                await devices._send_chip_config(db, 'S1', device, user, None, [], False)
+        self.assertEqual(error.exception.status_code, 500)
+
 
 class CurrentRoverCreationRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rover_listing_filters_results_to_each_role_visible_scope(self):
+        db, devices_db = object(), object()
+        rovers = [SimpleNamespace(id=1), SimpleNamespace(id=2)]
+        admin = SimpleNamespace(role=auth.Role.ADMIN)
+        with patch.object(crud, 'get_rovers_by_base_serial', AsyncMock(return_value=rovers)) as get_rovers:
+            self.assertIs(await devices.get_rovers_for_base('S1', db, devices_db, admin), rovers)
+        get_rovers.assert_awaited_once_with(db, base_serial='S1')
+
+        coordinator = SimpleNamespace(role=auth.Role.COORDINATOR, id=7)
+        with patch.object(auth, 'can_view_rover_page', return_value=False):
+            with self.assertRaises(HTTPException) as error:
+                await devices.get_rovers_for_base('S1', db, devices_db, coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
+        visible_response = [{'id': 1}]
+        with patch.object(auth, 'can_view_rover_page', return_value=True), \
+             patch.object(crud, 'get_device_by_serial', AsyncMock(return_value=SimpleNamespace(user_id=7))), \
+             patch.object(crud, 'get_rovers_by_base_serial', AsyncMock(return_value=rovers)), \
+             patch.object(crud, 'get_visible_rovers_for_user', AsyncMock(return_value=[rovers[0]])), \
+             patch.object(devices, '_rover_response_list', return_value=visible_response) as serialize:
+            result = await devices.get_rovers_for_base('S1', db, devices_db, coordinator)
+        self.assertEqual(result, visible_response)
+        serialize.assert_called_once_with([rovers[0]], coordinator)
+
+        viewer = SimpleNamespace(role=auth.Role.VIEWER)
+        with patch.object(auth, 'can_view_rover_page', return_value=True), \
+             patch.object(crud, 'get_viewer_visible_base_serials', AsyncMock(return_value={'S1'})), \
+             patch.object(crud, 'get_rovers_by_base_serial', AsyncMock(return_value=rovers)), \
+             patch.object(crud, 'get_visible_rovers_for_user', AsyncMock(return_value=[rovers[1]])), \
+             patch.object(devices, '_rover_response_list', return_value=[{'id': 2}]) as serialize:
+            result = await devices.get_rovers_for_base(' s1 ', db, devices_db, viewer)
+        self.assertEqual(result, [{'id': 2}])
+        serialize.assert_called_once_with([rovers[1]], viewer)
+
+        with patch.object(auth, 'can_view_rover_page', return_value=True), \
+             patch.object(crud, 'get_viewer_visible_base_serials', AsyncMock(return_value=set())):
+            with self.assertRaises(HTTPException) as error:
+                await devices.get_rovers_for_base('S1', db, devices_db, viewer)
+        self.assertEqual(error.exception.status_code, 403)
+
+        with self.assertRaises(HTTPException) as error:
+            await devices.get_rovers_for_base('S1', db, devices_db, SimpleNamespace(role='user'))
+        self.assertEqual(error.exception.status_code, 403)
+
+    async def test_rover_creation_authorization_enforces_role_edit_and_station_scope(self):
+        admin = SimpleNamespace(role=auth.Role.ADMIN, id=1)
+        self.assertTrue(await devices._authorize_rover_creation('S1', object(), object(), admin))
+
+        viewer = SimpleNamespace(role=auth.Role.VIEWER, id=2)
+        with patch.object(auth, 'can_edit_rovers', return_value=False):
+            with self.assertRaises(HTTPException) as error:
+                await devices._authorize_rover_creation('S1', object(), object(), viewer)
+        self.assertEqual(error.exception.status_code, 403)
+
+        with patch.object(auth, 'can_edit_rovers', return_value=True), \
+             patch.object(crud, 'get_viewer_visible_base_serials', AsyncMock(return_value={'S1'})):
+            self.assertFalse(await devices._authorize_rover_creation('s1', object(), object(), viewer))
+            with self.assertRaises(HTTPException) as error:
+                await devices._authorize_rover_creation('S2', object(), object(), viewer)
+        self.assertEqual(error.exception.status_code, 403)
+
+        coordinator = SimpleNamespace(role=auth.Role.COORDINATOR, id=3)
+        with patch.object(auth, 'can_edit_rovers', return_value=True), \
+             patch.object(crud, 'get_device_by_serial', AsyncMock(return_value=SimpleNamespace(user_id=3))), \
+             patch.object(crud, 'get_coordinator_view_base_serials', return_value=set()):
+            self.assertFalse(await devices._authorize_rover_creation('S1', object(), object(), coordinator))
+
+        foreign_device = SimpleNamespace(user_id=99)
+        with patch.object(auth, 'can_edit_rovers', return_value=True), \
+             patch.object(crud, 'get_device_by_serial', AsyncMock(return_value=foreign_device)), \
+             patch.object(crud, 'get_coordinator_view_base_serials', return_value={'S2'}):
+            self.assertFalse(await devices._authorize_rover_creation('s2', object(), object(), coordinator))
+            with self.assertRaises(HTTPException) as error:
+                await devices._authorize_rover_creation('S3', object(), object(), coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
+        with patch.object(auth, 'can_edit_rovers', return_value=True), \
+             patch.object(crud, 'get_device_by_serial', AsyncMock(return_value=None)), \
+             patch.object(crud, 'get_coordinator_view_base_serials', return_value=set()):
+            with self.assertRaises(HTTPException) as error:
+                await devices._authorize_rover_creation('S1', object(), object(), coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
     def test_rover_mountpoint_selection_respects_enabled_servers_and_role(self):
         data = SimpleNamespace(mountpoint_allow='UNAUTHORIZED')
         admin = SimpleNamespace(extra_mountpoints='EXTRA1; EXTRA2')

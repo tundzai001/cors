@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from app import auth, lifecycle
 
@@ -196,9 +196,31 @@ class LifecycleTelemetryTests(unittest.TestCase):
         self.assertEqual(lifecycle._zalo_resolve_smart_search(context, payload), "station")
         self.assertEqual(payload["station"], station.serial)
         self.assertIn("/rovers", lifecycle._zalo_smart_search_fallback("unknown", [], [], True)["message"])
+        choices = lifecycle._zalo_smart_search_fallback("station", [(station, 10)], [(rover, 4)], True)
+        self.assertIn("trạm PT Ha Noi", choices["message"])
+        self.assertIn("rover field-01", choices["message"])
 
 
 class LifecycleAsyncTests(unittest.IsolatedAsyncioTestCase):
+    async def test_zalo_admin_dispatch_handles_direct_smart_search_sync_async_and_unknown_actions(self):
+        context = SimpleNamespace()
+        with patch.object(lifecycle, "_zalo_resolve_smart_search", return_value={"message": "no match"}):
+            self.assertEqual(
+                await lifecycle._zalo_dispatch_admin_action("smart_search", {"query": "unknown"}, context),
+                {"message": "no match"},
+            )
+
+        handler = AsyncMock(return_value={"status": "ok"})
+        with patch.object(lifecycle, "_zalo_resolve_smart_search", return_value="overview"), \
+             patch.object(lifecycle, "_ZALO_ADMIN_ACTION_HANDLERS", {"overview": handler}):
+            self.assertEqual(await lifecycle._zalo_dispatch_admin_action("smart_search", {"query": "station"}, context), {"status": "ok"})
+        handler.assert_awaited_once_with(context, {"query": "station"})
+
+        with patch.object(lifecycle, "_ZALO_ADMIN_ACTION_HANDLERS", {"overview": lambda *_: "sync result"}):
+            self.assertEqual(await lifecycle._zalo_dispatch_admin_action("overview", {}, context), "sync result")
+        with self.assertRaisesRegex(ValueError, "không được hỗ trợ"):
+            await lifecycle._zalo_dispatch_admin_action("unknown", {}, context)
+
     async def test_zalo_admin_config_update_rejects_unknown_keys_and_waits_for_agent_sync(self):
         device = SimpleNamespace(serial="S1", name="Base", service_config={"server1_enabled": True})
         context = SimpleNamespace(visible_devices=[device], devices_db=SimpleNamespace(refresh=AsyncMock()),
@@ -584,6 +606,98 @@ class HeartbeatRuntimeTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual([call.args for call in sleep.await_args_list], [(30,), (1,), (30,)])
         self.assertEqual(check.await_count, 2)
+
+
+class RateLimiterCleanupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_periodic_cleanup_tasks_run_and_log_failures_without_ending_service(self):
+        from app.monitoring import global_rate_limiter
+        from app.security import rate_limiter
+
+        class StopLoop(Exception):
+            pass
+
+        cases = (
+            (lifecycle.global_rate_limiter_cleanup_task, global_rate_limiter, "cleanup"),
+            (lifecycle.security_rate_limiter_cleanup_task, rate_limiter, "cleanup_stale_data"),
+        )
+        for task, limiter, method_name in cases:
+            cleanup = getattr(limiter, method_name)
+            for fails in (False, True):
+                with self.subTest(task=task.__name__, fails=fails):
+                    sleep = AsyncMock(side_effect=[None, StopLoop()])
+                    error_log = Mock()
+                    with patch.object(lifecycle.asyncio, "sleep", sleep), \
+                         patch.object(limiter, method_name, side_effect=RuntimeError("cleanup failed") if fails else None) as operation, \
+                         patch.object(lifecycle.logger, "exception", error_log):
+                        with self.assertRaises(StopLoop):
+                            await task()
+                    operation.assert_called_once()
+                    self.assertEqual(error_log.call_count, int(fails))
+
+
+class ZaloVisibilityAndSearchTests(unittest.TestCase):
+    def test_unlinked_zalo_scope_filters_stations_and_rovers_by_base_or_mountpoint(self):
+        devices = [
+            SimpleNamespace(serial="S1", service_config={"mountpoint1": "MP1"}),
+            SimpleNamespace(serial="S2", service_config={"mountpoint2": "MP2"}),
+        ]
+        rovers = [
+            SimpleNamespace(base_serial="S1", mountpoints="OTHER"),
+            SimpleNamespace(base_serial="S9", mountpoints="MP1; MPX"),
+            SimpleNamespace(base_serial="S9", mountpoints="OTHER"),
+        ]
+        selected_devices, selected_rovers = lifecycle._zalo_visible_scope(
+            None, {"station_scope_mode": "selected", "allowed_bases": ["S1"]}, devices, rovers
+        )
+        self.assertEqual(selected_devices, [devices[0]])
+        self.assertEqual(selected_rovers, rovers[:2])
+
+        self.assertEqual(lifecycle._zalo_visible_scope(
+            None, {"station_scope_mode": "none"}, devices, rovers
+        ), ([], []))
+        self.assertEqual(lifecycle._zalo_visible_scope(
+            None, {"station_scope_mode": "all"}, devices, rovers
+        ), (devices, rovers))
+        self.assertEqual(lifecycle._zalo_visible_scope(
+            object(), {"station_scope_mode": "none"}, devices, rovers
+        ), (devices, rovers))
+
+    def test_zalo_smart_search_selects_unique_matches_and_has_safe_fallbacks(self):
+        station = SimpleNamespace(name="Ha Noi Base", serial="S1")
+        rover = SimpleNamespace(username="hanoi_rover")
+        self.assertEqual(lifecycle._zalo_smart_search_winner([(station, 10)], [(rover, 4)]),
+                         ("station", station))
+        self.assertEqual(lifecycle._zalo_smart_search_winner([(station, 4)], [(rover, 10)]),
+                         ("rover", rover))
+        self.assertIsNone(lifecycle._zalo_smart_search_winner(
+            [(station, 8), (SimpleNamespace(name="Ha Noi Base", serial="S2"), 8)], []
+        ))
+        self.assertIsNone(lifecycle._zalo_smart_search_winner([], []))
+
+        context = SimpleNamespace(visible_devices=[station], visible_rovers=[rover], can_view_rovers=True)
+        station_request = {"query": "xem Ha Noi Base"}
+        self.assertEqual(lifecycle._zalo_resolve_smart_search(context, station_request), "station")
+        self.assertEqual(station_request["station"], "S1")
+        rover_request = {"query": "hanoi_rover"}
+        self.assertEqual(lifecycle._zalo_resolve_smart_search(context, rover_request), "rover")
+        self.assertEqual(rover_request["username"], "hanoi_rover")
+
+        many = lifecycle._zalo_smart_search_fallback(
+            "hanoi", [(station, 3)], [(rover, 2)], can_view_rovers=True
+        )
+        self.assertIn("trạm Ha Noi Base", many["message"])
+        self.assertIn("rover hanoi_rover", many["message"])
+        suggestion = lifecycle._zalo_smart_search_fallback(
+            "hanoibaes", [], [], can_view_rovers=True,
+            suggestion_devices=[station], suggestion_rovers=[rover],
+        )
+        self.assertIn("Có phải bạn muốn", suggestion["message"])
+        not_found = lifecycle._zalo_resolve_smart_search(
+            context, {"query": "hanoibaes"}
+        )
+        self.assertIn("Ha Noi Base", not_found["message"])
+        stations_only = lifecycle._zalo_smart_search_fallback("unknown", [], [], can_view_rovers=False)
+        self.assertIn("Gõ /stations", stations_only["message"])
 
 
 if __name__ == "__main__":

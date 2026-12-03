@@ -683,18 +683,20 @@ def _zalo_smart_search_winner(device_scores, rover_scores):
     return None
 
 
-def _zalo_smart_search_fallback(query, devices, rovers, can_view_rovers):
+def _zalo_smart_search_fallback(
+    query, devices, rovers, can_view_rovers, suggestion_devices=(), suggestion_rovers=()
+):
     if devices or rovers:
         choices = [f"trạm {item.name or item.serial}" for item, _ in devices[:5]]
         choices += [f"rover {item.username}" for item, _ in rovers[:5]]
         return {"message": "Mình tìm thấy nhiều kết quả: " + ", ".join(choices) + ". Hãy gửi rõ tên cần xem."}
 
     labels = {}
-    for item in devices:
+    for item in suggestion_devices:
         key = _zalo_search_key(item.name or item.serial)
         if key:
             labels[key] = f"trạm {item.name or item.serial}"
-    for item in rovers:
+    for item in suggestion_rovers:
         key = _zalo_search_key(item.username)
         if key:
             labels[key] = f"rover {item.username}"
@@ -734,7 +736,9 @@ def _zalo_resolve_smart_search(context, payload):
             payload["username"] = str(item.username)
         return target
     return _zalo_smart_search_fallback(
-        query, device_scores, rover_scores, context.can_view_rovers
+        query, device_scores, rover_scores, context.can_view_rovers,
+        context.visible_devices,
+        context.visible_rovers if context.can_view_rovers else (),
     )
 
 
