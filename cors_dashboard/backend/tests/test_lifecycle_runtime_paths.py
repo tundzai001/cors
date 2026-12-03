@@ -240,6 +240,30 @@ class LifecycleAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(configure.await_args.args[1].reconnectioninterval, 15)
         context.devices_db.refresh.assert_awaited_once_with(device)
 
+    async def test_zalo_station_delete_requires_exact_identifier_and_clears_caches(self):
+        device = SimpleNamespace(serial="S1", name="Base")
+        context = SimpleNamespace(
+            visible_devices=[device], devices_db=object(), execution_user=object()
+        )
+        latest_cache = {"S1": {"bps": 1}}
+        mqtt_cache = {"S1": {"bps": 1}}
+        delete = AsyncMock()
+
+        with patch.object(lifecycle, "delete_device_from_list", delete), \
+             patch.object(lifecycle, "latest_device_telemetry_cache", latest_cache), \
+             patch.object(lifecycle.mqtt_handler, "device_telemetry_cache", mqtt_cache):
+            with self.assertRaisesRegex(ValueError, "nhập chính xác"):
+                await lifecycle._zalo_admin_station_delete(context, {"station": "Bas"})
+            delete.assert_not_awaited()
+
+            result = await lifecycle._zalo_admin_station_delete(context, {"station": "Base"})
+            self.assertIn("Đã xóa trạm Base (S1)", result["message"])
+            self.assertNotIn("S1", latest_cache)
+            self.assertNotIn("S1", mqtt_cache)
+            await lifecycle._zalo_admin_station_delete(context, {"station": "s1"})
+
+        self.assertEqual(delete.await_count, 2)
+
     async def test_zalo_rover_actions_use_visible_context_and_validate_fields(self):
         device = SimpleNamespace(serial="S1", name="Base", service_config={
             "server1_enabled": True, "mountpoint1": "MP1",
@@ -673,6 +697,24 @@ class ZaloVisibilityAndSearchTests(unittest.TestCase):
             [(station, 8), (SimpleNamespace(name="Ha Noi Base", serial="S2"), 8)], []
         ))
         self.assertIsNone(lifecycle._zalo_smart_search_winner([], []))
+
+        tied_station_a = SimpleNamespace(name="Base A", serial="S1")
+        tied_station_b = SimpleNamespace(name="Base B", serial="S2")
+        tied_rover_a = SimpleNamespace(username="field-01")
+        tied_rover_b = SimpleNamespace(username="field-02")
+        self.assertEqual(
+            lifecycle._zalo_smart_search_winner(
+                [(tied_station_a, 8), (tied_station_b, 8)], [(rover, 8)]
+            ),
+            ("rover", rover),
+        )
+        self.assertEqual(
+            lifecycle._zalo_smart_search_winner(
+                [(station, 8)], [(tied_rover_a, 8), (tied_rover_b, 8)]
+            ),
+            ("station", station),
+        )
+        self.assertIsNone(lifecycle._zalo_smart_search_winner([(station, 8)], [(rover, 8)]))
 
         context = SimpleNamespace(visible_devices=[station], visible_rovers=[rover], can_view_rovers=True)
         station_request = {"query": "xem Ha Noi Base"}
