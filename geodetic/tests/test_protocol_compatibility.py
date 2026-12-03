@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 12112)
-Total output lines: 857
-
 """Mixed-version license and command checks without hardware or app startup."""
 import ast
 import asyncio
@@ -359,7 +356,137 @@ class ProtocolCompatibilityTests(unittest.IsolatedAsyncioTestCase):
                  and any(isinstance(t, ast.Name) and t.id in names for t in node.targets)]
         scope = {'os': SimpleNamespace(getenv=lambda key, default=None: default), 'DEFAULT_BACKEND_HOST': 'aitogy.click'}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(AGENT), 'exec'), scope)
-        self.assertEqual((scope['BAC…2112 tokens truncated… lock'))
+        self.assertEqual((scope['BACKEND_WS_HOST'], scope['BACKEND_WS_SCHEME'], scope['BACKEND_WS_PORT']),
+                         ('base.aitogy.com', 'wss', 443))
+        self.assertEqual(scope['BACKEND_HOST'], 'aitogy.click')
+
+    def test_websocket_log_uri_excludes_auth_token(self):
+        scope = load_functions(AGENT, {'_websocket_urls'}, dict(
+            BACKEND_WS_SCHEME='wss', BACKEND_WS_HOST='backend.example',
+            BACKEND_WS_PORT=443, MACHINE_SERIAL='LP_001122334455', urllib=urllib,
+        ))
+        token = 'synthetic-secret-token'
+        safe_uri, request_uri = scope['_websocket_urls'](token)
+        self.assertEqual(safe_uri, 'wss://backend.example:443/ws/pi/LP_001122334455')
+        self.assertNotIn(token, safe_uri)
+        self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(request_uri).query), {'token': [token]})
+
+    def test_plaintext_websocket_requires_explicit_opt_in(self):
+        scope = load_functions(AGENT, {'_websocket_urls'}, dict(
+            BACKEND_WS_SCHEME='ws', BACKEND_WS_HOST='backend.example',
+            BACKEND_WS_PORT=8000, MACHINE_SERIAL='LP_001122334455', urllib=urllib,
+            ALLOW_INSECURE_AGENT_WS=False,
+        ))
+        with self.assertRaisesRegex(ValueError, 'requires ALLOW_INSECURE_AGENT_WS'):
+            scope['_websocket_urls']('synthetic-token')
+
+        scope['ALLOW_INSECURE_AGENT_WS'] = True
+        safe_uri, request_uri = scope['_websocket_urls']('synthetic-token')
+        self.assertEqual(safe_uri, 'ws://backend.example:8000/ws/pi/LP_001122334455')
+        self.assertTrue(request_uri.startswith(safe_uri + '?token='))
+
+        scope['BACKEND_WS_SCHEME'] = 'ftp'
+        with self.assertRaisesRegex(ValueError, 'must be ws or wss'):
+            scope['_websocket_urls']('synthetic-token')
+
+    async def test_dispatch_envelope_fallback_and_freshness(self):
+        class HTTPException(Exception):
+            def __init__(self, status_code, detail):
+                self.status_code = status_code
+        mqtt = SimpleNamespace(is_connected=lambda: True)
+        handler = SimpleNamespace(publish_message=Mock(), get_device_metadata=AsyncMock(return_value={}))
+        manager = SimpleNamespace(send_personal_message=AsyncMock(return_value=False))
+        scope = load_functions(ROOT / 'cors_dashboard/backend/app/command_dispatcher.py', {'send_command_to_pi'},
+                               dict(json=json, logging=logging, secrets=secrets,
+                                    time=SimpleNamespace(time=lambda: 1000), mqtt_client=mqtt,
+                                    mqtt_handler=handler, pi_manager=manager, HTTPException=HTTPException,
+                                    SimpleNamespace=SimpleNamespace, is_readonly_base=Mock(return_value=False)))
+        original = {'command': 'PROVISION_DEVICE', 'payload': {'name': 'New name'}}
+        result = await scope['send_command_to_pi']('test-device', original)
+        self.assertEqual(result['channel'], 'mqtt')
+        envelope = json.loads(handler.publish_message.call_args.args[1])
+        self.assertEqual(original, {'command': 'PROVISION_DEVICE', 'payload': {'name': 'New name'}})
+        self.assertEqual(envelope['payload'], original['payload'])
+        self.assertRegex(envelope['command_id'], r'^[A-Za-z0-9_-]{16,100}$')
+        self.assertEqual((envelope['issued_at'], envelope['expires_at']), (1000, 1300))
+        # Run the real agent's ingress validation up to payload validation.
+        record = Mock()
+        agent_scope = load_functions(AGENT, {'process_command', '_process_command',
+                                           '_extract_command_payload', '_accept_command_envelope',
+                                           '_validate_received_command'}, dict(
+            asyncio=asyncio, command_execution_lock=asyncio.Lock(),
+            AgentManager=object, GNSSReader=object, mqtt=SimpleNamespace(Client=object),
+            time=SimpleNamespace(time=lambda: 1000), re=re, logging=logging,
+            _record_command_result=record, send_status=AsyncMock(),
+            command_replay_cache_healthy=True,
+            seen_command_ids=OrderedDict(),
+            _persist_seen_command_ids=Mock(),
+            _validate_command_payload=lambda *args: (False, 'stop after envelope validation'),
+        ))
+        await agent_scope['process_command']('mqtt', envelope, object(), None, mqtt)
+        self.assertIn(envelope['command_id'], agent_scope['seen_command_ids'])
+        record.reset_mock()
+        await agent_scope['process_command']('mqtt', envelope, object(), None, mqtt)
+        self.assertEqual(record.call_args.args[3], 'replayed command id')
+        expired = {**envelope, 'command_id': secrets.token_urlsafe(18), 'expires_at': 999}
+        await agent_scope['process_command']('mqtt', expired, object(), None, mqtt)
+        self.assertNotIn(expired['command_id'], agent_scope['seen_command_ids'])
+        handler.publish_message.side_effect = ConnectionError('publish failed')
+        manager.send_personal_message.return_value = True
+        result = await scope['send_command_to_pi']('test-device', original)
+        self.assertEqual(result['channel'], 'websocket')
+        manager.send_personal_message.return_value = False
+        with self.assertRaises(HTTPException) as error:
+            await scope['send_command_to_pi']('test-device', original)
+        self.assertEqual(error.exception.status_code, 503)
+
+    def test_agent_command_validators_reject_bad_caster_and_raw_command_fields(self):
+        scope = load_functions(AGENT, {'_validate_auto_base_payload', '_validate_raw_commands_payload'}, {
+            'base64': base64,
+        })
+        validate_base = scope['_validate_auto_base_payload']
+        valid = {'ip': 'caster.test', 'port': 2101, 'user': 'rover', 'password': 'secret', 'mountpoint': 'BASE'}
+        self.assertIsNone(validate_base(valid))
+        for payload, error in (
+            ({**valid, 'enable_itrf_vn2000_transform': 'true'}, 'must be a boolean'),
+            ({**valid, 'ip': ''}, 'missing CORS'),
+            ({**valid, 'password': ''}, 'missing CORS'),
+            ({**valid, 'port': 'invalid'}, 'invalid CORS port'),
+            ({**valid, 'port': 65536}, 'invalid CORS port'),
+            ({**valid, 'user': 'rover\r\nSOURCE injected'}, 'invalid CORS connection fields'),
+        ):
+            self.assertIn(error, validate_base(payload))
+
+        agent = SimpleNamespace(detected_chip={'port': 'COM3'})
+        validate_commands = scope['_validate_raw_commands_payload']
+        encoded = base64.b64encode(b'config').decode()
+        self.assertIsNone(validate_commands({'commands_b64': [encoded]}, agent))
+        self.assertEqual(validate_commands({'commands_b64': []}, agent), 'missing payload.commands_b64')
+        self.assertEqual(validate_commands({'commands_b64': ['%%%']}, agent), 'raw command is not valid base64')
+        self.assertEqual(validate_commands({'commands_b64': ['x' * 4097]}, agent), 'invalid raw command item')
+        self.assertEqual(validate_commands({'commands_b64': [encoded] * 201}, agent), 'too many raw commands')
+        self.assertEqual(validate_commands({'commands_b64': [encoded]}, SimpleNamespace(detected_chip={})),
+                         'no detected serial port')
+
+    async def test_device_lock_command_success_failure_and_unlock_paths(self):
+        record = Mock()
+        send_status = AsyncMock()
+        unlock_event = SimpleNamespace(set=Mock())
+        scope = load_functions(AGENT, {'_handle_device_lock_commands'}, {
+            'create_remote_lock': Mock(side_effect=[True, False]),
+            'is_remote_locked': Mock(return_value=False),
+            'remove_remote_lock': Mock(side_effect=[True, False]),
+            'current_state': 'LOCKED', 'remote_unlock_event': unlock_event,
+            'get_device_lock_status': Mock(return_value={'locked_servers': [1]}),
+            '_record_command_result': record, 'send_status': send_status, 'logging': logging,
+        })
+        handle = scope['_handle_device_lock_commands']
+        agent = object(); mqtt = object()
+        self.assertTrue(await handle('LOCK_DEVICE', 'mqtt', {'locked_servers': [1]}, 'lock-ok', agent, mqtt))
+        self.assertEqual(record.call_args.args[2:4], ('success', 'device locked'))
+        unlock_event.set.assert_called_once()
+        self.assertTrue(await handle('LOCK_DEVICE', 'mqtt', {}, 'lock-error', agent, mqtt))
+        self.assertEqual(record.call_args.args[2:4], ('error', 'failed to create remote lock'))
         self.assertTrue(await handle('UNLOCK_DEVICE', 'mqtt', {}, 'unlock-ok', agent, mqtt))
         self.assertEqual(record.call_args.args[2:4], ('success', 'device unlocked'))
         self.assertTrue(await handle('UNLOCK_DEVICE', 'mqtt', {}, 'unlock-error', agent, mqtt))
