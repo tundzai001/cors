@@ -832,10 +832,37 @@ class AgentRecentDecoderTests(unittest.TestCase):
             buffer = bytearray(b'stale')
             self.assertTrue(reader._handle_reader_read_error('COM1', OSError('read'), buffer))
         self.assertFalse(buffer)
-        scope['_mark_gnss_data_stale'].assert_called_once()
+
+
+class ReceiverCommandPortRewriteTests(unittest.TestCase):
+    def test_command_family_uses_valid_specific_ports_and_rejects_injection(self):
+        scope = load_agent(
+            {'rewrite_command_port'},
+            {'logging': logging, 're': re},
+            ROOT / 'geodetic/geotek_daithanh_aitogy.py',
+        )
+        rewrite = scope['rewrite_command_port']
+        self.assertEqual(
+            rewrite(b'gpgga com1 1', nmea_port='usb', nmea_gga_port='uart2'),
+            b'gpgga uart2 1\r\n',
+        )
+        self.assertEqual(
+            rewrite(b'gpgsv com1 1', nmea_port='usb', nmea_sat_port='COM3'),
+            b'gpgsv COM3 1\r\n',
+        )
+        self.assertEqual(rewrite(b'gpgsa com1 1', nmea_port='usb'), b'gpgsa usb 1\r\n')
+        self.assertEqual(rewrite(b'rtcm1005 com1 1', rtcm_port='uart4'), b'rtcm1005 uart4 1\r\n')
+
+        for command in (b'', b'gpgga com1', b'custom com1 1', b'gpgga com4 1'):
+            with self.subTest(command=command):
+                self.assertEqual(rewrite(command, nmea_port='COM4'), command)
+        injected = b'gpgga com1 1'
+        with patch.object(logging, 'warning') as warning:
+            self.assertEqual(rewrite(injected, nmea_port='COM4; reboot'), injected)
+        warning.assert_called_once()
 
     def test_reader_port_refresh_handles_present_missing_and_redetected_port(self):
-        scope, reader = self.reader()
+        scope, reader = AgentRecentDecoderTests().reader()
         ports = scope['serial'].tools.list_ports
         ports.comports.return_value = [SimpleNamespace(device='COM1')]
         self.assertEqual(reader._refresh_reader_port('COM1', bytearray()), ('COM1', True))

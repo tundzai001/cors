@@ -113,7 +113,7 @@ jobs:
       - name: Run agent regression tests with coverage
         run: |
           PYTHONPATH=geodetic/tests python -m coverage run --data-file=/tmp/agent.coverage --source=geodetic,tools -m unittest \
-            test_automatic_rf_monitor test_control_plane_failover test_interference_config test_mqtt_credentials_probe \
+            test_automatic_rf_monitor test_control_plane_failover test_interference_config test_mqtt_credentials_probe test_debug_rtcm_flow \
             test_configuration_verification test_status_publish test_service_config_patch \
             test_ublox_firmware_commands test_esp_decoder_worker test_multiple_ntrip_casters test_mqtt_source_status \
             test_receiver_base_readback \

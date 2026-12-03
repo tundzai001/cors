@@ -24,6 +24,8 @@ function renderTree(node) {
 
 async function loadForm(initialMethod = 'AUTO_CORS', windowOverrides = {}, stateOverrides = {}) {
     fs.writeFileSync(bundlePath, output.text);
+    const stateInitialValues = [];
+    const stateWrites = [];
     const React = {
         Fragment: Symbol('Fragment'),
         memo: component => component,
@@ -36,9 +38,14 @@ async function loadForm(initialMethod = 'AUTO_CORS', windowOverrides = {}, state
             return {type, props: normalizedProps, children: flatChildren};
         },
         useState: initial => {
+            const index = stateInitialValues.length;
+            stateInitialValues.push(initial);
             const value = typeof initial === 'function' ? initial() : initial;
-            const overridden = Object.hasOwn(stateOverrides, value) ? stateOverrides[value] : value;
-            return [overridden === 'AUTO_CORS' ? initialMethod : overridden, () => {}];
+            const overridden = Array.isArray(stateOverrides)
+                ? (Object.hasOwn(stateOverrides, index) ? stateOverrides[index] : value)
+                : (Object.hasOwn(stateOverrides, value) ? stateOverrides[value] : value);
+            return [overridden === 'AUTO_CORS' ? initialMethod : overridden,
+                next => stateWrites.push({index, next})];
         },
         useRef: initial => ({current: initial}),
         useMemo: factory => factory(),
@@ -58,7 +65,7 @@ async function loadForm(initialMethod = 'AUTO_CORS', windowOverrides = {}, state
     } finally {
         fs.rmSync(bundlePath, {force: true});
     }
-    return {BaseConfigForm: window.BaseConfigForm, React};
+    return {BaseConfigForm: window.BaseConfigForm, React, stateInitialValues, stateWrites};
 }
 
 function findElement(node, predicate) {
@@ -232,6 +239,25 @@ test('Auto Base monitor reports progress, receiver freshness, and confirmation b
     assert.equal(stopCalls.length, 0);
 });
 
+test('Auto Base stop calls the station action only after confirmation', async () => {
+    const stopped = [];
+    const {BaseConfigForm} = await loadForm('AUTO_CORS', {
+        CorsUI: {confirmAction: async () => true},
+    });
+    const device = {
+        serial: 'TEST-AUTO-STOP', detected_chip_type: 'Ublox', status: 'auto_setup_averaging',
+        base_config: {base_setup_method: 'AUTO_CORS'},
+        auto_base_progress: {phase: 'averaging'}, system_info: {}, service_config: {},
+    };
+    const tree = renderTree(BaseConfigForm({device, currentUser: {role: 'admin'}, disabled: false,
+        onConfigureChip: async () => {}, onStopAutoBase: async serial => stopped.push(serial)}));
+    const stop = findElement(tree, item => item.type === 'button'
+        && collectText(item).includes('Dừng Auto Base'));
+    assert.ok(stop);
+    await stop.props.onClick();
+    assert.deepEqual(stopped, [device.serial]);
+});
+
 test('approved Auto Base review renders transform provenance and submits reviewed coordinates', async () => {
     const {BaseConfigForm} = await loadForm('AUTO_CORS');
     const device = {
@@ -314,4 +340,153 @@ test('Survey-In fields show Ublox accuracy control and Unicore receiver guidance
         onConfigureChip: async () => {}, onStopAutoBase: async () => {}, onReadBaseStatus: async () => {},
     })));
     assert.match(unicore, /UM tự lấy trung bình theo thời gian/);
+});
+
+test('Auto CORS mountpoint lookup filters results and reports an upstream error safely', async () => {
+    const stateOverrides = [];
+    stateOverrides[11] = 'caster.example';
+    stateOverrides[12] = 'manual';
+    stateOverrides[15] = '2101';
+    stateOverrides[16] = 'fixture-user';
+    stateOverrides[17] = 'fixture-password';
+    const requests = [];
+    const successMessages = [];
+    const {BaseConfigForm, stateWrites} = await loadForm('AUTO_CORS', {
+        ApiRoutes: {devices: {corsMountpoints: serial => `/api/devices/${serial}/mountpoints`}},
+        apiFetch: async (url, options) => {
+            requests.push({url, options});
+            return {ok: true, json: async () => ({sources: [
+                {mountpoint: 'BASE.A'}, null, {mountpoint: '  '}, {mountpoint: 'BASE.B'},
+            ]})};
+        },
+        showSuccess: message => successMessages.push(message),
+    }, stateOverrides);
+    const device = {
+        serial: 'TEST-MOUNTPOINT-LOOKUP', detected_chip_type: 'Ublox', status: 'online',
+        base_config: {}, system_info: {}, service_config: {},
+    };
+    const tree = renderTree(BaseConfigForm({device, currentUser: {role: 'admin'}, disabled: false,
+        onConfigureChip: async () => {}, onStopAutoBase: async () => {}}));
+    const load = findElement(tree, item => item.type === 'button'
+        && collectText(item).includes('Lấy danh sách Mountpoint'));
+    assert.ok(load);
+    await load.props.onClick();
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, `/api/devices/${device.serial}/mountpoints`);
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+        host: 'caster.example', port: 2101, username: 'fixture-user', password: 'fixture-password',
+    });
+    assert.ok(stateWrites.some(write => write.index === 18
+        && JSON.stringify(write.next) === JSON.stringify([{mountpoint: 'BASE.A'}, {mountpoint: 'BASE.B'}])));
+    assert.ok(successMessages.some(message => message.includes('2 mountpoint')));
+
+    const failed = await loadForm('AUTO_CORS', {
+        ApiRoutes: {devices: {corsMountpoints: () => '/mountpoints'}},
+        apiFetch: async () => ({ok: false, json: async () => ({detail: 'upstream denied'})}),
+    }, stateOverrides);
+    const failedTree = renderTree(failed.BaseConfigForm({device, currentUser: {role: 'admin'}, disabled: false,
+        onConfigureChip: async () => {}, onStopAutoBase: async () => {}}));
+    const failedLoad = findElement(failedTree, item => item.type === 'button'
+        && collectText(item).includes('Lấy danh sách Mountpoint'));
+    await failedLoad.props.onClick();
+    assert.ok(failed.stateWrites.some(write => write.index === 21 && write.next === 'upstream denied'));
+    assert.ok(failed.stateWrites.some(write => write.index === 20 && write.next === false));
+});
+
+test('Fixed coordinate paste intercepts structured coordinates and preserves ordinary paste', async () => {
+    let parseCount = 0;
+    const {BaseConfigForm, stateWrites} = await loadForm('FIXED_LLA', {
+        CorsCoordinateClipboard: {
+            parse: () => {
+                parseCount += 1;
+                if (parseCount === 1) return {lat: 20.123456789, lon: 106.234567891, alt: 12.5};
+                if (parseCount === 2) throw new Error('invalid clipboard');
+                return null;
+            },
+        },
+    });
+    const device = {
+        serial: 'TEST-COORDINATE-PASTE', detected_chip_type: 'Ublox', status: 'online',
+        base_config: {}, system_info: {}, service_config: {},
+    };
+    const tree = renderTree(BaseConfigForm({device, currentUser: {role: 'admin'}, disabled: false,
+        onConfigureChip: async () => {}, onStopAutoBase: async () => {}}));
+    const latitude = findElement(tree, item => item.type === 'input'
+        && item.props.id === `base-latitude-${device.serial}`);
+    assert.ok(latitude);
+
+    const prevented = [];
+    const event = () => ({clipboardData: {getData: () => 'coordinates'}, preventDefault: () => prevented.push(true)});
+    latitude.props.onPaste(event());
+    assert.deepEqual(prevented, [true]);
+    assert.ok(stateWrites.some(write => write.index === 5));
+    assert.ok(stateWrites.some(write => write.index === 6));
+    assert.ok(stateWrites.some(write => write.index === 7));
+
+    latitude.props.onPaste(event());
+    latitude.props.onPaste(event());
+    assert.deepEqual(prevented, [true, true]);
+    assert.ok(stateWrites.some(write => write.index === 8 && write.next.error === true));
+});
+
+test('receiver coordinates can fill Fixed LLA and clipboard failure stays recoverable', async () => {
+    const coordinates = {lat: 20.1, lon: 106.2, alt: 31.5, heightMsl: 24, undulation: 7.5, source: 'UM'};
+    const frames = [];
+    const {BaseConfigForm, stateWrites} = await loadForm('FIXED_LLA', {
+        CorsReceiverCoordinates: {
+            fromReceiver: () => coordinates,
+            compareFixed: () => ({matches: true}),
+            encode: value => JSON.stringify(value),
+        },
+        requestAnimationFrame: callback => callback(),
+    });
+    const device = {
+        serial: 'TEST-RECEIVER-COORDS', detected_chip_type: 'Unicorecomm', status: 'online',
+        timestamp: 1_700_000_000,
+        base_config: {base_setup_method: 'FIXED_LLA', coords: {lat: 20.1, lon: 106.2, alt: 31.5}},
+        system_info: {receiver_base_readback: {
+            state: 'ok', age_seconds: 2, revision: 1, mode_kind: 'base',
+            bestpos: {state: 'ok', latitude: 20.1, longitude: 106.2, height_msl: 24},
+        }},
+        service_config: {},
+    };
+    const tree = renderTree(BaseConfigForm({device, currentUser: {role: 'admin'}, disabled: false,
+        onConfigureChip: async () => {}, onStopAutoBase: async () => {}}));
+    const fill = findElement(tree, item => item.type === 'button'
+        && collectText(item).includes('Điền vào Fixed LLA'));
+    const copy = findElement(tree, item => item.type === 'button'
+        && collectText(item).includes('Sao chép tọa độ'));
+    assert.ok(fill);
+    assert.ok(copy);
+
+    const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    Object.defineProperty(globalThis, 'document', {configurable: true, value: {
+        getElementById: id => ({focus: () => frames.push(id)}),
+    }});
+    try {
+        await fill.props.onClick();
+    } finally {
+        if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+        else delete globalThis.document;
+    }
+    assert.ok(stateWrites.some(write => write.index === 1 && write.next === 'FIXED_LLA'));
+    assert.ok(stateWrites.some(write => write.index === 5 && write.next === '20.1000000000'));
+    assert.deepEqual(frames, [`base-latitude-${device.serial}`]);
+
+    const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    const previousDebug = console.debug;
+    Object.defineProperty(globalThis, 'navigator', {configurable: true, value: {
+        clipboard: {writeText: async () => { throw new Error('clipboard disabled'); }},
+    }});
+    console.debug = () => {};
+    try {
+        await copy.props.onClick();
+    } finally {
+        console.debug = previousDebug;
+        if (previousNavigator) Object.defineProperty(globalThis, 'navigator', previousNavigator);
+        else delete globalThis.navigator;
+    }
+    assert.ok(stateWrites.some(write => write.index === 32 && write.next === ''));
+    assert.ok(stateWrites.some(write => write.index === 32 && write.next.includes('Không sao chép')));
 });
