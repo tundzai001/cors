@@ -9,8 +9,8 @@ import render_catalogues as renderer
 
 class OutputPathTests(unittest.TestCase):
     def test_all_catalogues_render_as_pdf(self):
-        sources = sorted(renderer.ROOT.glob("Catalogue-*.md"))
-        self.assertEqual(len(sources), 4)
+        sources = sorted(renderer.ROOT.glob("Catalogue-*-customer.md"))
+        self.assertEqual(len(sources), 2)
         renderer.fonts()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

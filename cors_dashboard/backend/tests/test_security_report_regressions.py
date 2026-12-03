@@ -1392,3 +1392,150 @@ class DeviceLockRouteSecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.exception.status_code, 403)
         send_command.assert_not_awaited()
         self.db.delete.assert_not_awaited()
+
+class CurrentDeviceAuthorizationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_user_scope_allows_self_coordinator_child_admin_and_rejects_other_user(self):
+        coordinator = SimpleNamespace(id=10, role=auth.Role.COORDINATOR, username="coord")
+        with patch.object(devices.crud, "get_user_by_id", AsyncMock()) as get_user:
+            self.assertEqual(await devices._resolve_device_user_scope(None, object(), coordinator),
+                             (10, auth.Role.COORDINATOR))
+            get_user.assert_not_awaited()
+
+        child = SimpleNamespace(id=11, parent_id=10, role=auth.Role.VIEWER)
+        with patch.object(devices.crud, "get_user_by_id", AsyncMock(return_value=child)):
+            self.assertEqual(await devices._resolve_device_user_scope(11, object(), coordinator),
+                             (11, auth.Role.VIEWER))
+
+        admin = SimpleNamespace(id=1, role=auth.Role.ADMIN, username="admin")
+        other = SimpleNamespace(id=12, parent_id=None, role="user")
+        with patch.object(devices.crud, "get_user_by_id", AsyncMock(return_value=other)):
+            self.assertEqual(await devices._resolve_device_user_scope(12, object(), admin),
+                             (12, "user"))
+
+        unrelated = SimpleNamespace(id=20, parent_id=None, role="user")
+        with patch.object(devices.crud, "get_user_by_id", AsyncMock(return_value=unrelated)):
+            with self.assertRaises(HTTPException) as error:
+                await devices._resolve_device_user_scope(20, object(), coordinator)
+        self.assertEqual(error.exception.status_code, 403)
+
+    async def test_coordinator_and_viewer_lists_use_only_visible_serials(self):
+        current = SimpleNamespace(id=10, role=auth.Role.COORDINATOR, username="coord")
+        device = SimpleNamespace(serial="S1")
+        result = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: [device]))
+        db = SimpleNamespace(execute=AsyncMock(return_value=result))
+        with patch.object(devices.crud, "get_coordinator_visible_base_serials", AsyncMock(return_value={"S1"})), \
+             patch.object(devices, "_device_response_list", return_value=[{"serial": "S1"}]) as serialize:
+            self.assertEqual(await devices._coordinator_device_list(10, db, object(), current), [{"serial": "S1"}])
+        self.assertIn("S1", repr(db.execute.await_args.args[0].compile().params))
+        serialize.assert_called_once_with([device], current)
+
+        viewer = SimpleNamespace(id=20, role=auth.Role.VIEWER, username="viewer")
+        with patch.object(devices.crud, "get_viewer_visible_base_serials", AsyncMock(return_value=set())):
+            self.assertEqual(await devices._viewer_device_list(20, db, object(), viewer), [])
+
+        with patch.object(devices.crud, "get_user_by_id", AsyncMock(return_value=None)):
+            self.assertEqual(await devices._viewer_device_list(21, db, object(), viewer), [])
+
+    async def test_generic_command_enforces_permission_name_and_device_checks(self):
+        admin = SimpleNamespace(id=1, role=auth.Role.ADMIN, username="admin")
+        command = SimpleNamespace(command="REBOOT", payload={})
+        with patch.object(auth, "has_permission", return_value=False):
+            with self.assertRaises(HTTPException) as error:
+                await devices._load_generic_command_device("S1", command, object(), admin)
+        self.assertEqual(error.exception.status_code, 403)
+
+        with patch.object(auth, "has_permission", return_value=True):
+            with self.assertRaises(HTTPException) as error:
+                await devices._load_generic_command_device(
+                    "S1", SimpleNamespace(command="PROVISION_DEVICE", payload={"name": " "}), object(), admin
+                )
+        self.assertEqual(error.exception.status_code, 400)
+
+        with patch.object(auth, "has_permission", side_effect=[True, False]), \
+             patch.object(devices.crud, "get_device_by_serial", AsyncMock(return_value=None)), \
+             patch.object(devices.mqtt_handler, "device_telemetry_cache", {"NEW": {}}):
+            with self.assertRaises(HTTPException) as error:
+                await devices._load_generic_command_device(
+                    "NEW", SimpleNamespace(command="PROVISION_DEVICE", payload={"name": "New base"}),
+                    object(), admin,
+                )
+        self.assertEqual(error.exception.status_code, 403)
+
+        device = SimpleNamespace(serial="S1", user_id=1)
+        with patch.object(auth, "has_permission", return_value=True), \
+             patch.object(devices.crud, "get_device_by_serial", AsyncMock(return_value=device)):
+            self.assertEqual(await devices._load_generic_command_device(
+                "S1", SimpleNamespace(command="REBOOT", payload={}),
+                object(), admin,
+            ), (device, None))
+
+    async def test_storage_commands_require_admin_supported_firmware_and_confirmation(self):
+        viewer = SimpleNamespace(id=2, role=auth.Role.VIEWER, username="viewer")
+        command = SimpleNamespace(command="CHECK_STORAGE_STATUS", payload={}, model_dump=lambda: {})
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", command, object(), SimpleNamespace(system_info={}), viewer)
+        self.assertEqual(error.exception.status_code, 403)
+
+        admin = SimpleNamespace(id=1, role=auth.Role.ADMIN, username="admin")
+        unsupported = SimpleNamespace(system_info={"nvs": {"cleanup_supported": False}})
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", command, object(), unsupported, admin)
+        self.assertEqual(error.exception.status_code, 409)
+
+        inventory_missing = SimpleNamespace(system_info={"nvs": {"cleanup_supported": True}})
+        inspect = SimpleNamespace(command="CHECK_STORAGE_STATUS", payload={"inspect": True, "offset": 0},
+                                  model_dump=lambda: {})
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", inspect, object(), inventory_missing, admin)
+        self.assertEqual(error.exception.status_code, 409)
+
+        supported = SimpleNamespace(system_info={"nvs": {"cleanup_supported": True, "inventory_supported": True}})
+        inspect.payload["offset"] = True
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", inspect, object(), supported, admin)
+        self.assertEqual(error.exception.status_code, 400)
+
+        clear = SimpleNamespace(command="CLEAR_NVS_DATA", payload={"group": "unused_wifi", "confirm": "wrong"},
+                                model_dump=lambda: {})
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_storage_command("S1", clear, object(), supported, admin)
+        self.assertEqual(error.exception.status_code, 400)
+
+        inspect.payload["offset"] = 2048
+        with patch.object(devices, "send_command_to_pi", AsyncMock(return_value={"ok": True})), \
+             patch.object(devices.crud, "log_system_event", AsyncMock()):
+            result = await devices._send_storage_command("S1", inspect, object(), supported, admin)
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["command_id"])
+        self.assertEqual(inspect.payload, {"inspect": True, "offset": 2048})
+
+    async def test_gnss_verification_checks_capabilities_and_receiver_port(self):
+        admin = SimpleNamespace(id=1, role=auth.Role.ADMIN, username="admin")
+        unsupported = SimpleNamespace(detected_chip_type="Other", system_info={}, base_config={})
+        command = SimpleNamespace(command="VERIFY_GNSS_CONFIG", payload={})
+        with self.assertRaises(HTTPException) as error:
+            await devices._send_gnss_verification("S1", command, object(), unsupported, admin)
+        self.assertEqual(error.exception.status_code, 409)
+
+        unicore = SimpleNamespace(detected_chip_type="Unicorecomm", system_info={
+            "gnss_verification_supported": True, "gnss_verification_uart1": False,
+        }, base_config={})
+        with patch.object(devices.command_builder, "build_unicore_verification_payload", return_value={}):
+            with self.assertRaises(HTTPException) as error:
+                await devices._send_gnss_verification(
+                    "S1", SimpleNamespace(command="VERIFY_GNSS_CONFIG", payload={"port": "COM3"}),
+                    object(), unicore, admin,
+                )
+        self.assertEqual(error.exception.status_code, 400)
+
+        unicore.system_info["gnss_verification_uart1"] = True
+        with patch.object(devices.command_builder, "build_unicore_verification_payload", return_value={"port": "COM1"}), \
+             patch.object(devices, "send_command_to_pi", AsyncMock(return_value={"accepted": True})) as send, \
+             patch.object(devices.crud, "log_system_event", AsyncMock()):
+            result = await devices._send_gnss_verification(
+                "S1", SimpleNamespace(command="VERIFY_GNSS_CONFIG", payload={"port": "COM3"}),
+                object(), unicore, admin,
+            )
+        self.assertTrue(result["accepted"])
+        self.assertEqual(send.await_args.args[1]["payload"]["port"], "COM3")
+        self.assertTrue(result["command_id"])

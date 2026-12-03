@@ -2,12 +2,12 @@
 
 Chọn đúng receiver và đối tượng đọc. Tài liệu mô tả quy trình sản phẩm; trước khi chạy lệnh phụ thuộc phiên bản, xác nhận trên dashboard phiên bản agent thực tế của trạm.
 
-| Thiết bị | Khách hàng/vận hành | Kỹ thuật nội bộ |
+| Thiết bị | Hướng dẫn vận hành | Bản PDF |
 | --- | --- | --- |
-| Unicore UM980/UM982 | [Markdown](Catalogue-Unicore-customer.md) / [PDF](Catalogue-Unicore-customer.pdf) | [Markdown](Catalogue-Unicore-inside.md) / [PDF](Catalogue-Unicore-inside.pdf) |
-| u-blox, mục tiêu ZED-F9P tương thích | [Markdown](Catalogue-uBlox-customer.md) / [PDF](Catalogue-uBlox-customer.pdf) | [Markdown](Catalogue-uBlox-inside.md) / [PDF](Catalogue-uBlox-inside.pdf) |
+| Unicore UM980/UM982 | [Markdown](Catalogue-Unicore-customer.md) | [PDF](Catalogue-Unicore-customer.pdf) |
+| u-blox, mục tiêu ZED-F9P tương thích | [Markdown](Catalogue-uBlox-customer.md) | [PDF](Catalogue-uBlox-customer.pdf) |
 
-Bản khách hàng gồm đấu dây, cấu hình mạng/CORS, fixed/survey/auto base, theo dõi trạng thái, danh mục ATG, bản tin receiver, xử lý sự cố và nghiệm thu. Bản nội bộ có toàn bộ nội dung vận hành cùng giao thức JSON, quyền/license, ACK/readback, lưu NVS, khóa/fail-open, build và giới hạn triển khai.
+Hướng dẫn gồm đấu dây, cấu hình mạng/CORS, fixed/survey/auto base, theo dõi trạng thái, danh mục ATG, bản tin receiver, xử lý sự cố và nghiệm thu. Chi tiết nội bộ về giao thức, quyền, lưu trữ và build không nằm trong bộ tài liệu vận hành.
 
 [Hướng dẫn tích hợp CORS](base-4g.md) là tài liệu vận hành bổ sung. Mật khẩu/token trong ví dụ đều là placeholder, không phải thông tin cấp cho thiết bị thực tế.
 
