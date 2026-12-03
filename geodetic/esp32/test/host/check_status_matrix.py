@@ -71,7 +71,7 @@ BackendAgent::BackendAgent() { setOwner(this); }
 BackendAgent::~BackendAgent() = default;
 bool BackendAgent::mqttConnected() const { return true; }
 bool BackendAgent::websocketConnected() const { return false; }
-bool BackendAgentStorage::saveStatePreferences() const { ++saves; return true; }
+bool BackendAgentControl::saveStatePreferences() const { ++saves; return true; }
 int main() {
     for (const char *state : {"online", "configuring", "rebooting", "rebooting_for_reset", "auto_setup_base", "reference_check_queued"})
         for (unsigned flags = 0; flags < 8; ++flags)

@@ -195,14 +195,14 @@ void BackendAgent::setDetectedChipIfUnknown(const String &chipType)
     }
 }
 
-void BackendAgentCore::saveDetectedChip(const char *chipType)
+void BackendAgentControl::saveDetectedChip(const char *chipType)
 {
     sensorType_ = chipType;
     owner_->saveStatePreferences();
     owner_->markStatusDirty();
 }
 
-bool BackendAgentCore::probeUnicore(Stream &stream, String &identityLine) const
+bool BackendAgentControl::probeUnicore(Stream &stream, String &identityLine) const
 {
     stream.print("VERSIONA\r\n");
     UnicoreIdentification identity;
@@ -222,7 +222,7 @@ bool BackendAgentCore::probeUnicore(Stream &stream, String &identityLine) const
     return false;
 }
 
-bool BackendAgentCore::probeUblox(Stream &stream) const
+bool BackendAgentControl::probeUblox(Stream &stream) const
 {
     while (stream.available())
         stream.read();
@@ -246,7 +246,7 @@ bool BackendAgentCore::probeUblox(Stream &stream) const
     return false;
 }
 
-bool BackendAgentCore::probePassiveUblox(Stream &stream) const
+bool BackendAgentControl::probePassiveUblox(Stream &stream) const
 {
     const uint32_t startMs = millis();
     String passiveStr;
@@ -308,7 +308,7 @@ void BackendAgent::setAgentState(const String &state)
     markStatusDirty();
 }
 
-String BackendAgentTransport::normalAgentState() const
+String BackendAgentControl::normalAgentState() const
 {
     if (stationLock_.all)
         return "locked";
@@ -319,22 +319,22 @@ String BackendAgentTransport::normalAgentState() const
 
 String BackendAgent::serviceConfigJson() const { return serviceConfig_; }
 
-String BackendAgentTransport::statusTopic() const
+String BackendAgentControl::statusTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/status";
 }
 
-String BackendAgentTransport::rawDataTopic() const
+String BackendAgentControl::rawDataTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/raw_data";
 }
 
-String BackendAgentTransport::commandTopic() const
+String BackendAgentControl::commandTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/command";
 }
 
-String BackendAgentTransport::controlAckTopic() const
+String BackendAgentControl::controlAckTopic() const
 {
     return String("pi/devices/") + serialNumber_ + "/control_ack";
 }
@@ -469,7 +469,7 @@ void BackendAgent::enqueueRtcm(const uint8_t *data, size_t length) const
 #endif
 }
 
-void BackendAgentTransport::drainDataQueues()
+void BackendAgentControl::drainDataQueues()
 {
     NmeaPacket nmea;
     while (nmeaQueue_ && xQueueReceive(nmeaQueue_, &nmea, 0) == pdTRUE)
@@ -511,7 +511,7 @@ void BackendAgentTransport::drainDataQueues()
 #endif
 }
 
-void BackendAgentTransport::setupWebsocket() const
+void BackendAgentControl::setupWebsocket() const
 {
 #if BACKEND_WEBSOCKET_ENABLED
     if (!websocket_)
@@ -532,7 +532,7 @@ void BackendAgentTransport::setupWebsocket() const
 #endif
 }
 
-void BackendAgentTransport::refreshWebsocket()
+void BackendAgentControl::refreshWebsocket()
 {
     if (!websocket_)
         return;
@@ -540,7 +540,7 @@ void BackendAgentTransport::refreshWebsocket()
     owner_->setupWebsocket();
 }
 
-void BackendAgentTransport::loopWebsocket() const
+void BackendAgentControl::loopWebsocket() const
 {
 #if BACKEND_WEBSOCKET_ENABLED
     if (websocket_)
@@ -548,7 +548,7 @@ void BackendAgentTransport::loopWebsocket() const
 #endif
 }
 
-void BackendAgentTransport::evaluateControlPlaneFailover()
+void BackendAgentControl::evaluateControlPlaneFailover()
 {
     if (millis() - lastControlCheckMs_ < 2000UL)
         return;
@@ -622,7 +622,7 @@ void BackendAgent::loop()
     publishStatus(false);
 }
 
-void BackendAgentTransport::retryUnknownChipProbe()
+void BackendAgentControl::retryUnknownChipProbe()
 {
     // Retry an unidentified receiver every 8 seconds while no base workflow is running.
     if (sensorType_ != "UNKNOWN" && !sensorType_.isEmpty())
@@ -649,7 +649,7 @@ void BackendAgentTransport::retryUnknownChipProbe()
     xSemaphoreGive(rtcmBufferMutex());
 }
 
-void BackendAgentTransport::handleControlAck(const String &source, const String &message, bool retained)
+void BackendAgentControl::handleControlAck(const String &source, const String &message, bool retained)
 {
     if (retained)
         return;
@@ -713,7 +713,7 @@ void BackendAgent::onMqttMessage(const char *topic, const uint8_t *payload, size
     }
 }
 
-void BackendAgentTransport::handleWebsocketText(const String &message)
+void BackendAgentControl::handleWebsocketText(const String &message)
 {
     DynamicJsonDocument envelope(4096);
     if (deserializeJson(envelope, message) != DeserializationError::Ok)

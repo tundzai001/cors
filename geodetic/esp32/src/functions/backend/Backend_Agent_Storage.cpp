@@ -143,7 +143,7 @@ namespace BackendAgentInternal
 
 } // namespace BackendAgentInternal
 
-void BackendAgentStorage::loadPreferences()
+void BackendAgentControl::loadPreferences()
 {
     useDedicatedBackendPrefs() = migrateBackendPreferences();
     if (!beginBackendPreferences(true))
@@ -233,7 +233,7 @@ void BackendAgentStorage::loadPreferences()
     agentState_ = owner_->normalAgentState();
 }
 
-void BackendAgentStorage::ensureDefaultServiceConfig()
+void BackendAgentControl::ensureDefaultServiceConfig()
 {
     DynamicJsonDocument parsed(CONFIG_DOCUMENT_SIZE);
     const auto parseError = deserializeJson(parsed, serviceConfig_);
@@ -279,7 +279,7 @@ void BackendAgentStorage::ensureDefaultServiceConfig()
                   owner_->saveStatePreferences() ? "da luu" : "LOI luu");
 }
 
-bool BackendAgentStorage::saveStatePreferences() const
+bool BackendAgentControl::saveStatePreferences() const
 {
     if (serialNumber_.isEmpty())
     {

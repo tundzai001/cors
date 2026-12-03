@@ -14,7 +14,7 @@
 
 using namespace BackendAgentInternal;
 
-String BackendAgentStatus::buildLwtPayload() const
+String BackendAgentControl::buildLwtPayload() const
 {
     DynamicJsonDocument doc(1024);
     doc["serial"] = serialNumber_;
@@ -29,7 +29,7 @@ String BackendAgentStatus::buildLwtPayload() const
     return output;
 }
 
-String BackendAgentStatus::statusForPayload(bool anyStream, bool onDemand) const
+String BackendAgentControl::statusForPayload(bool anyStream, bool onDemand) const
 {
     if (stationLock_.all)
         return "locked";
@@ -44,7 +44,7 @@ String BackendAgentStatus::statusForPayload(bool anyStream, bool onDemand) const
     return "online";
 }
 
-void BackendAgentStatus::appendStatusFields(JsonDocument &doc, const String &status,
+void BackendAgentControl::appendStatusFields(JsonDocument &doc, const String &status,
                                       const GnssTelemetrySnapshot &gnss, uint32_t nowMs,
                                       const String &timestamp) const
 {
@@ -81,7 +81,7 @@ void BackendAgentStatus::appendStatusFields(JsonDocument &doc, const String &sta
     copyJsonObject(doc, "auto_base_progress", autoBaseProgress_);
 }
 
-void BackendAgentStatus::appendAutoBaseProgress(JsonDocument &doc,
+void BackendAgentControl::appendAutoBaseProgress(JsonDocument &doc,
                                           const GnssTelemetrySnapshot &gnss,
                                           [[maybe_unused]] uint32_t nowMs) const
 {
@@ -105,7 +105,7 @@ void BackendAgentStatus::appendAutoBaseProgress(JsonDocument &doc,
     current["alt"] = gnss.altitude;
 }
 
-void BackendAgentStatus::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
+void BackendAgentControl::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
                                     const String &timestamp) const
 {
     JsonObject system = doc.createNestedObject("system_info");
@@ -146,7 +146,7 @@ void BackendAgentStatus::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
             lockedServers.add(id);
 }
 
-void BackendAgentStatus::appendStartupInfo(JsonObject system) const
+void BackendAgentControl::appendStartupInfo(JsonObject system) const
 {
     JsonObject startup = system.createNestedObject("base_startup");
     startup["state"] = baseStartupState_;
@@ -160,7 +160,7 @@ void BackendAgentStatus::appendStartupInfo(JsonObject system) const
     }
 }
 
-JsonObject BackendAgentStatus::appendSurveyInfo(JsonObject system, uint32_t nowMs) const
+JsonObject BackendAgentControl::appendSurveyInfo(JsonObject system, uint32_t nowMs) const
 {
     JsonObject survey = system.createNestedObject("survey_in_status");
     const auto readbackFresh = receiverBaseReadbackMs_ > 0 && nowMs - receiverBaseReadbackMs_ <= 45000UL && surveyInReadbackHasPosition_;
@@ -189,7 +189,7 @@ JsonObject BackendAgentStatus::appendSurveyInfo(JsonObject system, uint32_t nowM
     return survey;
 }
 
-void BackendAgentStatus::appendReceiverReadback(JsonObject system, JsonObject survey) const
+void BackendAgentControl::appendReceiverReadback(JsonObject system, JsonObject survey) const
 {
     if (receiverBaseReadback_.length() > 2)
     {
@@ -212,7 +212,7 @@ void BackendAgentStatus::appendReceiverReadback(JsonObject system, JsonObject su
     }
 }
 
-void BackendAgentStatus::appendResourceInfo(JsonObject system, const String &timestamp) const
+void BackendAgentControl::appendResourceInfo(JsonObject system, const String &timestamp) const
 {
     JsonObject cpu = system.createNestedObject("cpu");
     cpu["usage_percent"] = 0.0;
@@ -279,7 +279,7 @@ void appendNmeaHealth(JsonDocument &doc, const GnssTelemetrySnapshot &gnss, uint
 }
 } // namespace
 
-void BackendAgentStatus::appendGnssStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
+void BackendAgentControl::appendGnssStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
                                     uint32_t nowMs) const
 {
     appendNmeaHealth(doc, gnss, nowMs);
@@ -367,7 +367,7 @@ void BackendAgentStatus::appendGnssStatus(JsonDocument &doc, const GnssTelemetry
     parser["nmea_valid_packets"] = gnss.traffic.nmeaSentences;
 }
 
-void BackendAgentStatus::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &service,
+void BackendAgentControl::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &service,
                                      bool server1Active, bool server2Active) const
 {
     JsonObject stats = doc.createNestedObject("ntrip_stats");
@@ -416,7 +416,7 @@ void BackendAgentStatus::appendNtripStatus(JsonDocument &doc, const JsonObjectCo
     }
 }
 
-void BackendAgentStatus::appendTransportStatus(JsonDocument &doc,
+void BackendAgentControl::appendTransportStatus(JsonDocument &doc,
                                          const GnssTelemetrySnapshot &gnss,
                                          uint32_t nowMs, int32_t signal) const
 {
@@ -458,7 +458,7 @@ void BackendAgentStatus::appendTransportStatus(JsonDocument &doc,
     doc["uptime_s"] = millis() / 1000UL;
 }
 
-String BackendAgentStatus::buildStatusPayload()
+String BackendAgentControl::buildStatusPayload()
 {
     if (!nvsInventory_.isEmpty() && millis() - nvsInventoryMs_ >= 60000UL)
         nvsInventory_.clear();

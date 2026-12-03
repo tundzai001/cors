@@ -132,7 +132,7 @@ void verifyUnicorePosition(JsonObject result, JsonObject groups, JsonObject actu
 }
 } // namespace
 
-bool BackendAgentGnss::verifyUnicoreConfig(JsonObjectConst payload, const String &commandId, String &error) {
+bool BackendAgentControl::verifyUnicoreConfig(JsonObjectConst payload, const String &commandId, String &error) {
     gnssVerification_.clear();
     const JsonArrayConst expectedLogs = payload["logs"].as<JsonArrayConst>();
     std::array<double, 3> wanted{};
@@ -333,7 +333,7 @@ bool inspectUbxPorts(JsonObjectConst inspection, JsonObject details, const uint8
 
 }
 
-bool BackendAgentGnss::verifyGnssConfig(JsonObjectConst payload, const String &commandId, String &error) {
+bool BackendAgentControl::verifyGnssConfig(JsonObjectConst payload, const String &commandId, String &error) {
     gnssVerification_.clear();
     std::array<uint8_t, 40> expectedMode{};
     std::array<uint8_t, UbxConfigVerification::MAX_KEYS * 5> expectedOutput{};
@@ -401,7 +401,7 @@ bool BackendAgentGnss::verifyGnssConfig(JsonObjectConst payload, const String &c
     return true; // Command completion is separate from match/mismatch/unread.
 }
 
-void BackendAgentGnss::saveSurveyResult(JsonObjectConst bestPosition, const String &mode)
+void BackendAgentControl::saveSurveyResult(JsonObjectConst bestPosition, const String &mode)
 {
     if (!surveyInMonitoring_ || !surveyInReadbackReady_ || !surveyInReadbackHasPosition_ || (!surveyInResultPending_ && surveyInResult_.length() > 2))
         return;
@@ -415,7 +415,7 @@ void BackendAgentGnss::saveSurveyResult(JsonObjectConst bestPosition, const Stri
     surveyInResultPending_ = !owner_->saveStatePreferences();
 }
 
-bool BackendAgentGnss::refreshUbloxReadback(String &error)
+bool BackendAgentControl::refreshUbloxReadback(String &error)
 {
     UbxBaseStatus status;
     const auto success = UbloxReadback::readBaseStatus(status, error);
@@ -465,14 +465,14 @@ bool BackendAgentGnss::refreshUbloxReadback(String &error)
     return success;
 }
 
-void BackendAgentGnss::updateUbloxSurveyState(const UbxBaseStatus &status)
+void BackendAgentControl::updateUbloxSurveyState(const UbxBaseStatus &status)
 {
     surveyInMonitoring_ = status.mode == 1;
     if (surveyInMonitoring_)
         surveyInTargetSeconds_ = status.targetSeconds;
 }
 
-void BackendAgentGnss::logUbloxReadback(const UbxBaseStatus &status) const
+void BackendAgentControl::logUbloxReadback(const UbxBaseStatus &status) const
 {
     if (status.mode == 1)
     {
@@ -488,7 +488,7 @@ void BackendAgentGnss::logUbloxReadback(const UbxBaseStatus &status) const
                   status.hasPosition ? "valid" : "unavailable");
 }
 
-void BackendAgentGnss::appendUbloxPosition(JsonDocument &doc,
+void BackendAgentControl::appendUbloxPosition(JsonDocument &doc,
                                        const UbxBaseStatus &status, const String &mode)
 {
     JsonObject position = doc["bestpos"].to<JsonObject>();
@@ -510,7 +510,7 @@ void BackendAgentGnss::appendUbloxPosition(JsonDocument &doc,
         owner_->saveSurveyResult(position, mode);
 }
 
-bool BackendAgentGnss::refreshUnicoreReadback(String &error)
+bool BackendAgentControl::refreshUnicoreReadback(String &error)
 {
     unicoreQualityMs_ = 0;
     String mode;
@@ -573,7 +573,7 @@ bool BackendAgentGnss::refreshUnicoreReadback(String &error)
     return success;
 }
 
-bool BackendAgentGnss::refreshReceiverReadback(String &error)
+bool BackendAgentControl::refreshReceiverReadback(String &error)
 {
     lastReceiverPollMs_ = millis();
     surveyInReadbackReady_ = false;
@@ -583,7 +583,7 @@ bool BackendAgentGnss::refreshReceiverReadback(String &error)
     return owner_->refreshUnicoreReadback(error);
 }
 
-void BackendAgentGnss::pollGnssStatus()
+void BackendAgentControl::pollGnssStatus()
 {
     if ((sensorType_ != "Unicorecomm" && sensorType_ != "Ublox") || owner_->workflowActive() || stationLock_.all)
         return;

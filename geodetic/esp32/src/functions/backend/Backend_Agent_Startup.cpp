@@ -78,7 +78,7 @@ namespace
     }
 }
 
-bool BackendAgentStartup::buildStartupCommands(JsonObjectConst base,
+bool BackendAgentControl::buildStartupCommands(JsonObjectConst base,
                                         GnssCmdBuilder::GnssSensorType detected,
                                         bool restoreFixed,
                                         GnssCmdBuilder::CommandList &commands,
@@ -135,7 +135,7 @@ bool BackendAgentStartup::buildStartupCommands(JsonObjectConst base,
     return true;
 }
 
-bool BackendAgentStartup::verifyStartupReadback(GnssCmdBuilder::GnssSensorType detected,
+bool BackendAgentControl::verifyStartupReadback(GnssCmdBuilder::GnssSensorType detected,
                                          bool restoreFixed, const StartupPosition &expected,
                                          String &error) const
 {
@@ -188,7 +188,7 @@ bool BackendAgentStartup::verifyStartupReadback(GnssCmdBuilder::GnssSensorType d
     return true;
 }
 
-void BackendAgentStartup::reconcileBaseStartupReadback()
+void BackendAgentControl::reconcileBaseStartupReadback()
 {
     // Only retry delayed position confirmation, never command or persistence errors.
     if (baseStartupState_ != "error" || baseStartupError_ != "Receiver has not confirmed the saved fixed position")
@@ -276,7 +276,7 @@ bool BackendAgent::initializeBaseAtBoot(GnssCmdBuilder::GnssSensorType detected)
     return true;
 }
 
-void BackendAgentStartup::startBootAutoBaseWhenReady()
+void BackendAgentControl::startBootAutoBaseWhenReady()
 {
     if (baseStartupState_ != "awaiting_auto_base" || stationLock_.all || !licenseValid_ || owner_->workflowActive())
         return;
