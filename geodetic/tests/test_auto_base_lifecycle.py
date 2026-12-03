@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 11177)
+Total output lines: 811
+
 """Exercise receiver configuration, correction routing and cancellation without hardware."""
 import ast
 import asyncio
@@ -362,68 +365,7 @@ class AutoBaseTests(unittest.IsolatedAsyncioTestCase):
                     _plain_mean=statistics.mean, _datum_snapshot=lambda: SimpleNamespace(
                         l0=math.radians(105), k0=0.9996, rtcm1021_update=False,
                         rtcm1023_update=False, rtcm1025_update=False),
-                    LAST_RAW_GGA='$GNGGA,test', LAST_RAW_GGA_TS=now[0],
-                    LAST_GGA_FIX_STATUS='RTK_FIXED', LAST_GGA_COORD=(20.0, 105.0, 2.0))
-                async def advance(seconds):
-                    now[0] += seconds
-                    scope['LAST_RAW_GGA_TS'] = now[0]
-                    await asyncio.sleep(0)
-                scope['asyncio'] = SimpleNamespace(sleep=advance, timeout=asyncio.timeout,
-                    CancelledError=asyncio.CancelledError, to_thread=asyncio.to_thread)
-                load({'auto_base_state_machine', '_run_auto_base_setup', '_get_fresh_outbound_gga',
-                      '_is_rtk_usable_status'}, scope)
-                with self.assertLogs(level='INFO') as logs:
-                    await scope['auto_base_state_machine'](agent, reader, None)
-                self.assertEqual(phases[-1], 'failed' if expected_failure else 'ready_for_review', logs.output[-5:])
-                self.assertEqual(agent.config['gnss_config_pending'], apply_error is not None)
-                self.assertIs(agent.config['base_config'], old)
-                scope['_apply_base_mode_to_chip'].assert_awaited_once_with('Ublox', 'USB', 1.0, 2.0, 3.0, reader)
-                if not expected_failure:
-                    candidate = agent.config['auto_base_candidate']
-                    converted = host != '14.238.1.125'
-                    self.assertEqual(candidate['averaged_coord']['lat'], '20.100000000' if converted else '20.000000000')
-                    self.assertEqual(candidate['transform_applied'], converted)
-                    if converted:
-                        self.assertEqual(candidate['conversion_report']['calculated_coord'],
-                            {'lat': repr(20.100000000123456), 'lon': '105.10000000098765', 'alt': '2.1000123456789'})
-                        self.assertEqual(candidate['averaged_coord']['lon'], '105.100000000')
-                        self.assertEqual(candidate['averaged_coord']['alt'], '2.1000')
-                    self.assertEqual(scope['_transform_itrf_to_vn2000_neh_and_llh'].called, converted)
-                    if converted:
-                        used = scope['_transform_itrf_to_vn2000_neh_and_llh'].call_args.args[-1]
-                        self.assertEqual(used.k0, 0.9996 if has1025 else k0)
-                        self.assertEqual(candidate['conversion_report']['projection_source'], 'rtcm1025' if has1025 else 'manual')
-                    self.assertEqual(candidate['conversion_report']['projected_coord'],
-                        {'north': 2300000, 'east': 580000, 'h': 25} if converted else None)
-                scope['_resolve_auto_base_location'].assert_not_called()
-                self.assertFalse(agent.config['auto_base_setup']['enabled'])
-                self.assertIsNone(scope['active_auto_base_client'])
-                self.assertTrue(client.stop.called)
-                self.assertTrue(reader.resume.called)
-
-    async def test_review_result_restores_old_base_without_installing_candidate(self):
-        old = {'base_setup_method': 'FIXED_LLA', 'coords': {'lat': 21, 'lon': 105, 'alt': 30}}
-        candidate = {'averaged_coord': {'lat': '22', 'lon': '106', 'alt': '40'}, 'fixed_samples_only': True}
-        for failure in (None, RuntimeError('sampling failed'), asyncio.CancelledError()):
-            with self.subTest(failure=type(failure).__name__):
-                agent = SimpleNamespace(config={'base_config': copy.deepcopy(old),
-                    'auto_base_setup': {'enabled': True, 'review_only': True}},
-                    detected_chip={'type': 'Ublox', 'port': 'USB'}, save_config=Mock())
-                phases = []
-                apply = AsyncMock()
-                scope = load({'auto_base_state_machine'}, dict(AgentManager=object, GNSSReader=object,
-                    mqtt=SimpleNamespace(Client=object), asyncio=asyncio, copy=copy, logging=logging,
-                    _run_auto_base_setup=AsyncMock(return_value=candidate, side_effect=failure),
-                    _apply_base_mode_to_chip=apply, _cleanup_inject_queue=Mock(),
-                    _set_auto_base_progress=lambda phase, **kwargs: phases.append(phase), send_status=AsyncMock(),
-                    active_auto_base_client=None))
-                with self.assertLogs(level='ERROR') if isinstance(failure, RuntimeError) else __import__('contextlib').nullcontext():
-                    if isinstance(failure, asyncio.CancelledError):
-                        with self.assertRaises(asyncio.CancelledError):
-                            await scope['auto_base_state_machine'](agent, None, None)
-                    else:
-                        await scope['auto_base_state_machine'](agent, None, None)
-                apply.assert_awaited_once_with('Ublox', 'USB', 21.0, 105.0, 30.0, None)
+                    LAST_RA…1177 tokens truncated…  apply.assert_awaited_once_with('Ublox', 'USB', 21.0, 105.0, 30.0, None)
                 self.assertEqual(agent.config['base_config'], old)
                 self.assertNotIn('pending_base_restore', agent.config)
                 if failure is None:
@@ -537,6 +479,43 @@ class AutoBaseResultTests(unittest.TestCase):
 
 
 class ReferenceCheckTests(unittest.IsolatedAsyncioTestCase):
+    async def test_reference_check_command_validates_restore_config_and_schedules_once(self):
+        progress = Mock()
+        send_status = AsyncMock()
+        state_machine = AsyncMock()
+        scope = load({'_handle_command_trigger_base_reference_check'}, {
+            'asyncio': asyncio, 'copy': copy, 'logging': logging, 'active_auto_base_task': None,
+            '_set_auto_base_progress': progress, 'send_status': send_status,
+            'base_reference_check_state_machine': state_machine,
+        })
+        agent = SimpleNamespace(
+            config={'base_config': {'mode': 'FIXED_LLA', 'coords': {'lat': 20, 'lon': 106, 'alt': 30}}},
+            get_base_config=lambda: {'mode': 'FIXED_LLA', 'coords': {'lat': 20, 'lon': 106, 'alt': 30}},
+            save_config=Mock(),
+        )
+        payload = {
+            'reference_coords': {'lat': '21', 'lon': '105', 'alt': '12'},
+            'ip': 'caster.test', 'port': 2101, 'user': 'rover', 'password': 'synthetic-password',
+            'mountpoint': 'BASE',
+        }
+        context = {'payload': payload, 'agent': agent, 'gnss_reader': object(), 'mqtt_client': object()}
+
+        await scope['_handle_command_trigger_base_reference_check'](context)
+        await scope['active_auto_base_task']
+        agent.save_config.assert_called_once()
+        self.assertEqual(agent.config['pending_base_restore']['coords'], {'lat': 20.0, 'lon': 106.0, 'alt': 30.0})
+        self.assertEqual(progress.call_args.args[0], 'reference_check_queued')
+        self.assertEqual(state_machine.await_args.args[-1]['reference_coords'], {'lat': 21.0, 'lon': 105.0, 'alt': 12.0})
+        send_status.assert_awaited_once()
+
+        invalid = dict(context, payload={**payload, 'reference_coords': {'lat': 91, 'lon': 105, 'alt': 12}})
+        with self.assertRaisesRegex(ValueError, 'out of range'):
+            await scope['_handle_command_trigger_base_reference_check'](invalid)
+
+        scope['active_auto_base_task'] = SimpleNamespace(done=lambda: False)
+        with self.assertRaisesRegex(RuntimeError, 'already running'):
+            await scope['_handle_command_trigger_base_reference_check'](context)
+
     async def test_reference_check_averages_fixed_coordinates_and_restores_base(self):
         progress = Mock()
         send_status = AsyncMock()

@@ -23,6 +23,9 @@
     const H_IONO_KM = 350.0;
     const TO_RAD = Math.PI / 180.0;
     const TO_DEG = 180.0 / Math.PI;
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
 
     class GnssSatelliteManager {
         constructor() {
@@ -136,7 +139,7 @@
                 className: 'gnss-sat-icon-wrap',
                 html: `
                     <div class="gnss-sat-bubble" style="background:${meta.color}; border: 1.5px solid ${borderColor}; opacity:${opacity}; ${glow}">
-                        <span class="gnss-sat-code">${code}</span>
+                        <span class="gnss-sat-code">${escapeHtml(code)}</span>
                     </div>
                 `,
                 iconSize: [26, 26],
@@ -466,11 +469,11 @@
                         <i class="bi bi-bullseye me-1"></i>Điểm xuyên tầng điện ly (IPP)
                     </div>
                     <div class="small mb-1 text-muted">
-                        Vệ tinh: <b style="color:${cfg.color};">${this.getSatelliteLabel(satObj)}</b> (${cfg.name})<br>
-                        Trạm: <b>${context.station.name || context.station.serial}</b>
+                        Vệ tinh: <b style="color:${cfg.color};">${escapeHtml(this.getSatelliteLabel(satObj))}</b> (${cfg.name})<br>
+                        Trạm: <b>${escapeHtml(context.station.name || context.station.serial)}</b>
                     </div>
                     <div class="mb-2 px-2 py-1 rounded" style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.35); font-size:0.72rem; color:#86efac;">
-                        <i class="bi bi-broadcast me-1"></i>Agent đã giải mã RTCM (SNR: <b>${rtcmSat.snr || rtcmSat.cnr || '--'} dB-Hz</b>)
+                        <i class="bi bi-broadcast me-1"></i>Agent đã giải mã RTCM (SNR: <b>${escapeHtml(rtcmSat.snr || rtcmSat.cnr || '--')} dB-Hz</b>)
                     </div>
                     <div class="station-map-popup-grid" style="font-size:0.75rem;">
                         <span class="station-map-popup-label">Tọa độ IPP</span>
@@ -480,9 +483,9 @@
                         <span class="station-map-popup-label">Góc ngẩng / Az</span>
                         <span class="station-map-popup-value">${state.elDeg.toFixed(1)}° / ${state.azDeg.toFixed(1)}°</span>
                         <span class="station-map-popup-label">VTEC tại IPP</span>
-                        <span class="station-map-popup-value" style="color:#38bdf8;font-weight:700;">${vtecVal !== null ? `${vtecVal} TECU` : '--'}</span>
+                        <span class="station-map-popup-value" style="color:#38bdf8;font-weight:700;">${vtecVal !== null ? `${escapeHtml(vtecVal)} TECU` : '--'}</span>
                         <span class="station-map-popup-label">Slant TEC (STEC)</span>
-                        <span class="station-map-popup-value">${stecVal !== null ? `${stecVal} TECU` : '--'}</span>
+                        <span class="station-map-popup-value">${stecVal !== null ? `${escapeHtml(stecVal)} TECU` : '--'}</span>
                         <span class="station-map-popup-label">Trễ pha L1</span>
                         <span class="station-map-popup-value" style="color:#f59e0b;font-weight:700;">${delayM !== null ? `~${delayM} m` : '--'}</span>
                     </div>
@@ -549,10 +552,10 @@
             satObj.marker.bindPopup(`
                 <div class="station-map-popup gnss-sat-popup">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-bold" style="color:${cfg.color};">${cfg.flag} ${this.getSatelliteLabel(satObj)}</span>
+                        <span class="fw-bold" style="color:${cfg.color};">${cfg.flag} ${escapeHtml(this.getSatelliteLabel(satObj))}</span>
                         <span class="badge" style="background:${cfg.color}; color:#fff;">${cfg.code}</span>
                     </div>
-                    <div class="small text-muted mb-1">${satObj.name}</div>
+                    <div class="small text-muted mb-1">${escapeHtml(satObj.name)}</div>
                     <div class="station-map-popup-grid" style="font-size:0.75rem;">
                         <span class="station-map-popup-label">Vĩ độ / Kinh độ</span>
                         <span class="station-map-popup-value">${lat.toFixed(2)}°, ${lon.toFixed(2)}°</span>
@@ -561,7 +564,7 @@
                         <span class="station-map-popup-label">Chòm vệ tinh</span>
                         <span class="station-map-popup-value">${cfg.name}</span>
                         <span class="station-map-popup-label">NORAD ID</span>
-                        <span class="station-map-popup-value">${satObj.norad_id}</span>
+                        <span class="station-map-popup-value">${escapeHtml(satObj.norad_id)}</span>
                         ${lookInfo}
                     </div>
                 </div>

@@ -112,7 +112,7 @@ jobs:
           python -m coverage xml -o coverage.xml
       - name: Run agent regression tests with coverage
         run: |
-          PYTHONPATH=geodetic/tests python -m coverage run --data-file=/tmp/agent.coverage --source=geodetic -m unittest \
+          PYTHONPATH=geodetic/tests python -m coverage run --data-file=/tmp/agent.coverage --source=geodetic,tools -m unittest \
             test_automatic_rf_monitor test_control_plane_failover test_interference_config test_mqtt_credentials_probe \
             test_configuration_verification test_status_publish test_service_config_patch \
             test_ublox_firmware_commands test_esp_decoder_worker test_multiple_ntrip_casters test_mqtt_source_status \
@@ -121,7 +121,7 @@ jobs:
             test_gnss_security test_machine_serial test_ntrip_header_limits test_prefix7_decoder \
             test_protocol_compatibility test_scoped_device_lock
           python -m coverage xml --data-file=/tmp/agent.coverage \
-            --include='geodetic/agent_universal.py,geodetic/geotek_daithanh_aitogy.py' \
+            --include='geodetic/agent_universal.py,geodetic/geotek_daithanh_aitogy.py,geodetic/rtcm_raw_recorder.py,geodetic/track_rtcm_mqtt.py,tools/diagnostics/probe_mqtt_credentials.py,tools/diagnostics/debug_rtcm_flow.py,tools/diagnostics/rtcm_mqtt_analyzer.py' \
             -o geodetic/coverage.xml
       - name: Install PlatformIO
         run: |
