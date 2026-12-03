@@ -186,25 +186,16 @@ class BackendAgentState
 {
 };
 
-struct BackendAgentSupport : protected BackendAgentState
+class BackendAgentControl : protected BackendAgentState
 {
+protected:
     BackendAgent *owner_ = nullptr;
-protected:
     void setOwner(BackendAgent *owner) { owner_ = owner; }
-};
-
-class BackendAgentCore : protected BackendAgentSupport
-{
-protected:
     void saveDetectedChip(const char *chipType);
     bool probeUnicore(Stream &stream, String &identityLine) const;
     bool probeUblox(Stream &stream) const;
     bool probePassiveUblox(Stream &stream) const;
-};
 
-class BackendAgentTransport : protected BackendAgentCore
-{
-protected:
     String normalAgentState() const;
     void setupWebsocket() const;
     void refreshWebsocket();
@@ -219,11 +210,7 @@ protected:
     String controlAckTopic() const;
     void handleWebsocketText(const String &message);
     void handleControlAck(const String &source, const String &message, bool retained);
-};
 
-class BackendAgentCommands : protected BackendAgentTransport
-{
-protected:
     void handleCommand(const String &source, const String &message);
     void executeCommand(const String &source, const String &command,
                         const String &commandId, JsonDocument &doc,
@@ -258,11 +245,7 @@ protected:
     void publishConfigState(const char *kind) const;
     bool applyServiceStreamCommand(JsonObject payload, String &error);
     bool executeRawCommands(JsonArray commands, String &error, const String &sensorType = String());
-};
 
-class BackendAgentGnss : protected BackendAgentCommands
-{
-protected:
     bool refreshReceiverReadback(String &error);
     bool refreshUbloxReadback(String &error);
     void updateUbloxSurveyState(const UbxBaseStatus &status);
@@ -274,11 +257,7 @@ protected:
     void pollGnssStatus();
     bool verifyGnssConfig(JsonObjectConst payload, const String &commandId, String &error);
     bool verifyUnicoreConfig(JsonObjectConst payload, const String &commandId, String &error);
-};
 
-class BackendAgentStartup : protected BackendAgentGnss
-{
-protected:
     void reconcileBaseStartupReadback();
     bool buildStartupCommands(JsonObjectConst base, GnssCmdBuilder::GnssSensorType detected,
                               bool restoreFixed, GnssCmdBuilder::CommandList &commands,
@@ -286,11 +265,7 @@ protected:
     bool verifyStartupReadback(GnssCmdBuilder::GnssSensorType detected, bool restoreFixed,
                                const StartupPosition &expected, String &error) const;
     void startBootAutoBaseWhenReady();
-};
 
-class BackendAgentStatus : protected BackendAgentStartup
-{
-protected:
     String buildStatusPayload();
     String buildLwtPayload() const;
     String statusForPayload(bool anyStream, bool onDemand) const;
@@ -311,17 +286,13 @@ protected:
                            bool server1Active, bool server2Active) const;
     void appendTransportStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
                                uint32_t nowMs, int32_t signal) const;
-};
 
-class BackendAgentStorage : protected BackendAgentStatus
-{
-protected:
     void loadPreferences();
     bool saveStatePreferences() const;
     void ensureDefaultServiceConfig();
 };
 
-class BackendAgentWorkflowRuntime : protected BackendAgentStorage
+class BackendAgentWorkflow : protected BackendAgentControl
 {
 protected:
     bool startWorkflow(const String &kind, const String &payload);
@@ -342,11 +313,7 @@ protected:
     bool stopNtripRoverLocked() const;
     bool restoreWorkflowBase(JsonObjectConst base);
     bool restoreSurveyInBase(JsonObjectConst base, GnssCmdBuilder::GnssSensorType chip, String &error);
-};
 
-class BackendAgentAutoBase : protected BackendAgentWorkflowRuntime
-{
-protected:
     bool runAutoBaseWorkflow(JsonObject payload);
     bool prepareAutoBaseConfig(JsonObject payload, AutoBaseConfig &config) const;
     bool startAutoBaseRover(const AutoBaseConfig &config, String &error,
@@ -381,11 +348,7 @@ protected:
     bool transformAutoBasePosition(JsonObject payload, Vn2000Datum &datum, JsonDocument &location,
                                    ProjectedPosition &result, double &projectedHeight,
                                    const char *&projectionSource, String &failureReason);
-};
 
-class BackendAgentReferenceCheck : protected BackendAgentAutoBase
-{
-protected:
     bool runReferenceCheckWorkflow(JsonObject payload);
     bool prepareReferenceCheckConfig(JsonObject payload, ReferenceCheckConfig &config);
     bool startReferenceRover(const String &host, uint16_t port, const String &username,
@@ -400,7 +363,7 @@ protected:
 };
 
 class BackendAgent
-    : private BackendAgentReferenceCheck
+    : private BackendAgentWorkflow
 {
 public:
     BackendAgent();
@@ -455,16 +418,8 @@ private:
     using ProjectedPosition = BackendAgentState::ProjectedPosition;
 
     friend class BackendAgentWebsocket;
-    friend class BackendAgentCore;
-    friend class BackendAgentTransport;
-    friend class BackendAgentCommands;
-    friend class BackendAgentGnss;
-    friend class BackendAgentStartup;
-    friend class BackendAgentStatus;
-    friend class BackendAgentStorage;
-    friend class BackendAgentWorkflowRuntime;
-    friend class BackendAgentAutoBase;
-    friend class BackendAgentReferenceCheck;
+    friend class BackendAgentControl;
+    friend class BackendAgentWorkflow;
 };
 
 BackendAgent &backendAgent();

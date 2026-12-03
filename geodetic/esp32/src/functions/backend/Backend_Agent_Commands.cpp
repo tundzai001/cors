@@ -137,7 +137,7 @@ namespace
 
 }
 
-void BackendAgentCommands::recordCommandResult(const String &command, const String &source,
+void BackendAgentControl::recordCommandResult(const String &command, const String &source,
                                        const String &status, const String &detail,
                                        const String &commandId)
 {
@@ -158,7 +158,7 @@ void BackendAgentCommands::recordCommandResult(const String &command, const Stri
                   command.c_str(), commandId.c_str(), source.c_str(), status.c_str(), saveResult);
 }
 
-void BackendAgentCommands::publishConfigState(const char *kind) const
+void BackendAgentControl::publishConfigState(const char *kind) const
 {
     if (!owner_->mqttConnected())
         return;
@@ -178,7 +178,7 @@ void BackendAgentCommands::publishConfigState(const char *kind) const
     mqttClient().publish(topic.c_str(), output.c_str(), true);
 }
 
-bool BackendAgentCommands::applyServiceStreamCommand(JsonObject payload, String &error)
+bool BackendAgentControl::applyServiceStreamCommand(JsonObject payload, String &error)
 {
     DynamicJsonDocument serviceDoc(CONFIG_DOCUMENT_SIZE);
     const auto parseError = deserializeJson(serviceDoc, serviceConfig_);
@@ -223,7 +223,7 @@ bool BackendAgentCommands::applyServiceStreamCommand(JsonObject payload, String 
     return true;
 }
 
-bool BackendAgentCommands::applyLockCommand(JsonObjectConst payload, String &error)
+bool BackendAgentControl::applyLockCommand(JsonObjectConst payload, String &error)
 {
     if (payload["locked_servers"].isUnbound())
     {
@@ -295,7 +295,7 @@ static bool validateRawCommands(JsonArray commands, String &error)
     return true;
 }
 
-bool BackendAgentCommands::executeRawCommands(JsonArray commands, String &error, const String &sensorType)
+bool BackendAgentControl::executeRawCommands(JsonArray commands, String &error, const String &sensorType)
 {
     std::array<uint8_t, 3072> decoded{};
     for (JsonVariant item : commands)
@@ -338,7 +338,7 @@ bool BackendAgentCommands::executeRawCommands(JsonArray commands, String &error,
     return true;
 }
 
-void BackendAgentCommands::handleCommand(const String &source, const String &message)
+void BackendAgentControl::handleCommand(const String &source, const String &message)
 {
     Serial.printf("[BACKEND][RX] Nhan goi lenh qua %s (%u bytes).\n",
                   source.c_str(), message.length());
@@ -390,7 +390,7 @@ void BackendAgentCommands::handleCommand(const String &source, const String &mes
     owner_->executeCommand(source, command, commandId, doc, payload);
 }
 
-bool BackendAgentCommands::executeLicenseCommand(JsonObject payload, String &error,
+bool BackendAgentControl::executeLicenseCommand(JsonObject payload, String &error,
                                          String &detail, bool &restartAfterCommand)
 {
     const auto license = payload["license_key"] | String();
@@ -428,7 +428,7 @@ bool BackendAgentCommands::executeLicenseCommand(JsonObject payload, String &err
     return true;
 }
 
-bool BackendAgentCommands::executeServiceConfigCommand(JsonObject payload, String &error,
+bool BackendAgentControl::executeServiceConfigCommand(JsonObject payload, String &error,
                                                String &detail)
 {
     if (payload.isNull() || payload.size() == 0)
@@ -517,7 +517,7 @@ bool BackendAgentCommands::executeServiceConfigCommand(JsonObject payload, Strin
     return true;
 }
 
-bool BackendAgentCommands::executeRawCommand(JsonDocument &doc, JsonObject payload,
+bool BackendAgentControl::executeRawCommand(JsonDocument &doc, JsonObject payload,
                                      String &error, String &detail)
 {
     JsonArray commands = payload["commands_b64"].as<JsonArray>();
@@ -604,7 +604,7 @@ bool BackendAgentCommands::executeRawCommand(JsonDocument &doc, JsonObject paylo
     return true;
 }
 
-bool BackendAgentCommands::prepareRawBaseConfig(JsonObject originalConfig, GnssCmdBuilder::GnssSensorType chip,
+bool BackendAgentControl::prepareRawBaseConfig(JsonObject originalConfig, GnssCmdBuilder::GnssSensorType chip,
                                         bool fixedBase, StartupPosition &expected,
                                         String &updatedConfig, String &error)
 {
@@ -640,7 +640,7 @@ bool BackendAgentCommands::prepareRawBaseConfig(JsonObject originalConfig, GnssC
     return true;
 }
 
-bool BackendAgentCommands::saveNearestAutoBaseConfig(JsonObject payload, bool pending, String &error)
+bool BackendAgentControl::saveNearestAutoBaseConfig(JsonObject payload, bool pending, String &error)
 {
     DynamicJsonDocument saved(CONFIG_DOCUMENT_SIZE);
     if (deserializeJson(saved, baseConfig_) != DeserializationError::Ok || !saved.is<JsonObject>())
@@ -689,7 +689,7 @@ namespace
     }
 }
 
-bool BackendAgentCommands::executeAutoBaseCommand(JsonObject payload, String &error,
+bool BackendAgentControl::executeAutoBaseCommand(JsonObject payload, String &error,
                                           String &detail)
 {
     const auto sensorType = payload["sensor_type"] | sensorType_;
@@ -799,7 +799,7 @@ bool BackendAgentCommands::executeAutoBaseCommand(JsonObject payload, String &er
     return true;
 }
 
-bool BackendAgentCommands::executeReferenceCheckCommand(JsonObject payload, String &error,
+bool BackendAgentControl::executeReferenceCheckCommand(JsonObject payload, String &error,
                                                 String &detail)
 {
     const JsonObject reference = payload["reference_coords"].as<JsonObject>();
@@ -834,14 +834,14 @@ bool BackendAgentCommands::executeReferenceCheckCommand(JsonObject payload, Stri
     return true;
 }
 
-bool BackendAgentCommands::executeProvinceCommand([[maybe_unused]] JsonObject payload, String &error,
+bool BackendAgentControl::executeProvinceCommand([[maybe_unused]] JsonObject payload, String &error,
                                           [[maybe_unused]] String &detail) const
 {
     error = "Review Auto Base results and apply Fixed LLA; province overrides no longer write the receiver";
     return false;
 }
 
-bool BackendAgentCommands::executeBasicCommand(const String &command, JsonObject payload,
+bool BackendAgentControl::executeBasicCommand(const String &command, JsonObject payload,
                                        String &error, String &detail)
 {
     if (command == "LOCK_DEVICE")
@@ -880,7 +880,7 @@ bool BackendAgentCommands::executeBasicCommand(const String &command, JsonObject
     return true;
 }
 
-bool BackendAgentCommands::executeStreamCommand(JsonObject payload, String &error,
+bool BackendAgentControl::executeStreamCommand(JsonObject payload, String &error,
                                         String &detail)
 {
     if (payload["active"].isUnbound())
@@ -901,7 +901,7 @@ bool BackendAgentCommands::executeStreamCommand(JsonObject payload, String &erro
     return true;
 }
 
-bool BackendAgentCommands::executeBaseStatusCommand(String &error, String &detail)
+bool BackendAgentControl::executeBaseStatusCommand(String &error, String &detail)
 {
     if (sensorType_ != "Unicorecomm" && sensorType_ != "Ublox")
     {
@@ -914,7 +914,7 @@ bool BackendAgentCommands::executeBaseStatusCommand(String &error, String &detai
     return true;
 }
 
-bool BackendAgentCommands::executeStopWorkflowCommand(String &error, String &detail)
+bool BackendAgentControl::executeStopWorkflowCommand(String &error, String &detail)
 {
     if (owner_->workflowActive())
     {
@@ -973,7 +973,7 @@ bool BackendAgentCommands::executeStopWorkflowCommand(String &error, String &det
     return true;
 }
 
-bool BackendAgentCommands::executeVerifyGnssCommand(JsonObject payload, const String &commandId,
+bool BackendAgentControl::executeVerifyGnssCommand(JsonObject payload, const String &commandId,
                                             String &error, String &detail)
 {
     nvsInventory_.clear();
@@ -989,7 +989,7 @@ bool BackendAgentCommands::executeVerifyGnssCommand(JsonObject payload, const St
     return success;
 }
 
-bool BackendAgentCommands::executeStorageStatus(JsonObject payload, const String &commandId, String &error)
+bool BackendAgentControl::executeStorageStatus(JsonObject payload, const String &commandId, String &error)
 {
     if (payload["inspect"] != true)
         return true;
@@ -1005,7 +1005,7 @@ bool BackendAgentCommands::executeStorageStatus(JsonObject payload, const String
     return success;
 }
 
-bool BackendAgentCommands::executeNvsCleanup(JsonObject payload, String &error, String &detail)
+bool BackendAgentControl::executeNvsCleanup(JsonObject payload, String &error, String &detail)
 {
     nvsInventory_.clear();
     const String group = payload["group"] | "";
@@ -1041,7 +1041,7 @@ bool BackendAgentCommands::executeNvsCleanup(JsonObject payload, String &error, 
     return success;
 }
 
-void BackendAgentCommands::finishCommand(const String &source, const String &command,
+void BackendAgentControl::finishCommand(const String &source, const String &command,
                                  const String &commandId, bool success,
                                  const String &error, const String &detail,
                                  bool restartAfterCommand)
@@ -1067,7 +1067,7 @@ void BackendAgentCommands::finishCommand(const String &source, const String &com
     }
 }
 
-void BackendAgentCommands::executeCommand(const String &source, const String &command,
+void BackendAgentControl::executeCommand(const String &source, const String &command,
                                   const String &commandId, JsonDocument &doc,
                                   JsonObject payload)
 {
