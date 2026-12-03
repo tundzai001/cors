@@ -35,6 +35,7 @@ owners. Start with the system overview in the [repository README](../README.md).
 ## ESP32 deployment guides
 
 - [Firmware document index](../geodetic/esp32/docs/Readme.md)
+- [ESP32 memory and NVS operations](../geodetic/esp32/docs/memory-storage.md)
 - [Wi-Fi provisioning](../geodetic/esp32/docs/wifi-config.md)
 - [Network and Base recovery](../geodetic/esp32/docs/network-survey-recovery.md)
 - [Base 4G integration](../geodetic/esp32/docs/base-4g.md)
