@@ -533,5 +533,58 @@ class LifecycleRuntimeTests(unittest.IsolatedAsyncioTestCase):
         auth_engine.dispose.assert_awaited_once()
 
 
+class HeartbeatRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_single_heartbeat_check_skips_database_write_without_stale_devices(self):
+        result = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: []))
+        db = SimpleNamespace(execute=AsyncMock(return_value=result), commit=AsyncMock())
+
+        @asynccontextmanager
+        async def device_scope():
+            yield db
+
+        with patch.object(lifecycle, "device_session_scope", device_scope), patch.object(
+            lifecycle, "_accept_heartbeat_timeouts", AsyncMock()
+        ) as accept, patch.object(lifecycle, "_broadcast_heartbeat_timeouts", AsyncMock()) as broadcast:
+            await lifecycle._check_device_heartbeats_once()
+
+        db.execute.assert_awaited_once()
+        db.commit.assert_not_awaited()
+        accept.assert_not_awaited()
+        broadcast.assert_not_awaited()
+
+    async def test_single_heartbeat_check_commits_and_broadcasts_accepted_timeouts(self):
+        device = SimpleNamespace(serial="station")
+        result = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: [device]))
+        db = SimpleNamespace(execute=AsyncMock(return_value=result), commit=AsyncMock())
+        payloads = {"station": {"status": "offline"}}
+
+        @asynccontextmanager
+        async def device_scope():
+            yield db
+
+        with patch.object(lifecycle, "device_session_scope", device_scope), patch.object(
+            lifecycle, "_accept_heartbeat_timeouts", AsyncMock(return_value=([device], payloads))
+        ), patch.object(lifecycle, "_broadcast_heartbeat_timeouts", AsyncMock()) as broadcast:
+            await lifecycle._check_device_heartbeats_once()
+
+        db.commit.assert_awaited_once()
+        broadcast.assert_awaited_once_with([device], payloads)
+
+    async def test_heartbeat_retry_waits_between_transient_failures(self):
+        class StopLoop(Exception):
+            pass
+
+        sleep = AsyncMock(side_effect=[None, None, StopLoop()])
+        check = AsyncMock(side_effect=[RuntimeError("transient"), None])
+        with patch.object(lifecycle.asyncio, "sleep", sleep), patch.object(
+            lifecycle, "_check_device_heartbeats_once", check
+        ), patch.object(lifecycle.logger, "exception"):
+            with self.assertRaises(StopLoop):
+                await lifecycle.check_device_heartbeats_with_retry()
+
+        self.assertEqual([call.args for call in sleep.await_args_list], [(30,), (1,), (30,)])
+        self.assertEqual(check.await_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

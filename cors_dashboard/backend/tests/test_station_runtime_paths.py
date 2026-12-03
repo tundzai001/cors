@@ -167,5 +167,60 @@ class StationTelemetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("_drop_if_device_missing", sent)
 
 
+    async def test_pi_status_update_requires_reconciliation_before_queueing(self):
+        payload = {"status": " ONLINE ", "system_info": {"receiver": "GNSS"}}
+        compact = {"serial": "S-WS", "status": "online"}
+        accepted = SimpleNamespace(accepted=True, payload=compact, reason=None)
+        rejected = SimpleNamespace(accepted=False, payload=None, reason="stale")
+        personal_message = AsyncMock()
+        cache_inputs = MagicMock()
+        cache_status = MagicMock()
+        enqueue = MagicMock()
+        with patch.object(station_runtime, "build_control_plane_ack", return_value={"type": "ack"}), \
+             patch.object(station_runtime.pi_manager, "send_personal_message", personal_message), \
+             patch.object(station_runtime, "_prepare_pi_status_payload", return_value=payload), \
+             patch.object(station_runtime, "_compact_status_payload", return_value=compact), \
+             patch.object(station_runtime.status_reconciler, "accept", AsyncMock(side_effect=[accepted, rejected])), \
+             patch.object(station_runtime.mqtt_handler, "cache_agent_sync_inputs", cache_inputs), \
+             patch.object(station_runtime.mqtt_handler, "cache_websocket_status", cache_status), \
+             patch.object(station_runtime, "_enqueue_pi_status", enqueue), \
+             patch.object(station_runtime.mqtt_handler, "device_status_cache", {}):
+            await station_runtime._process_pi_status_update("S-WS", payload, True, False, "expected")
+            await station_runtime._process_pi_status_update("S-WS", payload, True, False, "expected")
+
+        self.assertEqual(personal_message.await_count, 2)
+        self.assertEqual(personal_message.await_args_list[-1].args, ("S-WS", {"type": "ack"}))
+        cache_inputs.assert_called_once_with("S-WS", payload)
+        cache_status.assert_called_once_with("S-WS", compact, payload["system_info"])
+        enqueue.assert_called_once_with(compact)
+
+    async def test_offline_status_preserves_configuration_and_reports_missing_device(self):
+        device = SimpleNamespace(
+            name="Base", base_config={"base_setup_method": "FIXED_LLA"}, service_config={},
+            detected_chip_type="Ublox", is_provisioned=True, version="3.0.0", is_synced=None,
+            status="online", offline_since=None, bps=99, ntrip_connected=True, ntrip_status={}, timestamp=0,
+        )
+        db = MagicMock()
+        db.commit = AsyncMock()
+        payload = {"serial": "S-OFFLINE", "status": "offline"}
+        with patch.object(station_runtime, "device_session_scope") as scope, \
+             patch.object(station_runtime.crud, "get_device_by_serial", AsyncMock(return_value=device)), \
+             patch.object(station_runtime, "_device_service_config", return_value={"mountpoint1": "BASE"}):
+            scope.return_value.__aenter__.return_value = db
+            self.assertTrue(await station_runtime._save_pi_offline_status("S-OFFLINE", 123, payload))
+        self.assertEqual(device.status, "offline")
+        self.assertEqual(device.offline_since, 123)
+        self.assertEqual(device.bps, 0)
+        self.assertFalse(device.ntrip_connected)
+        self.assertEqual(payload["service_config"], {"mountpoint1": "BASE"})
+        self.assertEqual(payload["is_synced"], True)
+        db.commit.assert_awaited_once()
+
+        with patch.object(station_runtime, "device_session_scope") as scope, \
+             patch.object(station_runtime.crud, "get_device_by_serial", AsyncMock(return_value=None)):
+            scope.return_value.__aenter__.return_value = MagicMock()
+            self.assertFalse(await station_runtime._save_pi_offline_status("missing", 123, {}))
+
+
 if __name__ == "__main__":
     unittest.main()

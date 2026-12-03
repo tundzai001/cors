@@ -31,19 +31,32 @@ class MultipleCasterSchemaTests(unittest.TestCase):
     def test_third_caster_is_available_to_rover_routing(self):
         source = Path(__file__).resolve().parents[1] / 'app/ntrip_control.py'
         tree = ast.parse(source.read_text())
-        names = {'_extract_station_mountpoints', '_device_has_enabled_mountpoint', '_resolve_preferred_server_id_for_mountpoint'}
+        names = {'_extract_station_mountpoints', '_device_has_enabled_mountpoint', '_first_server_for_host', '_resolve_preferred_server_id_for_mountpoint'}
         nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
         scope = dict(models=SimpleNamespace(Device=object), Optional=Optional, List=List,
                      service_server_ids=schemas.service_server_ids,
                      _device_service_config=lambda device: device.service_config,
                      _normalize_mountpoint=lambda value: str(value or '').strip('/').lower(),
-                     settings=SimpleNamespace(ENABLE_PREFERRED_HOST=False), logger=logging.getLogger(__name__))
+                     settings=SimpleNamespace(ENABLE_PREFERRED_HOST=False, PREFERRED_HOST_MARKER=''),
+                     logger=logging.getLogger(__name__))
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), scope)
         config = {'server3_enabled': True, 'serverhost3': 'third.test', 'mountpoint3': 'THIRD'}
         device = SimpleNamespace(service_config=config)
         self.assertEqual(scope['_extract_station_mountpoints'](device), ['THIRD'])
         self.assertTrue(scope['_device_has_enabled_mountpoint'](device, 'third'))
         self.assertEqual(scope['_resolve_preferred_server_id_for_mountpoint'](config, 'third'), 3)
+        self.assertIsNone(scope['_resolve_preferred_server_id_for_mountpoint'](config, ' / '))
+
+        shared = {
+            'server1_enabled': True, 'serverhost1': 'caster-one.test', 'mountpoint1': 'Shared',
+            'server2_enabled': True, 'serverhost2': 'caster-two.test', 'mountpoint2': 'shared',
+        }
+        resolve = scope['_resolve_preferred_server_id_for_mountpoint']
+        self.assertEqual(resolve(shared, 'shared', requested_address='CASTER-TWO.TEST'), 2)
+        self.assertEqual(resolve(shared, 'shared', requested_address='unknown.test'), 1)
+        scope['settings'].ENABLE_PREFERRED_HOST = True
+        scope['settings'].PREFERRED_HOST_MARKER = 'caster-two.test'
+        self.assertEqual(resolve(shared, 'shared'), 2)
 
     def test_extra_slots_are_typed_and_patch_fields_are_preserved(self):
         payload = schemas.ServiceConfig(server3_enabled=True, serverhost3='third.caster', port3='2101',

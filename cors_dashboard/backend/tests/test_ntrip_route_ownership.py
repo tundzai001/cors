@@ -1,4 +1,6 @@
 """Route ownership must separate relay inputs from managed outputs."""
+import asyncio
+from contextlib import asynccontextmanager
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 from app import models, ntrip_control as control
@@ -225,3 +227,100 @@ class RouteOwnershipTests(unittest.IsolatedAsyncioTestCase):
             response = await control._do_ntrip_wake('ATGDT', 'atg', 90)
         self.assertIn('WAKE_STATUS: blocked', response.body.decode())
         scope.assert_not_called()
+
+    async def test_stream_server_id_requires_valid_id_or_resolves_current_station_config(self):
+        self.assertEqual(await control._resolve_stream_server_id('station', 2, 'BASE', None, True), 2)
+        self.assertIsNone(await control._resolve_stream_server_id('station', 0, 'BASE', None, False))
+
+        device = models.Device(
+            serial='station',
+            service_config={'server1_enabled': True, 'mountpoint1': 'BASE'},
+        )
+        db = AsyncMock()
+        with patch.object(control, 'device_session_scope') as scope, \
+             patch.object(control.crud, 'get_device_by_serial', AsyncMock(return_value=device)):
+            scope.return_value.__aenter__.return_value = db
+            self.assertEqual(
+                await control._resolve_stream_server_id('station', 'invalid', 'BASE', None, True),
+                1,
+            )
+
+        with patch.object(control, 'device_session_scope', side_effect=RuntimeError('database unavailable')):
+            self.assertIsNone(await control._resolve_stream_server_id('station', None, 'BASE', None, True))
+
+    async def test_station_caster_host_handles_dict_json_invalid_json_and_fallback(self):
+        config = {'server1_enabled': True, 'mountpoint1': 'BASE', 'serverhost1': ' caster.example '}
+        self.assertEqual(control._resolve_station_caster_host(
+            models.Device(service_config=config), 'BASE', 'fallback.example'), 'caster.example')
+        self.assertEqual(control._resolve_station_caster_host(
+            models.Device(service_config=__import__('json').dumps(config)), 'BASE', None), 'caster.example')
+        self.assertEqual(control._resolve_station_caster_host(
+            models.Device(service_config='not-json'), 'BASE', 'fallback.example'), 'fallback.example')
+        self.assertEqual(control._resolve_station_caster_host(
+            models.Device(service_config=[]), 'BASE', 'fallback.example'), 'fallback.example')
+
+    async def test_force_stop_deletes_only_sessions_for_requested_caster(self):
+        db = AsyncMock()
+        db.execute.side_effect = [
+            rows([('match', ' caster.example:2101 '), ('other', 'different.example'), ('empty', None)]),
+            MagicMock(),
+        ]
+        with patch.object(control, '_set_station_stream', AsyncMock()) as set_stream:
+            await control._force_stop_station_stream(db, 'station', 'Caster.Example')
+        self.assertEqual(db.execute.await_count, 2)
+        db.commit.assert_awaited_once()
+        set_stream.assert_awaited_once_with('station', active=False, requested_address='Caster.Example')
+
+        db = AsyncMock()
+        with patch.object(control, '_set_station_stream', AsyncMock()) as set_stream:
+            await control._force_stop_station_stream(db, 'station', None)
+        db.execute.assert_awaited_once()
+        db.commit.assert_awaited_once()
+        set_stream.assert_awaited_once_with('station', active=False, requested_address=None)
+
+    async def test_reaper_collects_expired_and_orphaned_streams(self):
+        db = AsyncMock()
+        expired = [('station', 2, 'base')]
+
+        @asynccontextmanager
+        async def session_scope():
+            yield db
+
+        async def mark_expired(_db, _pairs, _now, candidates):
+            candidates.add(('station', 2, 'base'))
+
+        async def mark_orphaned(_db, _now, candidates):
+            candidates.add(('other-station', 1, 'backup'))
+
+        with patch.object(control, 'rtcm_session_lock', asyncio.Lock()), \
+             patch.object(control, 'device_session_scope', session_scope), \
+             patch.object(control, '_expired_session_pairs', AsyncMock(return_value=expired)), \
+             patch.object(control, '_mark_expired_streams_for_reaping', side_effect=mark_expired) as expired_mark, \
+             patch.object(control, '_mark_orphaned_streams_for_reaping', side_effect=mark_orphaned) as orphaned_mark:
+            candidates = await control._collect_reaper_candidates(100)
+
+        self.assertEqual(candidates, {('station', 2, 'base'), ('other-station', 1, 'backup')})
+        db.execute.assert_awaited_once()
+        db.commit.assert_awaited_once()
+        expired_mark.assert_awaited_once()
+        orphaned_mark.assert_awaited_once()
+
+    async def test_reaper_skips_delete_when_no_expired_sessions_exist(self):
+        db = AsyncMock()
+
+        @asynccontextmanager
+        async def session_scope():
+            yield db
+
+        with patch.object(control, 'rtcm_session_lock', asyncio.Lock()), \
+             patch.object(control, 'device_session_scope', session_scope), \
+             patch.object(control, '_expired_session_pairs', AsyncMock(return_value=[])), \
+             patch.object(control, '_mark_expired_streams_for_reaping', AsyncMock()) as expired_mark, \
+             patch.object(control, '_mark_orphaned_streams_for_reaping', AsyncMock()) as orphaned_mark:
+            candidates = await control._collect_reaper_candidates(100)
+
+        self.assertEqual(candidates, set())
+        db.execute.assert_not_awaited()
+        db.commit.assert_not_awaited()
+        expired_mark.assert_not_awaited()
+        orphaned_mark.assert_awaited_once()
