@@ -77,6 +77,80 @@ class StationStatusBufferTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(queue.get_nowait(), {"serial": "new"})
         self.assertEqual(station_runtime.buffer_metrics["ui_queue_drop_count"], before + 1)
 
+    async def test_device_update_snapshot_keeps_latest_per_serial_and_skips_invalid_entries(self):
+        buffer = station_runtime.device_update_buffer
+        buffer.clear()
+        buffer.extend([
+            {"serial": "S1", "status_revision": 1, "timestamp": 10},
+            {"status": "invalid"},
+            {"serial": "S2", "timestamp": 20},
+            {"serial": "S1", "status_revision": 2, "timestamp": 5},
+            {"serial": "S2", "timestamp": 19},
+        ])
+
+        snapshot_size, batch = await station_runtime._take_device_update_snapshot()
+
+        self.assertEqual(snapshot_size, 5)
+        self.assertEqual(batch, [
+            {"serial": "S1", "status_revision": 2, "timestamp": 5},
+            {"serial": "S2", "timestamp": 20},
+        ])
+        self.assertFalse(buffer)
+        self.assertIsNone(await station_runtime._take_device_update_snapshot())
+
+    async def test_device_update_persistence_filters_deleted_devices_under_write_lock(self):
+        db = SimpleNamespace()
+        batch = [{"serial": "S1"}, {"serial": "S2"}]
+        with patch.object(station_runtime.mqtt_handler, "device_was_deleted", side_effect=[False, True]), \
+             patch.object(station_runtime.crud, "batch_update_devices", AsyncMock()) as persist:
+            remaining = await station_runtime._persist_device_update_batch(db, batch)
+        self.assertEqual(remaining, [batch[0]])
+        persist.assert_awaited_once_with(db, [batch[0]])
+
+        with patch.object(station_runtime.mqtt_handler, "device_was_deleted", return_value=True), \
+             patch.object(station_runtime.crud, "batch_update_devices", AsyncMock()) as persist:
+            self.assertEqual(await station_runtime._persist_device_update_batch(db, batch), [])
+        persist.assert_not_awaited()
+
+    async def test_device_buffer_flush_records_success_and_swallows_database_failure(self):
+        batch = [{"serial": "S1"}]
+        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=(3, batch))), \
+             patch.object(station_runtime, "_persist_device_update_batch", AsyncMock(return_value=batch)), \
+             patch.object(station_runtime, "_record_device_buffer_flush") as record:
+            await station_runtime.flush_device_buffer(SimpleNamespace())
+        record.assert_called_once_with(3, 1, 2)
+
+        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=(3, batch))), \
+             patch.object(station_runtime, "_persist_device_update_batch", AsyncMock(side_effect=RuntimeError("db"))), \
+             patch.object(station_runtime.logger, "exception") as log:
+            await station_runtime.flush_device_buffer(SimpleNamespace())
+        log.assert_called_once()
+
+        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=(1, []))), \
+             patch.object(station_runtime, "_persist_device_update_batch", AsyncMock()) as persist:
+            await station_runtime.flush_device_buffer(SimpleNamespace())
+        persist.assert_not_awaited()
+
+    async def test_disconnect_finalization_ignores_replaced_or_deleted_connections(self):
+        websocket = object()
+        with patch.object(station_runtime.pi_manager, "has_replacement", return_value=True), \
+             patch.object(station_runtime.asyncio, "sleep", AsyncMock()) as sleep:
+            self.assertFalse(await station_runtime._should_finalize_pi_disconnect("S1", websocket, True))
+        sleep.assert_not_awaited()
+
+        with patch.object(station_runtime.pi_manager, "has_replacement", return_value=False), \
+             patch.object(station_runtime.mqtt_handler, "device_was_deleted", return_value=False), \
+             patch.object(station_runtime.status_reconciler, "has_update_after", AsyncMock(return_value=False)), \
+             patch.object(station_runtime.status_reconciler, "current_status", AsyncMock(return_value="online")), \
+             patch.object(station_runtime.asyncio, "sleep", AsyncMock()):
+            self.assertTrue(await station_runtime._should_finalize_pi_disconnect("S1", websocket, True))
+
+        with patch.object(station_runtime.pi_manager, "has_replacement", return_value=False), \
+             patch.object(station_runtime.mqtt_handler, "device_was_deleted", return_value=True), \
+             patch.object(station_runtime.asyncio, "sleep", AsyncMock()) as sleep:
+            self.assertFalse(await station_runtime._should_finalize_pi_disconnect("S1", websocket, True))
+        sleep.assert_not_awaited()
+
 
 class StationTelemetryTests(unittest.IsolatedAsyncioTestCase):
     async def test_rtcm_payload_normalization_merges_updates_and_prunes_old_data(self):
@@ -109,6 +183,19 @@ class StationTelemetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(snapshot["satellite_count"], 2)
         self.assertEqual({item["id"] for item in snapshot["rtcm_signal_data"]["satellites"]}, {"a", "b"})
         self.assertEqual(broadcast.await_count, 2)
+
+    async def test_pi_websocket_message_dispatches_only_supported_nonempty_updates(self):
+        with patch.object(station_runtime, "_process_pi_status_update", AsyncMock()) as status, \
+             patch.object(station_runtime, "_process_pi_nmea_update", AsyncMock()) as nmea, \
+             patch.object(station_runtime, "_process_rtcm_signal_update", AsyncMock()) as rtcm:
+            await station_runtime._process_pi_websocket_message("S1", {"type": "status_update", "payload": {"status": "online"}}, True, False, "token")
+            await station_runtime._process_pi_websocket_message("S1", {"type": "nmea_update", "payload": "$GPGGA"}, True, False, "token")
+            await station_runtime._process_pi_websocket_message("S1", {"type": "rtcm_signal_update", "payload": {"satellites": []}}, True, False, "token")
+            await station_runtime._process_pi_websocket_message("S1", {"type": "status_update", "payload": {}}, True, False, "token")
+            await station_runtime._process_pi_websocket_message("S1", {"type": "unknown", "payload": {"value": 1}}, True, False, "token")
+        status.assert_awaited_once_with("S1", {"status": "online"}, True, False, "token")
+        nmea.assert_awaited_once_with("S1", "$GPGGA")
+        rtcm.assert_awaited_once_with("S1", {"satellites": []})
 
     async def test_pi_status_payload_enforces_license_version_and_redaction(self):
         with patch.object(station_runtime.mqtt_handler, "device_sync_cache", {"S1_errors": [], "S1": False}), \
@@ -220,6 +307,75 @@ class StationTelemetryTests(unittest.IsolatedAsyncioTestCase):
              patch.object(station_runtime.crud, "get_device_by_serial", AsyncMock(return_value=None)):
             scope.return_value.__aenter__.return_value = MagicMock()
             self.assertFalse(await station_runtime._save_pi_offline_status("missing", 123, {}))
+
+
+class PendingPiTokenTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pending_token_promotion_rechecks_database_and_retries_conflicts_safely(self):
+        token = "dt_" + "T" * 43
+        metadata = {"pending_device_token": token, "license_bypass": False}
+        websocket = SimpleNamespace()
+
+        refreshed = {"exists": True}
+        with patch.object(station_runtime.mqtt_handler, "get_device_metadata", AsyncMock(return_value=refreshed)) as lookup, \
+             patch.object(station_runtime.license_manager, "is_device_token", return_value=True), \
+             patch.object(station_runtime, "device_session_scope") as scope:
+            result = await station_runtime._resolve_pending_pi_token(websocket, "S1", "different", {"pending_device_token": "stale"})
+        self.assertIs(result, refreshed)
+        lookup.assert_awaited_once_with("S1", force_refresh=True)
+        scope.assert_not_called()
+
+        bypassed = {"pending_device_token": token, "license_bypass": True}
+        with patch.object(station_runtime.license_manager, "is_device_token", return_value=True), \
+             patch.object(station_runtime, "device_session_scope") as scope:
+            self.assertIs(await station_runtime._resolve_pending_pi_token(websocket, "S1", token, bypassed), bypassed)
+        scope.assert_not_called()
+
+        device = SimpleNamespace(serial="S1", device_token="old", pending_device_token=token)
+        db_result = SimpleNamespace(scalars=lambda: SimpleNamespace(first=lambda: device))
+        db = SimpleNamespace(execute=AsyncMock(return_value=db_result), commit=AsyncMock())
+
+        @asynccontextmanager
+        async def device_scope():
+            yield db
+
+        snapshot = {"serial": "S1", "exists": True}
+        with patch.object(station_runtime.license_manager, "is_device_token", return_value=True), \
+             patch.object(station_runtime, "device_session_scope", device_scope), \
+             patch.object(station_runtime.mqtt_handler, "cache_device_metadata", AsyncMock()) as cache, \
+             patch.object(station_runtime.mqtt_handler, "_metadata_snapshot", return_value=snapshot):
+            result = await station_runtime._resolve_pending_pi_token(websocket, "S1", token, metadata)
+        self.assertIs(result, snapshot)
+        self.assertEqual(device.device_token, token)
+        self.assertIsNone(device.pending_device_token)
+        db.commit.assert_awaited_once()
+        cache.assert_awaited_once_with(device)
+
+        changed_device = SimpleNamespace(serial="S1", device_token="old", pending_device_token="other")
+        changed_result = SimpleNamespace(scalars=lambda: SimpleNamespace(first=lambda: changed_device))
+        changed_db = SimpleNamespace(execute=AsyncMock(return_value=changed_result))
+
+        @asynccontextmanager
+        async def changed_scope():
+            yield changed_db
+
+        with patch.object(station_runtime.license_manager, "is_device_token", return_value=True), \
+             patch.object(station_runtime, "device_session_scope", changed_scope), \
+             patch.object(station_runtime, "_safe_ws_close", AsyncMock()) as close:
+            result = await station_runtime._resolve_pending_pi_token(websocket, "S1", token, metadata)
+        self.assertIsNone(result)
+        close.assert_awaited_once_with(websocket, code=1013, reason="Token changed; retry")
+
+        @asynccontextmanager
+        async def failing_scope():
+            raise RuntimeError("database unavailable")
+            yield None
+
+        with patch.object(station_runtime.license_manager, "is_device_token", return_value=True), \
+             patch.object(station_runtime, "device_session_scope", failing_scope), \
+             patch.object(station_runtime, "_safe_ws_close", AsyncMock()) as close:
+            result = await station_runtime._resolve_pending_pi_token(websocket, "S1", token, metadata)
+        self.assertIsNone(result)
+        close.assert_awaited_once_with(websocket, code=1013, reason=station_runtime.PI_AUTH_RETRY)
 
 
 if __name__ == "__main__":
