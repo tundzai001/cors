@@ -399,7 +399,7 @@ void BackendAgentStatus::appendNtripStatus(JsonDocument &doc, const JsonObjectCo
         const auto onDemand = jsonBool(service, prefix + "_stream_on_demand",
                                        jsonBool(service, "stream_on_demand", false));
         const auto enabled = jsonBool(service, prefix + "_enabled", false);
-        const auto configured = licenseValid_ && provisioned_ && owner_->effectiveStreamActive(service, id, false);
+        const auto configured = licenseValid_ && provisioned_ && BackendAgent::effectiveStreamActive(service, id, false);
         JsonObject stream = streams.createNestedObject(prefix);
         stream["enabled"] = enabled;
         stream["on_demand"] = onDemand;
@@ -484,8 +484,8 @@ String BackendAgentStatus::buildStatusPayload()
     DynamicJsonDocument serviceDoc(serviceDocSize < 256 ? 256 : serviceDocSize);
     deserializeJson(serviceDoc, serviceConfig_);
     const JsonObjectConst service = serviceDoc.as<JsonObjectConst>();
-    const auto server1Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(1) && owner_->effectiveStreamActive(service, 1, controlPlaneFailOpen_);
-    const auto server2Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(2) && owner_->effectiveStreamActive(service, 2, controlPlaneFailOpen_);
+    const auto server1Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(1) && BackendAgent::effectiveStreamActive(service, 1, controlPlaneFailOpen_);
+    const auto server2Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(2) && BackendAgent::effectiveStreamActive(service, 2, controlPlaneFailOpen_);
     const auto onDemand = jsonBool(service, "stream_on_demand", false);
     const GnssTelemetrySnapshot gnss = getGnssTelemetrySnapshot();
     const uint32_t nowMs = millis();

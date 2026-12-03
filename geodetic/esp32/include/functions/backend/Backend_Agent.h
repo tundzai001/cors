@@ -22,9 +22,8 @@ void initializeBackendGsmClient();
 struct GnssTelemetrySnapshot;
 struct Vn2000Datum;
 
-class BackendAgentIdentityState
+struct BackendAgentIdentityState
 {
-protected:
     String serialNumber_;
     String agentState_ = "initializing";
     String deviceName_;
@@ -35,9 +34,8 @@ protected:
     bool licenseValid_ = false;
 };
 
-class BackendAgentConfigState
+struct BackendAgentConfigState
 {
-protected:
     String lastCommandResult_ = "{}";
     String autoBaseProgress_ = "{}";
     String baseConfig_ = "{}";
@@ -53,9 +51,8 @@ protected:
     bool baseStartupAttempted_ = false;
 };
 
-class BackendAgentControlState
+struct BackendAgentControlState
 {
-protected:
     bool mqttConnected_ = false;
     bool websocketConnected_ = false;
     bool controlPlaneFailOpen_ = false;
@@ -76,9 +73,8 @@ protected:
     int32_t failOpenEntrySequence_ = -1;
 };
 
-class BackendAgentReceiverState
+struct BackendAgentReceiverState
 {
-protected:
     uint32_t receiverBaseReadbackMs_ = 0;
     uint32_t receiverBaseReadbackRevision_ = 0;
     uint32_t lastReceiverPollMs_ = 0;
@@ -95,9 +91,8 @@ protected:
     uint32_t unicoreQualityMs_ = 0;
 };
 
-class BackendAgentSurveyState
+struct BackendAgentSurveyState
 {
-protected:
     bool surveyInResultPending_ = false;
     bool surveyInReadbackReady_ = false;
     bool surveyInReadbackHasPosition_ = false;
@@ -107,9 +102,8 @@ protected:
     String statusBootId_;
 };
 
-class BackendAgentRuntimeState
+struct BackendAgentRuntimeState
 {
-protected:
     QueueHandle_t autoBaseLocationQueue_ = nullptr;
     QueueHandle_t nmeaQueue_ = nullptr;
     QueueHandle_t rtcmQueue_ = nullptr;
@@ -192,14 +186,14 @@ class BackendAgentState
 {
 };
 
-class BackendAgentSupport : protected virtual BackendAgentState
+struct BackendAgentSupport : protected BackendAgentState
 {
-protected:
     BackendAgent *owner_ = nullptr;
+protected:
     void setOwner(BackendAgent *owner) { owner_ = owner; }
 };
 
-class BackendAgentCore : protected virtual BackendAgentSupport
+class BackendAgentCore : protected BackendAgentSupport
 {
 protected:
     void saveDetectedChip(const char *chipType);
@@ -208,7 +202,7 @@ protected:
     bool probePassiveUblox(Stream &stream) const;
 };
 
-class BackendAgentTransport : protected virtual BackendAgentSupport
+class BackendAgentTransport : protected BackendAgentCore
 {
 protected:
     String normalAgentState() const;
@@ -227,7 +221,7 @@ protected:
     void handleControlAck(const String &source, const String &message, bool retained);
 };
 
-class BackendAgentCommands : protected virtual BackendAgentSupport
+class BackendAgentCommands : protected BackendAgentTransport
 {
 protected:
     void handleCommand(const String &source, const String &message);
@@ -266,7 +260,7 @@ protected:
     bool executeRawCommands(JsonArray commands, String &error, const String &sensorType = String());
 };
 
-class BackendAgentGnss : protected virtual BackendAgentSupport
+class BackendAgentGnss : protected BackendAgentCommands
 {
 protected:
     bool refreshReceiverReadback(String &error);
@@ -282,7 +276,7 @@ protected:
     bool verifyUnicoreConfig(JsonObjectConst payload, const String &commandId, String &error);
 };
 
-class BackendAgentStartup : protected virtual BackendAgentSupport
+class BackendAgentStartup : protected BackendAgentGnss
 {
 protected:
     void reconcileBaseStartupReadback();
@@ -294,7 +288,7 @@ protected:
     void startBootAutoBaseWhenReady();
 };
 
-class BackendAgentStatus : protected virtual BackendAgentSupport
+class BackendAgentStatus : protected BackendAgentStartup
 {
 protected:
     String buildStatusPayload();
@@ -319,7 +313,7 @@ protected:
                                uint32_t nowMs, int32_t signal) const;
 };
 
-class BackendAgentStorage : protected virtual BackendAgentSupport
+class BackendAgentStorage : protected BackendAgentStatus
 {
 protected:
     void loadPreferences();
@@ -327,7 +321,7 @@ protected:
     void ensureDefaultServiceConfig();
 };
 
-class BackendAgentWorkflowRuntime : protected virtual BackendAgentSupport
+class BackendAgentWorkflowRuntime : protected BackendAgentStorage
 {
 protected:
     bool startWorkflow(const String &kind, const String &payload);
@@ -350,7 +344,7 @@ protected:
     bool restoreSurveyInBase(JsonObjectConst base, GnssCmdBuilder::GnssSensorType chip, String &error);
 };
 
-class BackendAgentAutoBase : protected virtual BackendAgentSupport
+class BackendAgentAutoBase : protected BackendAgentWorkflowRuntime
 {
 protected:
     bool runAutoBaseWorkflow(JsonObject payload);
@@ -389,7 +383,7 @@ protected:
                                    const char *&projectionSource, String &failureReason);
 };
 
-class BackendAgentReferenceCheck : protected virtual BackendAgentSupport
+class BackendAgentReferenceCheck : protected BackendAgentAutoBase
 {
 protected:
     bool runReferenceCheckWorkflow(JsonObject payload);
@@ -406,16 +400,7 @@ protected:
 };
 
 class BackendAgent
-    : private BackendAgentCore,
-      private BackendAgentTransport,
-      private BackendAgentCommands,
-      private BackendAgentGnss,
-      private BackendAgentStartup,
-      private BackendAgentStatus,
-      private BackendAgentStorage,
-      private BackendAgentWorkflowRuntime,
-      private BackendAgentAutoBase,
-      private BackendAgentReferenceCheck
+    : private BackendAgentReferenceCheck
 {
 public:
     BackendAgent();
