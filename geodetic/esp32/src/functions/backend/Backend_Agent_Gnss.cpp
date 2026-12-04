@@ -67,11 +67,14 @@ bool readUnicoreExpectations(JsonObjectConst payload, std::array<double, 3> &wan
     return true;
 }
 bool containsExpectedLog(JsonArrayConst expectedLogs, const char *name) {
-    for (JsonVariantConst item : expectedLogs) {
+    bool found = false;
+    std::for_each(expectedLogs.begin(), expectedLogs.end(), [&](JsonVariantConst item) {
+        if (found)
+            return;
         const char *itemName = item.as<const char *>();
-        if (itemName && std::strcmp(itemName, name) == 0) return true;
-    }
-    return false;
+        found = itemName && name && std::strcmp(itemName, name) == 0;
+    });
+    return found;
 }
 void appendObservedUnicoreLogs(JsonArray observedLogs, const std::vector<UnicoreConfigVerification::Log> &logs) {
     for (const auto &log : logs) {
