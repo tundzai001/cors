@@ -137,7 +137,7 @@ namespace
 
 }
 
-void BackendAgentControl::recordCommandResult(const String &command, const String &source,
+void BackendAgentCommands::recordCommandResult(const String &command, const String &source,
                                        const String &status, const String &detail,
                                        const String &commandId)
 {
@@ -148,8 +148,8 @@ void BackendAgentControl::recordCommandResult(const String &command, const Strin
     doc["detail"] = detail.substring(0, 300);
     doc["command_id"] = commandId;
     doc["timestamp"] = epochString().toInt();
-    lastCommandResult_.clear();
-    serializeJson(doc, lastCommandResult_);
+    owner_->lastCommandResult_.clear();
+    serializeJson(doc, owner_->lastCommandResult_);
     const bool readOnly = command == "VERIFY_GNSS_CONFIG";
     const bool saved = readOnly || owner_->saveStatePreferences();
     const char *saveResult = saved ? "OK" : "LOI";
@@ -158,15 +158,15 @@ void BackendAgentControl::recordCommandResult(const String &command, const Strin
                   command.c_str(), commandId.c_str(), source.c_str(), status.c_str(), saveResult);
 }
 
-void BackendAgentControl::publishConfigState(const char *kind) const
+void BackendAgentCommands::publishConfigState(const char *kind) const
 {
     if (!owner_->mqttConnected())
         return;
     DynamicJsonDocument doc(CONFIG_DOCUMENT_SIZE + 1024);
-    doc["serial"] = serialNumber_;
+    doc["serial"] = owner_->serialNumber_;
     doc["timestamp"] = epochString().toInt();
     doc["type"] = kind;
-    if (const String &config = strcmp(kind, "base_config_state") == 0 ? baseConfig_ : serviceConfig_;
+    if (const String &config = strcmp(kind, "base_config_state") == 0 ? owner_->baseConfig_ : owner_->serviceConfig_;
         !copyJsonObject(doc, "config", config) || doc.overflowed())
     {
         Serial.printf("[BACKEND][ERROR] Cannot publish %s: invalid configuration or insufficient memory\n", kind);
@@ -174,14 +174,14 @@ void BackendAgentControl::publishConfigState(const char *kind) const
     }
     String output;
     serializeJson(doc, output);
-    const auto topic = String("pi/devices/") + serialNumber_ + "/" + kind;
+    const auto topic = String("pi/devices/") + owner_->serialNumber_ + "/" + kind;
     mqttClient().publish(topic.c_str(), output.c_str(), true);
 }
 
-bool BackendAgentControl::applyServiceStreamCommand(JsonObject payload, String &error)
+bool BackendAgentCommands::applyServiceStreamCommand(JsonObject payload, String &error)
 {
     DynamicJsonDocument serviceDoc(CONFIG_DOCUMENT_SIZE);
-    const auto parseError = deserializeJson(serviceDoc, serviceConfig_);
+    const auto parseError = deserializeJson(serviceDoc, owner_->serviceConfig_);
     if (parseError == DeserializationError::NoMemory)
     {
         error = "service configuration exceeds memory capacity";
@@ -211,25 +211,25 @@ bool BackendAgentControl::applyServiceStreamCommand(JsonObject payload, String &
         error = "service configuration exceeds memory capacity";
         return false;
     }
-    const String previousServiceConfig = serviceConfig_;
-    serviceConfig_.clear();
-    serializeJson(serviceDoc, serviceConfig_);
+    const String previousServiceConfig = owner_->serviceConfig_;
+    owner_->serviceConfig_.clear();
+    serializeJson(serviceDoc, owner_->serviceConfig_);
     if (!owner_->saveStatePreferences())
     {
-        serviceConfig_ = previousServiceConfig;
+        owner_->serviceConfig_ = previousServiceConfig;
         error = "cannot save service configuration";
         return false;
     }
     return true;
 }
 
-bool BackendAgentControl::applyLockCommand(JsonObjectConst payload, String &error)
+bool BackendAgentCommands::applyLockCommand(JsonObjectConst payload, String &error)
 {
     if (payload["locked_servers"].isUnbound())
     {
         owner_->requestWorkflowStop();
-        stationLock_.all = true;
-        stationLock_.servers = 0;
+        owner_->stationLock_.all = true;
+        owner_->stationLock_.servers = 0;
         return true;
     }
 
@@ -257,7 +257,7 @@ bool BackendAgentControl::applyLockCommand(JsonObjectConst payload, String &erro
             seen[serverId - 1] = true;
         }
     }
-    if (!stationLock_.setScoped(serverIds.data(), count))
+    if (!owner_->stationLock_.setScoped(serverIds.data(), count))
     {
         error = "payload.locked_servers must contain only server IDs 1 or 2";
         return false;
@@ -295,7 +295,7 @@ static bool validateRawCommands(JsonArray commands, String &error)
     return true;
 }
 
-bool BackendAgentControl::executeRawCommands(JsonArray commands, String &error, const String &sensorType)
+bool BackendAgentCommands::executeRawCommands(JsonArray commands, String &error, const String &sensorType)
 {
     std::array<uint8_t, 3072> decoded{};
     for (JsonVariant item : commands)
@@ -309,9 +309,9 @@ bool BackendAgentControl::executeRawCommands(JsonArray commands, String &error, 
         }
         if (sensorType == "Unicorecomm")
             length = routeUnicoreOutput(decoded.data(), length, GNSS_UNICORE_PORT);
-        else if (sensorType == "Ublox" || (sensorType.isEmpty() && sensorType_ == "Ublox"))
+        else if (sensorType == "Ublox" || (sensorType.isEmpty() && owner_->sensorType_ == "Ublox"))
             GnssCmdBuilder::routeUbloxOutput(decoded.data(), length);
-        if (const auto unicore = sensorType == "Unicorecomm" || (sensorType.isEmpty() && sensorType_ == "Unicorecomm"); unicore)
+        if (const auto unicore = sensorType == "Unicorecomm" || (sensorType.isEmpty() && owner_->sensorType_ == "Unicorecomm"); unicore)
         {
             if (!owner_->writeUnicoreCommand(decoded.data(), length, error))
                 return false;
@@ -338,7 +338,7 @@ bool BackendAgentControl::executeRawCommands(JsonArray commands, String &error, 
     return true;
 }
 
-void BackendAgentControl::handleCommand(const String &source, const String &message)
+void BackendAgentCommands::handleCommand(const String &source, const String &message)
 {
     Serial.printf("[BACKEND][RX] Nhan goi lenh qua %s (%u bytes).\n",
                   source.c_str(), message.length());
@@ -373,13 +373,13 @@ void BackendAgentControl::handleCommand(const String &source, const String &mess
         owner_->publishStatus(true);
         return;
     }
-    if (stationLock_.all && command != "LOCK_DEVICE" && command != "UNLOCK_DEVICE")
+    if (owner_->stationLock_.all && command != "LOCK_DEVICE" && command != "UNLOCK_DEVICE")
     {
         owner_->recordCommandResult(command, source, "rejected", "device is locked", commandId);
         owner_->publishStatus(true);
         return;
     }
-    if (!licenseValid_ && command != "LOCK_DEVICE" && command != "UNLOCK_DEVICE" && command != "PROVISION_DEVICE" && command != "DEPLOY_LICENSE")
+    if (!owner_->licenseValid_ && command != "LOCK_DEVICE" && command != "UNLOCK_DEVICE" && command != "PROVISION_DEVICE" && command != "DEPLOY_LICENSE")
     {
         owner_->recordCommandResult(command, source, "rejected", "license is missing or invalid", commandId);
         owner_->publishStatus(true);
@@ -390,7 +390,7 @@ void BackendAgentControl::handleCommand(const String &source, const String &mess
     owner_->executeCommand(source, command, commandId, doc, payload);
 }
 
-bool BackendAgentControl::executeLicenseCommand(JsonObject payload, String &error,
+bool BackendAgentCommands::executeLicenseCommand(JsonObject payload, String &error,
                                          String &detail, bool &restartAfterCommand)
 {
     const auto license = payload["license_key"] | String();
@@ -400,24 +400,24 @@ bool BackendAgentControl::executeLicenseCommand(JsonObject payload, String &erro
         error = "missing payload.license_key";
         return false;
     }
-    if (!licenseMatchesSerial(serialNumber_, license))
+    if (!licenseMatchesSerial(owner_->serialNumber_, license))
     {
         error = "invalid device token or legacy license";
         return false;
     }
     Serial.println("[BACKEND][LICENSE] Da nhan license_key (khong in noi dung key).");
-    const auto previousToken = licenseToken_;
-    const auto previousValid = licenseValid_;
-    licenseToken_ = license;
-    licenseValid_ = true;
+    const auto previousToken = owner_->licenseToken_;
+    const auto previousValid = owner_->licenseValid_;
+    owner_->licenseToken_ = license;
+    owner_->licenseValid_ = true;
     const auto saved = owner_->saveStatePreferences();
     Serial.printf("[BACKEND][LICENSE] Kiem tra: %s; luu NVS: %s.\n",
-                  licenseValid_ ? "HOP LE" : "KHONG HOP LE",
+                  owner_->licenseValid_ ? "HOP LE" : "KHONG HOP LE",
                   saved ? "THANH CONG" : "THAT BAI");
     if (!saved)
     {
-        licenseToken_ = previousToken;
-        licenseValid_ = previousValid;
+        owner_->licenseToken_ = previousToken;
+        owner_->licenseValid_ = previousValid;
         error = "cannot persist device token";
         return false;
     }
@@ -428,7 +428,7 @@ bool BackendAgentControl::executeLicenseCommand(JsonObject payload, String &erro
     return true;
 }
 
-bool BackendAgentControl::executeServiceConfigCommand(JsonObject payload, String &error,
+bool BackendAgentCommands::executeServiceConfigCommand(JsonObject payload, String &error,
                                                String &detail)
 {
     if (payload.isNull() || payload.size() == 0)
@@ -437,7 +437,7 @@ bool BackendAgentControl::executeServiceConfigCommand(JsonObject payload, String
         return false;
     }
     DynamicJsonDocument serviceDoc(CONFIG_DOCUMENT_SIZE);
-    const auto parseError = deserializeJson(serviceDoc, serviceConfig_);
+    const auto parseError = deserializeJson(serviceDoc, owner_->serviceConfig_);
     if (parseError == DeserializationError::NoMemory)
     {
         error = "service configuration exceeds memory capacity";
@@ -490,18 +490,18 @@ bool BackendAgentControl::executeServiceConfigCommand(JsonObject payload, String
     }
     String updatedServiceConfig;
     serializeJson(serviceDoc, updatedServiceConfig);
-    if (updatedServiceConfig != serviceConfig_)
+    if (updatedServiceConfig != owner_->serviceConfig_)
     {
         if (owner_->workflowActive())
         {
             error = "cannot change service config during an active base workflow";
             return false;
         }
-        const String previousServiceConfig = serviceConfig_;
-        serviceConfig_ = updatedServiceConfig;
+        const String previousServiceConfig = owner_->serviceConfig_;
+        owner_->serviceConfig_ = updatedServiceConfig;
         if (!owner_->saveStatePreferences())
         {
-            serviceConfig_ = previousServiceConfig;
+            owner_->serviceConfig_ = previousServiceConfig;
             error = "cannot save service configuration";
             return false;
         }
@@ -517,13 +517,13 @@ bool BackendAgentControl::executeServiceConfigCommand(JsonObject payload, String
     return true;
 }
 
-bool BackendAgentControl::executeRawCommand(JsonDocument &doc, JsonObject payload,
+bool BackendAgentCommands::executeRawCommand(JsonDocument &doc, JsonObject payload,
                                      String &error, String &detail)
 {
     JsonArray commands = payload["commands_b64"].as<JsonArray>();
     const JsonObject originalConfig = doc["original_config"].as<JsonObject>();
     const auto configuringBase = String(originalConfig["mode"] | "") == "BASE";
-    const auto sensorType = originalConfig["sensor_type"] | sensorType_;
+    const auto sensorType = originalConfig["sensor_type"] | owner_->sensorType_;
     const auto chip = GnssCmdBuilder::sensorTypeFromString(sensorType);
     const bool fixedBase = configuringBase && originalConfig["params"]["base_setup_method"] == "FIXED_LLA";
     StartupPosition expected;
@@ -565,36 +565,36 @@ bool BackendAgentControl::executeRawCommand(JsonDocument &doc, JsonObject payloa
     detail = "raw commands executed";
     if (configuringBase)
     {
-        sensorType_ = sensorType;
+        owner_->sensorType_ = sensorType;
         if (fixedBase && (!owner_->refreshReceiverReadback(error) || !owner_->verifyStartupReadback(chip, true, expected, error)))
         {
-            baseStartupState_ = "error";
-            baseStartupError_ = error;
-            baseStartupAttempted_ = true;
+            owner_->baseStartupState_ = "error";
+            owner_->baseStartupError_ = error;
+            owner_->baseStartupAttempted_ = true;
             owner_->markStatusDirty();
             detail = error;
             return false;
         }
-        baseStartupState_ = "configured";
-        baseStartupError_ = "";
-        baseStartupAttempted_ = true;
-        autoBaseProgress_.clear();
-        lastReceiverPollMs_ = 0;
+        owner_->baseStartupState_ = "configured";
+        owner_->baseStartupError_ = "";
+        owner_->baseStartupAttempted_ = true;
+        owner_->autoBaseProgress_.clear();
+        owner_->lastReceiverPollMs_ = 0;
         owner_->setAgentState(owner_->normalAgentState());
     }
     if (!updatedConfig.isEmpty())
     {
-        const String previousConfig = baseConfig_;
-        baseConfig_ = updatedConfig;
+        const String previousConfig = owner_->baseConfig_;
+        owner_->baseConfig_ = updatedConfig;
         if (!owner_->saveStatePreferences())
         {
-            baseConfig_ = previousConfig;
+            owner_->baseConfig_ = previousConfig;
             error = "receiver configured, but Base configuration could not be saved";
             detail = error;
             if (configuringBase)
             {
-                baseStartupState_ = "error";
-                baseStartupError_ = error;
+                owner_->baseStartupState_ = "error";
+                owner_->baseStartupError_ = error;
                 owner_->markStatusDirty();
             }
             return false;
@@ -604,7 +604,7 @@ bool BackendAgentControl::executeRawCommand(JsonDocument &doc, JsonObject payloa
     return true;
 }
 
-bool BackendAgentControl::prepareRawBaseConfig(JsonObject originalConfig, GnssCmdBuilder::GnssSensorType chip,
+bool BackendAgentCommands::prepareRawBaseConfig(JsonObject originalConfig, GnssCmdBuilder::GnssSensorType chip,
                                         bool fixedBase, StartupPosition &expected,
                                         String &updatedConfig, String &error)
 {
@@ -640,10 +640,10 @@ bool BackendAgentControl::prepareRawBaseConfig(JsonObject originalConfig, GnssCm
     return true;
 }
 
-bool BackendAgentControl::saveNearestAutoBaseConfig(JsonObject payload, bool pending, String &error)
+bool BackendAgentCommands::saveNearestAutoBaseConfig(JsonObject payload, bool pending, String &error)
 {
     DynamicJsonDocument saved(CONFIG_DOCUMENT_SIZE);
-    if (deserializeJson(saved, baseConfig_) != DeserializationError::Ok || !saved.is<JsonObject>())
+    if (deserializeJson(saved, owner_->baseConfig_) != DeserializationError::Ok || !saved.is<JsonObject>())
         saved.to<JsonObject>();
     JsonObject base = saved.as<JsonObject>();
     for (JsonPairConst item : payload["auto_base_config"].as<JsonObjectConst>())
@@ -668,8 +668,8 @@ bool BackendAgentControl::saveNearestAutoBaseConfig(JsonObject payload, bool pen
         error = "nearest CORS configuration exceeds memory capacity";
         return false;
     }
-    baseConfig_.clear();
-    serializeJson(saved, baseConfig_);
+    owner_->baseConfig_.clear();
+    serializeJson(saved, owner_->baseConfig_);
     if (!owner_->saveStatePreferences())
     {
         error = pending ? "cannot save nearest CORS request" : "cannot save nearest CORS startup mode";
@@ -689,10 +689,10 @@ namespace
     }
 }
 
-bool BackendAgentControl::executeAutoBaseCommand(JsonObject payload, String &error,
+bool BackendAgentCommands::executeAutoBaseCommand(JsonObject payload, String &error,
                                           String &detail)
 {
-    const auto sensorType = payload["sensor_type"] | sensorType_;
+    const auto sensorType = payload["sensor_type"] | owner_->sensorType_;
     if (payload["source_mode"] == "nearest" && payload["startup_auto"] == true)
     {
         payload["ip"] = AUTO_BASE_CASTER_HOST;
@@ -725,7 +725,7 @@ bool BackendAgentControl::executeAutoBaseCommand(JsonObject payload, String &err
     }
     if (!hasConnection && sourceMode == "nearest" && (payload["auto_apply"] | false))
     {
-        sensorType_ = sensorType;
+        owner_->sensorType_ = sensorType;
         if (!owner_->saveNearestAutoBaseConfig(payload, true, error)) return false;
         // Command callbacks already hold tcpStreamMutex in the MQTT task.
         stopNtrip();
@@ -737,8 +737,8 @@ bool BackendAgentControl::executeAutoBaseCommand(JsonObject payload, String &err
             return false;
         }
         owner_->publishConfigState("base_config_state");
-        baseStartupState_ = "awaiting_auto_base";
-        baseStartupError_.clear();
+        owner_->baseStartupState_ = "awaiting_auto_base";
+        owner_->baseStartupError_.clear();
         owner_->setAgentState("auto_setup_rover");
         owner_->setWorkflowProgress("awaiting_source", 0, 4);
         owner_->markStatusDirty();
@@ -750,7 +750,7 @@ bool BackendAgentControl::executeAutoBaseCommand(JsonObject payload, String &err
         error = "missing or invalid CORS connection fields";
         return false;
     }
-    sensorType_ = sensorType;
+    owner_->sensorType_ = sensorType;
     if (sourceMode == "nearest")
     {
         if (!owner_->saveNearestAutoBaseConfig(payload, false, error)) return false;
@@ -773,24 +773,24 @@ bool BackendAgentControl::executeAutoBaseCommand(JsonObject payload, String &err
         : "Collect RTK Fixed LLH; results wait for review.";
     String progressJson;
     serializeJson(progress, progressJson);
-    const String previousState = agentState_;
-    const String previousProgress = autoBaseProgress_;
-    const String previousStartupState = baseStartupState_;
-    const String previousStartupError = baseStartupError_;
+    const String previousState = owner_->agentState_;
+    const String previousProgress = owner_->autoBaseProgress_;
+    const String previousStartupState = owner_->baseStartupState_;
+    const String previousStartupError = owner_->baseStartupError_;
     owner_->setAgentState("auto_setup_queued");
     owner_->setWorkflowProgress("queued", 0, 4, progressJson);
     if (sourceMode == "nearest")
     {
-        baseStartupState_ = "auto_base_running";
-        baseStartupError_.clear();
+        owner_->baseStartupState_ = "auto_base_running";
+        owner_->baseStartupError_.clear();
         owner_->markStatusDirty();
     }
     if (!owner_->startWorkflow("auto_base", workflowPayload))
     {
         owner_->setAgentState(previousState);
-        autoBaseProgress_ = previousProgress;
-        baseStartupState_ = previousStartupState;
-        baseStartupError_ = previousStartupError;
+        owner_->autoBaseProgress_ = previousProgress;
+        owner_->baseStartupState_ = previousStartupState;
+        owner_->baseStartupError_ = previousStartupError;
         owner_->markStatusDirty();
         error = "cannot start auto base workflow";
         return false;
@@ -799,7 +799,7 @@ bool BackendAgentControl::executeAutoBaseCommand(JsonObject payload, String &err
     return true;
 }
 
-bool BackendAgentControl::executeReferenceCheckCommand(JsonObject payload, String &error,
+bool BackendAgentCommands::executeReferenceCheckCommand(JsonObject payload, String &error,
                                                 String &detail)
 {
     const JsonObject reference = payload["reference_coords"].as<JsonObject>();
@@ -818,14 +818,14 @@ bool BackendAgentControl::executeReferenceCheckCommand(JsonObject payload, Strin
     }
     String workflowPayload;
     serializeJson(payload, workflowPayload);
-    const String previousState = agentState_;
-    const String previousProgress = autoBaseProgress_;
+    const String previousState = owner_->agentState_;
+    const String previousProgress = owner_->autoBaseProgress_;
     owner_->setAgentState("reference_check_queued");
     owner_->setWorkflowProgress("reference_check_queued", 0, 4);
     if (!owner_->startWorkflow("reference_check", workflowPayload))
     {
         owner_->setAgentState(previousState);
-        autoBaseProgress_ = previousProgress;
+        owner_->autoBaseProgress_ = previousProgress;
         owner_->markStatusDirty();
         error = "cannot start reference check workflow";
         return false;
@@ -834,14 +834,14 @@ bool BackendAgentControl::executeReferenceCheckCommand(JsonObject payload, Strin
     return true;
 }
 
-bool BackendAgentControl::executeProvinceCommand([[maybe_unused]] JsonObject payload, String &error,
+bool BackendAgentCommands::executeProvinceCommand([[maybe_unused]] JsonObject payload, String &error,
                                           [[maybe_unused]] String &detail) const
 {
     error = "Review Auto Base results and apply Fixed LLA; province overrides no longer write the receiver";
     return false;
 }
 
-bool BackendAgentControl::executeBasicCommand(const String &command, JsonObject payload,
+bool BackendAgentCommands::executeBasicCommand(const String &command, JsonObject payload,
                                        String &error, String &detail)
 {
     if (command == "LOCK_DEVICE")
@@ -854,9 +854,9 @@ bool BackendAgentControl::executeBasicCommand(const String &command, JsonObject 
     }
     if (command == "UNLOCK_DEVICE")
     {
-        stationLock_.restore(false, 0);
-        if (baseStartupState_ == "locked")
-            baseStartupAttempted_ = false;
+        owner_->stationLock_.restore(false, 0);
+        if (owner_->baseStartupState_ == "locked")
+            owner_->baseStartupAttempted_ = false;
         owner_->setAgentState(owner_->normalAgentState());
         detail = "device unlocked";
         return true;
@@ -869,8 +869,8 @@ bool BackendAgentControl::executeBasicCommand(const String &command, JsonObject 
         error = "missing payload.name";
         return false;
     }
-    deviceName_ = name;
-    provisioned_ = true;
+    owner_->deviceName_ = name;
+    owner_->provisioned_ = true;
     if (!owner_->workflowActive())
     {
         setupNTRIP();
@@ -880,7 +880,7 @@ bool BackendAgentControl::executeBasicCommand(const String &command, JsonObject 
     return true;
 }
 
-bool BackendAgentControl::executeStreamCommand(JsonObject payload, String &error,
+bool BackendAgentCommands::executeStreamCommand(JsonObject payload, String &error,
                                         String &detail)
 {
     if (payload["active"].isUnbound())
@@ -901,9 +901,9 @@ bool BackendAgentControl::executeStreamCommand(JsonObject payload, String &error
     return true;
 }
 
-bool BackendAgentControl::executeBaseStatusCommand(String &error, String &detail)
+bool BackendAgentCommands::executeBaseStatusCommand(String &error, String &detail)
 {
-    if (sensorType_ != "Unicorecomm" && sensorType_ != "Ublox")
+    if (owner_->sensorType_ != "Unicorecomm" && owner_->sensorType_ != "Ublox")
     {
         error = "GNSS serial is busy";
         return false;
@@ -914,7 +914,7 @@ bool BackendAgentControl::executeBaseStatusCommand(String &error, String &detail
     return true;
 }
 
-bool BackendAgentControl::executeStopWorkflowCommand(String &error, String &detail)
+bool BackendAgentCommands::executeStopWorkflowCommand(String &error, String &detail)
 {
     if (owner_->workflowActive())
     {
@@ -923,10 +923,10 @@ bool BackendAgentControl::executeStopWorkflowCommand(String &error, String &deta
         detail = "base workflow stop requested";
         return true;
     }
-    if (baseStartupState_ == "awaiting_auto_base")
+    if (owner_->baseStartupState_ == "awaiting_auto_base")
     {
         DynamicJsonDocument saved(CONFIG_DOCUMENT_SIZE);
-        if (deserializeJson(saved, baseConfig_) != DeserializationError::Ok || !saved.is<JsonObject>())
+        if (deserializeJson(saved, owner_->baseConfig_) != DeserializationError::Ok || !saved.is<JsonObject>())
         {
             error = "cannot read previous Base configuration";
             return false;
@@ -949,18 +949,18 @@ bool BackendAgentControl::executeStopWorkflowCommand(String &error, String &deta
         }
         else
         {
-            baseStartupState_ = "awaiting_configuration";
-            baseStartupError_.clear();
+            owner_->baseStartupState_ = "awaiting_configuration";
+            owner_->baseStartupError_.clear();
             owner_->markStatusDirty();
         }
         if (!previous.isNull())
         {
-            const String pendingConfig = baseConfig_;
-            baseConfig_.clear();
-            serializeJson(previous, baseConfig_);
+            const String pendingConfig = owner_->baseConfig_;
+            owner_->baseConfig_.clear();
+            serializeJson(previous, owner_->baseConfig_);
             if (!owner_->saveStatePreferences())
             {
-                baseConfig_ = pendingConfig;
+                owner_->baseConfig_ = pendingConfig;
                 error = "cannot save previous Base configuration after stopping AutoNearest";
                 return false;
             }
@@ -973,23 +973,23 @@ bool BackendAgentControl::executeStopWorkflowCommand(String &error, String &deta
     return true;
 }
 
-bool BackendAgentControl::executeVerifyGnssCommand(JsonObject payload, const String &commandId,
+bool BackendAgentCommands::executeVerifyGnssCommand(JsonObject payload, const String &commandId,
                                             String &error, String &detail)
 {
-    nvsInventory_.clear();
-    if (owner_->workflowActive() || (sensorType_ != "Unicorecomm" && sensorType_ != "Ublox"))
+    owner_->nvsInventory_.clear();
+    if (owner_->workflowActive() || (owner_->sensorType_ != "Unicorecomm" && owner_->sensorType_ != "Ublox"))
     {
         error = "Verification requires an idle supported GNSS receiver";
         return false;
     }
-    const bool success = sensorType_ == "Ublox" ? owner_->verifyGnssConfig(payload, commandId, error)
+    const bool success = owner_->sensorType_ == "Ublox" ? owner_->verifyGnssConfig(payload, commandId, error)
                                                  : owner_->verifyUnicoreConfig(payload, commandId, error);
     if (success)
         detail = "GNSS readback completed; inspect verification result";
     return success;
 }
 
-bool BackendAgentControl::executeStorageStatus(JsonObject payload, const String &commandId, String &error)
+bool BackendAgentCommands::executeStorageStatus(JsonObject payload, const String &commandId, String &error)
 {
     if (payload["inspect"] != true)
         return true;
@@ -998,19 +998,19 @@ bool BackendAgentControl::executeStorageStatus(JsonObject payload, const String 
         error = "NVS offset must be an integer from 0 to 8192";
         return false;
     }
-    gnssVerification_.clear();
-    nvsInventory_.clear();
-    const bool success = readNvsInventory(payload["offset"].as<uint32_t>(), commandId, nvsInventory_, error);
-    nvsInventoryMs_ = millis();
+    owner_->gnssVerification_.clear();
+    owner_->nvsInventory_.clear();
+    const bool success = readNvsInventory(payload["offset"].as<uint32_t>(), commandId, owner_->nvsInventory_, error);
+    owner_->nvsInventoryMs_ = millis();
     return success;
 }
 
-bool BackendAgentControl::executeNvsCleanup(JsonObject payload, String &error, String &detail)
+bool BackendAgentCommands::executeNvsCleanup(JsonObject payload, String &error, String &detail)
 {
-    nvsInventory_.clear();
+    owner_->nvsInventory_.clear();
     const String group = payload["group"] | "";
     const String confirmation = payload["confirm"] | "";
-    if (owner_->workflowActive() || (surveyInMonitoring_ && !surveyInReadbackReady_))
+    if (owner_->workflowActive() || (owner_->surveyInMonitoring_ && !owner_->surveyInReadbackReady_))
     {
         error = "Cannot clean storage during an active GNSS workflow or survey";
         return false;
@@ -1034,14 +1034,14 @@ bool BackendAgentControl::executeNvsCleanup(JsonObject payload, String &error, S
         store.end();
     }
     if (success)
-        autoBaseProgress_ = "{}";
+        owner_->autoBaseProgress_ = "{}";
     else
         error = "Cannot clear Auto Base history";
     detail = "saved Auto Base history cleared; base configuration and Survey-In result preserved";
     return success;
 }
 
-void BackendAgentControl::finishCommand(const String &source, const String &command,
+void BackendAgentCommands::finishCommand(const String &source, const String &command,
                                  const String &commandId, bool success,
                                  const String &error, const String &detail,
                                  bool restartAfterCommand)
@@ -1067,7 +1067,7 @@ void BackendAgentControl::finishCommand(const String &source, const String &comm
     }
 }
 
-void BackendAgentControl::executeCommand(const String &source, const String &command,
+void BackendAgentCommands::executeCommand(const String &source, const String &command,
                                   const String &commandId, JsonDocument &doc,
                                   JsonObject payload)
 {

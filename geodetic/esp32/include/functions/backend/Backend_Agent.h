@@ -113,9 +113,8 @@ struct BackendAgentRuntimeState
     String workflowPayload_;
 };
 
-class BackendAgentWorkflowTypes
+struct BackendAgentWorkflowTypes
 {
-protected:
     struct AutoBaseLocationReply { static constexpr size_t capacity = 1536; std::array<char, capacity> json{}; };
     struct AutoBaseConfig {
         String host;
@@ -186,15 +185,27 @@ class BackendAgentState
 {
 };
 
-class BackendAgentControl : protected BackendAgentState
+
+class BackendAgentCore
 {
-protected:
+private:
     BackendAgent *owner_ = nullptr;
+protected:
     void setOwner(BackendAgent *owner) { owner_ = owner; }
+
     void saveDetectedChip(const char *chipType);
     bool probeUnicore(Stream &stream, String &identityLine) const;
     bool probeUblox(Stream &stream) const;
     bool probePassiveUblox(Stream &stream) const;
+};
+
+class BackendAgentTransport
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
+    using AutoBaseLocationReply = BackendAgentWorkflowTypes::AutoBaseLocationReply;
 
     String normalAgentState() const;
     void setupWebsocket() const;
@@ -203,13 +214,22 @@ protected:
     void drainDataQueues();
     void retryUnknownChipProbe();
     void evaluateControlPlaneFailover();
-    void markStatusDirty() { statusDirty_ = true; }
+    void markStatusDirty();
     String statusTopic() const;
     String rawDataTopic() const;
     String commandTopic() const;
     String controlAckTopic() const;
     void handleWebsocketText(const String &message);
     void handleControlAck(const String &source, const String &message, bool retained);
+};
+
+class BackendAgentCommands
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
+    using StartupPosition = BackendAgentWorkflowTypes::StartupPosition;
 
     void handleCommand(const String &source, const String &message);
     void executeCommand(const String &source, const String &command,
@@ -245,6 +265,14 @@ protected:
     void publishConfigState(const char *kind) const;
     bool applyServiceStreamCommand(JsonObject payload, String &error);
     bool executeRawCommands(JsonArray commands, String &error, const String &sensorType = String());
+};
+
+class BackendAgentGnss
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
 
     bool refreshReceiverReadback(String &error);
     bool refreshUbloxReadback(String &error);
@@ -257,6 +285,15 @@ protected:
     void pollGnssStatus();
     bool verifyGnssConfig(JsonObjectConst payload, const String &commandId, String &error);
     bool verifyUnicoreConfig(JsonObjectConst payload, const String &commandId, String &error);
+};
+
+class BackendAgentStartup
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
+    using StartupPosition = BackendAgentWorkflowTypes::StartupPosition;
 
     void reconcileBaseStartupReadback();
     bool buildStartupCommands(JsonObjectConst base, GnssCmdBuilder::GnssSensorType detected,
@@ -265,6 +302,14 @@ protected:
     bool verifyStartupReadback(GnssCmdBuilder::GnssSensorType detected, bool restoreFixed,
                                const StartupPosition &expected, String &error) const;
     void startBootAutoBaseWhenReady();
+};
+
+class BackendAgentStatus
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
 
     String buildStatusPayload();
     String buildLwtPayload() const;
@@ -286,15 +331,28 @@ protected:
                            bool server1Active, bool server2Active) const;
     void appendTransportStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
                                uint32_t nowMs, int32_t signal) const;
+};
+
+class BackendAgentStorage
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
 
     void loadPreferences();
     bool saveStatePreferences() const;
     void ensureDefaultServiceConfig();
 };
 
-class BackendAgentWorkflow : protected BackendAgentControl
+class BackendAgentWorkflowRuntime
 {
+private:
+    BackendAgent *owner_ = nullptr;
 protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
+    using StartupPosition = BackendAgentWorkflowTypes::StartupPosition;
+
     bool startWorkflow(const String &kind, const String &payload);
     void runWorkflow();
     static void workflowTaskThunk(void *parameter);
@@ -313,6 +371,18 @@ protected:
     bool stopNtripRoverLocked() const;
     bool restoreWorkflowBase(JsonObjectConst base);
     bool restoreSurveyInBase(JsonObjectConst base, GnssCmdBuilder::GnssSensorType chip, String &error);
+};
+
+class BackendAgentAutoBase
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
+    using AutoBaseLocationReply = BackendAgentWorkflowTypes::AutoBaseLocationReply;
+    using AutoBaseConfig = BackendAgentWorkflowTypes::AutoBaseConfig;
+    using AutoBaseResultInput = BackendAgentWorkflowTypes::AutoBaseResultInput;
+    using ProjectedPosition = BackendAgentWorkflowTypes::ProjectedPosition;
 
     bool runAutoBaseWorkflow(JsonObject payload);
     bool prepareAutoBaseConfig(JsonObject payload, AutoBaseConfig &config) const;
@@ -348,6 +418,15 @@ protected:
     bool transformAutoBasePosition(JsonObject payload, Vn2000Datum &datum, JsonDocument &location,
                                    ProjectedPosition &result, double &projectedHeight,
                                    const char *&projectionSource, String &failureReason);
+};
+
+class BackendAgentReferenceCheck
+{
+private:
+    BackendAgent *owner_ = nullptr;
+protected:
+    void setOwner(BackendAgent *owner) { owner_ = owner; }
+    using ReferenceCheckConfig = BackendAgentWorkflowTypes::ReferenceCheckConfig;
 
     bool runReferenceCheckWorkflow(JsonObject payload);
     bool prepareReferenceCheckConfig(JsonObject payload, ReferenceCheckConfig &config);
@@ -363,7 +442,17 @@ protected:
 };
 
 class BackendAgent
-    : private BackendAgentWorkflow
+    : private BackendAgentState,
+      private BackendAgentCore,
+      private BackendAgentTransport,
+      private BackendAgentCommands,
+      private BackendAgentGnss,
+      private BackendAgentStartup,
+      private BackendAgentStatus,
+      private BackendAgentStorage,
+      private BackendAgentWorkflowRuntime,
+      private BackendAgentAutoBase,
+      private BackendAgentReferenceCheck
 {
 public:
     BackendAgent();
@@ -418,8 +507,16 @@ private:
     using ProjectedPosition = BackendAgentState::ProjectedPosition;
 
     friend class BackendAgentWebsocket;
-    friend class BackendAgentControl;
-    friend class BackendAgentWorkflow;
+    friend class BackendAgentCore;
+    friend class BackendAgentTransport;
+    friend class BackendAgentCommands;
+    friend class BackendAgentGnss;
+    friend class BackendAgentStartup;
+    friend class BackendAgentStatus;
+    friend class BackendAgentStorage;
+    friend class BackendAgentWorkflowRuntime;
+    friend class BackendAgentAutoBase;
+    friend class BackendAgentReferenceCheck;
 };
 
 BackendAgent &backendAgent();

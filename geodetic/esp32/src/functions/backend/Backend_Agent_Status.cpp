@@ -14,49 +14,49 @@
 
 using namespace BackendAgentInternal;
 
-String BackendAgentControl::buildLwtPayload() const
+String BackendAgentStatus::buildLwtPayload() const
 {
     DynamicJsonDocument doc(1024);
-    doc["serial"] = serialNumber_;
+    doc["serial"] = owner_->serialNumber_;
     doc["status"] = "offline";
     doc["timestamp"] = epochString().toInt();
     doc["agent_timestamp"] = epochString().toInt();
-    doc["status_boot_id"] = statusBootId_;
-    doc["status_sequence"] = statusSequence_;
+    doc["status_boot_id"] = owner_->statusBootId_;
+    doc["status_sequence"] = owner_->statusSequence_;
     doc["status_event"] = "lwt";
     String output;
     serializeJson(doc, output);
     return output;
 }
 
-String BackendAgentControl::statusForPayload(bool anyStream, bool onDemand) const
+String BackendAgentStatus::statusForPayload(bool anyStream, bool onDemand) const
 {
-    if (stationLock_.all)
+    if (owner_->stationLock_.all)
         return "locked";
-    if (const auto stableState = agentState_ == "configuring" || agentState_ == "rebooting" || agentState_ == "rebooting_for_reset" || agentState_.startsWith("auto_setup") || agentState_.startsWith("reference_check"); stableState)
-        return agentState_;
-    if (!licenseValid_)
+    if (const auto stableState = owner_->agentState_ == "configuring" || owner_->agentState_ == "rebooting" || owner_->agentState_ == "rebooting_for_reset" || owner_->agentState_.startsWith("auto_setup") || owner_->agentState_.startsWith("reference_check"); stableState)
+        return owner_->agentState_;
+    if (!owner_->licenseValid_)
         return "awaiting_license";
-    if (!provisioned_)
+    if (!owner_->provisioned_)
         return "unprovisioned";
     if (onDemand && !anyStream)
         return "sleep";
     return "online";
 }
 
-void BackendAgentControl::appendStatusFields(JsonDocument &doc, const String &status,
+void BackendAgentStatus::appendStatusFields(JsonDocument &doc, const String &status,
                                       const GnssTelemetrySnapshot &gnss, uint32_t nowMs,
                                       const String &timestamp) const
 {
-    doc["serial"] = serialNumber_;
-    doc["name"] = deviceName_;
+    doc["serial"] = owner_->serialNumber_;
+    doc["name"] = owner_->deviceName_;
     doc["status"] = status;
     doc["version"] = AGENT_VERSION;
-    doc["agent_token_fingerprint"] = tokenFingerprint(licenseToken_);
+    doc["agent_token_fingerprint"] = tokenFingerprint(owner_->licenseToken_);
     doc["timestamp"] = timestamp.toInt();
     doc["agent_timestamp"] = timestamp.toInt();
-    doc["status_boot_id"] = statusBootId_;
-    doc["status_sequence"] = statusSequence_;
+    doc["status_boot_id"] = owner_->statusBootId_;
+    doc["status_sequence"] = owner_->statusSequence_;
     doc["rtk_fix_status"] = gnss.fixStatus.data();
     doc["last_raw_gga"] = gnss.lastGga.data();
     doc["last_gga_fix_status"] = gnss.fixStatus.data();
@@ -64,24 +64,24 @@ void BackendAgentControl::appendStatusFields(JsonDocument &doc, const String &st
         doc["last_raw_gga_age"] = (nowMs - gnss.lastGgaMs) / 1000.0;
     else
         doc["last_raw_gga_age"] = nullptr;
-    doc["base_mode_active"] = baseConfig_ != "{}" && baseConfig_.length() > 2;
-    doc["detected_chip_type"] = sensorType_;
+    doc["base_mode_active"] = owner_->baseConfig_ != "{}" && owner_->baseConfig_.length() > 2;
+    doc["detected_chip_type"] = owner_->sensorType_;
     doc["detected_chip_port"] = "Serial1";
     doc["detected_chip_baud"] = Serial1.baudRate();
-    doc["is_provisioned"] = provisioned_;
-    doc["is_locked"] = stationLock_.all;
+    doc["is_provisioned"] = owner_->provisioned_;
+    doc["is_locked"] = owner_->stationLock_.all;
     doc["is_synced"] = true;
     doc["is_lte"] = isGsmConnection();
     JsonObject rtcmStats = doc.createNestedObject("rtcm_stats");
     rtcmStats["frames"] = gnss.traffic.rtcmFrames;
     rtcmStats["bytes_read"] = gnss.traffic.bytesRead;
     rtcmStats["decoder"] = false;
-    copyJsonObject(doc, "base_config", baseConfig_);
-    copyJsonObject(doc, "service_config", serviceConfig_);
-    copyJsonObject(doc, "auto_base_progress", autoBaseProgress_);
+    copyJsonObject(doc, "base_config", owner_->baseConfig_);
+    copyJsonObject(doc, "service_config", owner_->serviceConfig_);
+    copyJsonObject(doc, "auto_base_progress", owner_->autoBaseProgress_);
 }
 
-void BackendAgentControl::appendAutoBaseProgress(JsonDocument &doc,
+void BackendAgentStatus::appendAutoBaseProgress(JsonDocument &doc,
                                           const GnssTelemetrySnapshot &gnss,
                                           [[maybe_unused]] uint32_t nowMs) const
 {
@@ -105,25 +105,25 @@ void BackendAgentControl::appendAutoBaseProgress(JsonDocument &doc,
     current["alt"] = gnss.altitude;
 }
 
-void BackendAgentControl::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
+void BackendAgentStatus::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
                                     const String &timestamp) const
 {
     JsonObject system = doc.createNestedObject("system_info");
     system["auto_base_review_supported"] = true;
     system["auto_base_nearest_supported"] = true;
     system["auto_base_firmware_profile"] = true;
-    system["gnss_verification_supported"] = sensorType_ == "Unicorecomm" || sensorType_ == "Ublox";
-    system["gnss_verification_details_supported"] = sensorType_ == "Unicorecomm" || sensorType_ == "Ublox";
-    system["gnss_verification_uart1"] = sensorType_ == "Unicorecomm" || sensorType_ == "Ublox";
+    system["gnss_verification_supported"] = owner_->sensorType_ == "Unicorecomm" || owner_->sensorType_ == "Ublox";
+    system["gnss_verification_details_supported"] = owner_->sensorType_ == "Unicorecomm" || owner_->sensorType_ == "Ublox";
+    system["gnss_verification_uart1"] = owner_->sensorType_ == "Unicorecomm" || owner_->sensorType_ == "Ublox";
     system["gnss_rf_supported"] = false;
     system["gnss_verification"] = nullptr;
-    if (!gnssVerification_.isEmpty() && nowMs - gnssVerificationMs_ < 60000UL)
+    if (!owner_->gnssVerification_.isEmpty() && nowMs - owner_->gnssVerificationMs_ < 60000UL)
     {
         DynamicJsonDocument verification(VERIFICATION_DOCUMENT_SIZE);
-        if (deserializeJson(verification, gnssVerification_) == DeserializationError::Ok)
+        if (deserializeJson(verification, owner_->gnssVerification_) == DeserializationError::Ok)
         {
             system["gnss_verification"].set(verification.as<JsonObjectConst>());
-            system["gnss_verification"]["age_seconds"] = (nowMs - gnssVerificationMs_) / 1000UL;
+            system["gnss_verification"]["age_seconds"] = (nowMs - owner_->gnssVerificationMs_) / 1000UL;
         }
     }
     owner_->appendStartupInfo(system);
@@ -131,88 +131,88 @@ void BackendAgentControl::appendSystemInfo(JsonDocument &doc, uint32_t nowMs,
     owner_->appendReceiverReadback(system, survey);
     owner_->appendResourceInfo(system, timestamp);
     appendStorageStatus(system);
-    if (!nvsInventory_.isEmpty())
+    if (!owner_->nvsInventory_.isEmpty())
     {
         DynamicJsonDocument inventory(3072);
-        if (deserializeJson(inventory, nvsInventory_) == DeserializationError::Ok)
+        if (deserializeJson(inventory, owner_->nvsInventory_) == DeserializationError::Ok)
             system["nvs"]["inventory"].set(inventory.as<JsonObjectConst>());
     }
     JsonObject deviceLock = system.createNestedObject("device_lock");
     deviceLock["scoped"] = true;
-    deviceLock["all"] = stationLock_.all;
+    deviceLock["all"] = owner_->stationLock_.all;
     JsonArray lockedServers = deviceLock.createNestedArray("locked_servers");
     for (uint8_t id = 1; id <= 2; ++id)
         if (owner_->isServerLocked(id))
             lockedServers.add(id);
 }
 
-void BackendAgentControl::appendStartupInfo(JsonObject system) const
+void BackendAgentStatus::appendStartupInfo(JsonObject system) const
 {
     JsonObject startup = system.createNestedObject("base_startup");
-    startup["state"] = baseStartupState_;
-    if (!baseStartupError_.isEmpty())
-        startup["error"] = baseStartupError_;
-    if (surveyInResult_.length() > 2)
+    startup["state"] = owner_->baseStartupState_;
+    if (!owner_->baseStartupError_.isEmpty())
+        startup["error"] = owner_->baseStartupError_;
+    if (owner_->surveyInResult_.length() > 2)
     {
         DynamicJsonDocument savedSurvey(1024);
-        if (deserializeJson(savedSurvey, surveyInResult_) == DeserializationError::Ok)
+        if (deserializeJson(savedSurvey, owner_->surveyInResult_) == DeserializationError::Ok)
             system["survey_in_result"].set(savedSurvey.as<JsonObjectConst>());
     }
 }
 
-JsonObject BackendAgentControl::appendSurveyInfo(JsonObject system, uint32_t nowMs) const
+JsonObject BackendAgentStatus::appendSurveyInfo(JsonObject system, uint32_t nowMs) const
 {
     JsonObject survey = system.createNestedObject("survey_in_status");
-    const auto readbackFresh = receiverBaseReadbackMs_ > 0 && nowMs - receiverBaseReadbackMs_ <= 45000UL && surveyInReadbackHasPosition_;
+    const auto readbackFresh = owner_->receiverBaseReadbackMs_ > 0 && nowMs - owner_->receiverBaseReadbackMs_ <= 45000UL && owner_->surveyInReadbackHasPosition_;
     const char *surveyState = "waiting_base";
-    if (!surveyInMonitoring_)
+    if (!owner_->surveyInMonitoring_)
         surveyState = "not_monitoring";
     else if (!readbackFresh)
         surveyState = "awaiting_readback";
-    else if (surveyInReadbackReady_)
+    else if (owner_->surveyInReadbackReady_)
         surveyState = "base_ready";
     survey["state"] = surveyState;
-    if (surveyInMonitoring_)
+    if (owner_->surveyInMonitoring_)
     {
-        if (surveyInStartedMs_ > 0)
+        if (owner_->surveyInStartedMs_ > 0)
             survey["elapsed_since_ack_seconds"] =
-                (nowMs - surveyInStartedMs_) / 1000UL;
+                (nowMs - owner_->surveyInStartedMs_) / 1000UL;
         else
             survey["elapsed_since_ack_seconds"] = nullptr;
-        survey["target_seconds"] = surveyInTargetSeconds_;
-        survey["fix_status"] = surveyInReadbackReady_ ? "FIXEDPOS" : "UNVERIFIED";
-        survey["source"] = sensorType_ == "Ublox" ? "NAV-SVIN" : "BESTNAV";
-        survey["readback_age_seconds"] = receiverBaseReadbackMs_ > 0
-                                             ? (nowMs - receiverBaseReadbackMs_) / 1000UL
+        survey["target_seconds"] = owner_->surveyInTargetSeconds_;
+        survey["fix_status"] = owner_->surveyInReadbackReady_ ? "FIXEDPOS" : "UNVERIFIED";
+        survey["source"] = owner_->sensorType_ == "Ublox" ? "NAV-SVIN" : "BESTNAV";
+        survey["readback_age_seconds"] = owner_->receiverBaseReadbackMs_ > 0
+                                             ? (nowMs - owner_->receiverBaseReadbackMs_) / 1000UL
                                              : UINT32_MAX;
     }
     return survey;
 }
 
-void BackendAgentControl::appendReceiverReadback(JsonObject system, JsonObject survey) const
+void BackendAgentStatus::appendReceiverReadback(JsonObject system, JsonObject survey) const
 {
-    if (receiverBaseReadback_.length() > 2)
+    if (owner_->receiverBaseReadback_.length() > 2)
     {
         DynamicJsonDocument readbackDoc(1024);
-        if (deserializeJson(readbackDoc, receiverBaseReadback_) == DeserializationError::Ok && readbackDoc.is<JsonObject>())
+        if (deserializeJson(readbackDoc, owner_->receiverBaseReadback_) == DeserializationError::Ok && readbackDoc.is<JsonObject>())
         {
             JsonObject readback = system.createNestedObject("receiver_base_readback");
             readback.set(readbackDoc.as<JsonObjectConst>());
-            if (surveyInMonitoring_ && sensorType_ == "Ublox" && readbackDoc["state"] == "ok")
+            if (owner_->surveyInMonitoring_ && owner_->sensorType_ == "Ublox" && readbackDoc["state"] == "ok")
             {
                 survey["elapsed_seconds"] = readbackDoc["elapsed_seconds"];
                 survey["observations"] = readbackDoc["observations"];
                 survey["mean_accuracy_m"] = readbackDoc["mean_accuracy_m"];
                 survey["active"] = readbackDoc["active"];
             }
-            readback["age_seconds"] = receiverBaseReadbackMs_ > 0
-                                           ? (millis() - receiverBaseReadbackMs_) / 1000UL
+            readback["age_seconds"] = owner_->receiverBaseReadbackMs_ > 0
+                                           ? (millis() - owner_->receiverBaseReadbackMs_) / 1000UL
                                            : 0;
         }
     }
 }
 
-void BackendAgentControl::appendResourceInfo(JsonObject system, const String &timestamp) const
+void BackendAgentStatus::appendResourceInfo(JsonObject system, const String &timestamp) const
 {
     JsonObject cpu = system.createNestedObject("cpu");
     cpu["usage_percent"] = 0.0;
@@ -234,7 +234,7 @@ void BackendAgentControl::appendResourceInfo(JsonObject system, const String &ti
                             : 0.0;
     JsonObject disk = system.createNestedObject("disk");
     const uint32_t flashTotal = ESP.getFlashChipSize();
-    const uint32_t flashUsed = firmwareSize_;
+    const uint32_t flashUsed = owner_->firmwareSize_;
     const uint32_t flashFree = flashTotal > flashUsed ? flashTotal - flashUsed : 0;
     disk["type"] = "Flash";
     disk["total_bytes"] = flashTotal;
@@ -279,7 +279,7 @@ void appendNmeaHealth(JsonDocument &doc, const GnssTelemetrySnapshot &gnss, uint
 }
 } // namespace
 
-void BackendAgentControl::appendGnssStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
+void BackendAgentStatus::appendGnssStatus(JsonDocument &doc, const GnssTelemetrySnapshot &gnss,
                                     uint32_t nowMs) const
 {
     appendNmeaHealth(doc, gnss, nowMs);
@@ -298,54 +298,54 @@ void BackendAgentControl::appendGnssStatus(JsonDocument &doc, const GnssTelemetr
     doc["gnss_rf"] = nullptr;
     doc["gnss_spectrum"] = nullptr;
     doc["gnss_rf_monitor"] = nullptr;
-    if (sensorType_ == "Ublox" && receiverInfoMs_ && (!versionReadback_.isEmpty() || nowMs - receiverInfoMs_ <= 45000UL))
+    if (owner_->sensorType_ == "Ublox" && owner_->receiverInfoMs_ && (!owner_->versionReadback_.isEmpty() || nowMs - owner_->receiverInfoMs_ <= 45000UL))
     {
         JsonObject receiver = doc.createNestedObject("gnss_receiver");
         receiver["source"] = "ubx_mon_ver";
-        receiver["age_seconds"] = (nowMs - receiverInfoMs_) / 1000.0;
-        if (!versionReadback_.isEmpty()) receiver["payload_b64"] = versionReadback_;
-        if (!versionReadbackError_.isEmpty()) receiver["error"] = versionReadbackError_;
+        receiver["age_seconds"] = (nowMs - owner_->receiverInfoMs_) / 1000.0;
+        if (!owner_->versionReadback_.isEmpty()) receiver["payload_b64"] = owner_->versionReadback_;
+        if (!owner_->versionReadbackError_.isEmpty()) receiver["error"] = owner_->versionReadbackError_;
     }
-    if (sensorType_ == "Ublox" && !satelliteReadback_.isEmpty()
-        && nowMs - satelliteReadbackMs_ <= 45000UL)
+    if (owner_->sensorType_ == "Ublox" && !owner_->satelliteReadback_.isEmpty()
+        && nowMs - owner_->satelliteReadbackMs_ <= 45000UL)
     {
         JsonObject satellites = doc.createNestedObject("gnss_satellites");
         satellites["source"] = "ubx_nav_sat";
-        satellites["age_seconds"] = (nowMs - satelliteReadbackMs_) / 1000.0;
-        satellites["payload_b64"] = satelliteReadback_;
+        satellites["age_seconds"] = (nowMs - owner_->satelliteReadbackMs_) / 1000.0;
+        satellites["payload_b64"] = owner_->satelliteReadback_;
     }
-    if (sensorType_ == "Ublox" && dopMs_ > 0 && nowMs - dopMs_ <= 45000UL)
+    if (owner_->sensorType_ == "Ublox" && owner_->dopMs_ > 0 && nowMs - owner_->dopMs_ <= 45000UL)
     {
         JsonObject dop = doc.createNestedObject("gnss_dop");
         dop["source"] = "ubx_nav_dop";
-        dop["age_seconds"] = (nowMs - dopMs_) / 1000.0;
-        dop["hdop"] = dop_.hdop * 0.01;
-        dop["pdop"] = dop_.pdop * 0.01;
+        dop["age_seconds"] = (nowMs - owner_->dopMs_) / 1000.0;
+        dop["hdop"] = owner_->dop_.hdop * 0.01;
+        dop["pdop"] = owner_->dop_.pdop * 0.01;
     }
-    if (sensorType_ == "Ublox" && navigationMs_ > 0 && nowMs - navigationMs_ <= 45000UL)
+    if (owner_->sensorType_ == "Ublox" && owner_->navigationMs_ > 0 && nowMs - owner_->navigationMs_ <= 45000UL)
     {
         JsonObject quality = doc.createNestedObject("gnss_quality");
         quality["source"] = "ubx_nav_pvt";
-        quality["age_seconds"] = (nowMs - navigationMs_) / 1000.0;
-        quality["fix_valid"] = navigation_.valid;
-        quality["fix_type"] = navigation_.fixType;
-        quality["satellites"] = navigation_.satellites;
-        quality["pdop"] = navigation_.pdop * 0.01;
+        quality["age_seconds"] = (nowMs - owner_->navigationMs_) / 1000.0;
+        quality["fix_valid"] = owner_->navigation_.valid;
+        quality["fix_type"] = owner_->navigation_.fixType;
+        quality["satellites"] = owner_->navigation_.satellites;
+        quality["pdop"] = owner_->navigation_.pdop * 0.01;
         quality["hacc_m"] = nullptr;
-        doc["satellite_count"] = navigation_.satellites;
-        if (navigation_.valid)
+        doc["satellite_count"] = owner_->navigation_.satellites;
+        if (owner_->navigation_.valid)
         {
-            quality["hacc_m"] = navigation_.haccMm * 0.001;
-            doc["hacc"] = navigation_.haccMm;
+            quality["hacc_m"] = owner_->navigation_.haccMm * 0.001;
+            doc["hacc"] = owner_->navigation_.haccMm;
         }
     }
-    else if (sensorType_ == "Unicorecomm" && unicoreQualityMs_ > 0 && nowMs - unicoreQualityMs_ <= 45000UL)
+    else if (owner_->sensorType_ == "Unicorecomm" && owner_->unicoreQualityMs_ > 0 && nowMs - owner_->unicoreQualityMs_ <= 45000UL)
     {
         JsonObject quality = doc.createNestedObject("gnss_quality");
         quality["source"] = "unicore_bestnav_sigma";
-        quality["age_seconds"] = (nowMs - unicoreQualityMs_) / 1000.0;
-        quality["hacc_m"] = unicoreHorizontalSigma_;
-        doc["hacc"] = unicoreHorizontalSigma_ * 1000.0;
+        quality["age_seconds"] = (nowMs - owner_->unicoreQualityMs_) / 1000.0;
+        quality["hacc_m"] = owner_->unicoreHorizontalSigma_;
+        doc["hacc"] = owner_->unicoreHorizontalSigma_ * 1000.0;
     }
     else if (gnss.gstHacc > 0 && gnss.lastGstMs > 0 && nowMs - gnss.lastGstMs <= 15000UL)
     {
@@ -367,7 +367,7 @@ void BackendAgentControl::appendGnssStatus(JsonDocument &doc, const GnssTelemetr
     parser["nmea_valid_packets"] = gnss.traffic.nmeaSentences;
 }
 
-void BackendAgentControl::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &service,
+void BackendAgentStatus::appendNtripStatus(JsonDocument &doc, const JsonObjectConst &service,
                                      bool server1Active, bool server2Active) const
 {
     JsonObject stats = doc.createNestedObject("ntrip_stats");
@@ -399,7 +399,7 @@ void BackendAgentControl::appendNtripStatus(JsonDocument &doc, const JsonObjectC
         const auto onDemand = jsonBool(service, prefix + "_stream_on_demand",
                                        jsonBool(service, "stream_on_demand", false));
         const auto enabled = jsonBool(service, prefix + "_enabled", false);
-        const auto configured = licenseValid_ && provisioned_ && BackendAgent::effectiveStreamActive(service, id, false);
+        const auto configured = owner_->licenseValid_ && owner_->provisioned_ && BackendAgent::effectiveStreamActive(service, id, false);
         JsonObject stream = streams.createNestedObject(prefix);
         stream["enabled"] = enabled;
         stream["on_demand"] = onDemand;
@@ -408,7 +408,7 @@ void BackendAgentControl::appendNtripStatus(JsonDocument &doc, const JsonObjectC
         stream["configured_can_push"] = configured;
         stream["effective_can_push"] = active;
         stream["locked"] = owner_->isServerLocked(id);
-        stream["fail_open_forced"] = active && controlPlaneFailOpen_ && !configured;
+        stream["fail_open_forced"] = active && owner_->controlPlaneFailOpen_ && !configured;
         stream["sleep"] = enabled && onDemand && !active;
         stream["connected"] = ntripServerConnected(id);
         stream["bps"] = ntripServerBps(id);
@@ -416,7 +416,7 @@ void BackendAgentControl::appendNtripStatus(JsonDocument &doc, const JsonObjectC
     }
 }
 
-void BackendAgentControl::appendTransportStatus(JsonDocument &doc,
+void BackendAgentStatus::appendTransportStatus(JsonDocument &doc,
                                          const GnssTelemetrySnapshot &gnss,
                                          uint32_t nowMs, int32_t signal) const
 {
@@ -438,54 +438,54 @@ void BackendAgentControl::appendTransportStatus(JsonDocument &doc,
     transport["active_channel"] = activeChannel;
     transport["mqtt_broker"] = readPreference("MQTT_SERVER", MQTT_SERVER);
     transport["websocket_host"] = readPreference("BACKEND_HOST", BACKEND_HOST);
-    transport["control_plane_fail_open"] = controlPlaneFailOpen_;
-    copyJsonObject(doc, "last_command_result", lastCommandResult_);
+    transport["control_plane_fail_open"] = owner_->controlPlaneFailOpen_;
+    copyJsonObject(doc, "last_command_result", owner_->lastCommandResult_);
     JsonObject lastStorageAction = doc["system_info"]["nvs"].createNestedObject("last_action");
     const JsonObjectConst lastCommand = doc["last_command_result"];
     lastStorageAction["command_id"] = lastCommand["command_id"];
     lastStorageAction["status"] = lastCommand["status"];
     lastStorageAction["detail"] = lastCommand["detail"];
     JsonObject control = doc.createNestedObject("control_plane_failover");
-    control["active"] = controlPlaneFailOpen_;
+    control["active"] = owner_->controlPlaneFailOpen_;
     control["stale_after_seconds"] = BACKEND_CONTROL_STALE_MS / 1000UL;
     control["recovery_after_seconds"] = BACKEND_CONTROL_RECOVERY_MS / 1000UL;
     JsonObject acks = control.createNestedObject("last_ack_sequence");
-    acks["mqtt"] = lastMqttAckSequence_;
-    acks["websocket"] = lastWebsocketAckSequence_;
+    acks["mqtt"] = owner_->lastMqttAckSequence_;
+    acks["websocket"] = owner_->lastWebsocketAckSequence_;
     doc["connected_via"] = isWifiConnection() ? "WIFI" : "GSM";
     doc["rssi_dbm"] = signal;
     doc["free_heap_bytes"] = ESP.getFreeHeap();
     doc["uptime_s"] = millis() / 1000UL;
 }
 
-String BackendAgentControl::buildStatusPayload()
+String BackendAgentStatus::buildStatusPayload()
 {
-    if (!nvsInventory_.isEmpty() && millis() - nvsInventoryMs_ >= 60000UL)
-        nvsInventory_.clear();
-    if (!gnssVerification_.isEmpty() && millis() - gnssVerificationMs_ >= 60000UL)
-        gnssVerification_.clear();
-    if (!satelliteReadback_.isEmpty() && millis() - satelliteReadbackMs_ > 45000UL)
-        satelliteReadback_.clear();
-    if (versionReadback_.isEmpty() && receiverInfoMs_ && millis() - receiverInfoMs_ > 45000UL)
+    if (!owner_->nvsInventory_.isEmpty() && millis() - owner_->nvsInventoryMs_ >= 60000UL)
+        owner_->nvsInventory_.clear();
+    if (!owner_->gnssVerification_.isEmpty() && millis() - owner_->gnssVerificationMs_ >= 60000UL)
+        owner_->gnssVerification_.clear();
+    if (!owner_->satelliteReadback_.isEmpty() && millis() - owner_->satelliteReadbackMs_ > 45000UL)
+        owner_->satelliteReadback_.clear();
+    if (owner_->versionReadback_.isEmpty() && owner_->receiverInfoMs_ && millis() - owner_->receiverInfoMs_ > 45000UL)
     {
-        versionReadback_.clear();
-        versionReadbackError_.clear();
-        receiverInfoMs_ = 0;
+        owner_->versionReadback_.clear();
+        owner_->versionReadbackError_.clear();
+        owner_->receiverInfoMs_ = 0;
     }
     DynamicJsonDocument doc(STATUS_DOCUMENT_SIZE + 4096
-                            + (baseConfig_.length() > 2 ? std::min<size_t>(baseConfig_.length() * 2 + 512, CONFIG_DOCUMENT_SIZE) : 0)
-                            + (serviceConfig_.length() > 2 ? std::min<size_t>(serviceConfig_.length() * 2 + 512, CONFIG_DOCUMENT_SIZE) : 0)
-                            + (autoBaseProgress_.length() > 2 ? std::min<size_t>(autoBaseProgress_.length() * 2 + 1024, PROGRESS_DOCUMENT_SIZE) : 0)
-                            + (nvsInventory_.isEmpty() ? 0 : nvsInventory_.length() + 256)
-                            + (gnssVerification_.isEmpty() ? 0 : std::min<size_t>(gnssVerification_.length() + 256, VERIFICATION_DOCUMENT_SIZE))
-                            + (satelliteReadback_.isEmpty() ? 0 : satelliteReadback_.length() + 256)
-                            + (receiverInfoMs_ ? versionReadback_.length() + versionReadbackError_.length() + 256 : 0));
-    const size_t serviceDocSize = serviceConfig_.length() > 2 ? std::min<size_t>(serviceConfig_.length() * 2 + 128, CONFIG_DOCUMENT_SIZE) : 256;
+                            + (owner_->baseConfig_.length() > 2 ? std::min<size_t>(owner_->baseConfig_.length() * 2 + 512, CONFIG_DOCUMENT_SIZE) : 0)
+                            + (owner_->serviceConfig_.length() > 2 ? std::min<size_t>(owner_->serviceConfig_.length() * 2 + 512, CONFIG_DOCUMENT_SIZE) : 0)
+                            + (owner_->autoBaseProgress_.length() > 2 ? std::min<size_t>(owner_->autoBaseProgress_.length() * 2 + 1024, PROGRESS_DOCUMENT_SIZE) : 0)
+                            + (owner_->nvsInventory_.isEmpty() ? 0 : owner_->nvsInventory_.length() + 256)
+                            + (owner_->gnssVerification_.isEmpty() ? 0 : std::min<size_t>(owner_->gnssVerification_.length() + 256, VERIFICATION_DOCUMENT_SIZE))
+                            + (owner_->satelliteReadback_.isEmpty() ? 0 : owner_->satelliteReadback_.length() + 256)
+                            + (owner_->receiverInfoMs_ ? owner_->versionReadback_.length() + owner_->versionReadbackError_.length() + 256 : 0));
+    const size_t serviceDocSize = owner_->serviceConfig_.length() > 2 ? std::min<size_t>(owner_->serviceConfig_.length() * 2 + 128, CONFIG_DOCUMENT_SIZE) : 256;
     DynamicJsonDocument serviceDoc(serviceDocSize < 256 ? 256 : serviceDocSize);
-    deserializeJson(serviceDoc, serviceConfig_);
+    deserializeJson(serviceDoc, owner_->serviceConfig_);
     const JsonObjectConst service = serviceDoc.as<JsonObjectConst>();
-    const auto server1Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(1) && BackendAgent::effectiveStreamActive(service, 1, controlPlaneFailOpen_);
-    const auto server2Active = licenseValid_ && provisioned_ && !owner_->isServerLocked(2) && BackendAgent::effectiveStreamActive(service, 2, controlPlaneFailOpen_);
+    const auto server1Active = owner_->licenseValid_ && owner_->provisioned_ && !owner_->isServerLocked(1) && BackendAgent::effectiveStreamActive(service, 1, owner_->controlPlaneFailOpen_);
+    const auto server2Active = owner_->licenseValid_ && owner_->provisioned_ && !owner_->isServerLocked(2) && BackendAgent::effectiveStreamActive(service, 2, owner_->controlPlaneFailOpen_);
     const auto onDemand = jsonBool(service, "stream_on_demand", false);
     const GnssTelemetrySnapshot gnss = getGnssTelemetrySnapshot();
     const uint32_t nowMs = millis();
