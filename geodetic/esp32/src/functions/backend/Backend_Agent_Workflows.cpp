@@ -106,7 +106,7 @@ namespace
     }
 } // namespace
 
-void BackendAgentWorkflow::setWorkflowProgress(const String &phase, const uint8_t step,
+void BackendAgentWorkflowRuntime::setWorkflowProgress(const String &phase, const uint8_t step,
                                        const uint8_t total, const String &details)
 {
     DynamicJsonDocument progress(PROGRESS_DOCUMENT_SIZE);
@@ -126,43 +126,43 @@ void BackendAgentWorkflow::setWorkflowProgress(const String &phase, const uint8_
             }
         }
     }
-    autoBaseProgress_.clear();
-    serializeJson(progress, autoBaseProgress_);
+    owner_->autoBaseProgress_.clear();
+    serializeJson(progress, owner_->autoBaseProgress_);
     owner_->markStatusDirty();
 }
 
-bool BackendAgentWorkflow::startWorkflow(const String &kind, const String &payload)
+bool BackendAgentWorkflowRuntime::startWorkflow(const String &kind, const String &payload)
 {
-    if (workflowTask_ != nullptr)
+    if (owner_->workflowTask_ != nullptr)
         return false;
-    workflowKind_ = kind;
-    workflowPayload_ = payload;
-    workflowCancelRequested_ = false;
+    owner_->workflowKind_ = kind;
+    owner_->workflowPayload_ = payload;
+    owner_->workflowCancelRequested_ = false;
     if (const BaseType_t created = xTaskCreatePinnedToCore(
-        &BackendAgent::workflowTaskThunk,
+        &BackendAgentWorkflowRuntime::workflowTaskThunk,
         "Backend Workflow",
         12288,
-        this,
+        owner_,
         1,
-        &workflowTask_,
+        &owner_->workflowTask_,
         1); created != pdPASS)
     {
-        workflowKind_ = String();
-        workflowPayload_ = String();
-        workflowTask_ = nullptr;
+        owner_->workflowKind_ = String();
+        owner_->workflowPayload_ = String();
+        owner_->workflowTask_ = nullptr;
         return false;
     }
     return true;
 }
 
-void BackendAgentWorkflow::requestWorkflowStop()
+void BackendAgentWorkflowRuntime::requestWorkflowStop()
 {
-    if (workflowTask_ != nullptr)
-        workflowCancelRequested_ = true;
+    if (owner_->workflowTask_ != nullptr)
+        owner_->workflowCancelRequested_ = true;
 }
 
 // FreeRTOS TaskFunction_t requires void*. startWorkflow passes this as the context.
-void BackendAgentWorkflow::workflowTaskThunk(void *parameter)
+void BackendAgentWorkflowRuntime::workflowTaskThunk(void *parameter)
 {
     if (auto *agent = static_cast<BackendAgent *>(parameter); agent)
     {
@@ -175,7 +175,7 @@ void BackendAgentWorkflow::workflowTaskThunk(void *parameter)
     vTaskDelete(nullptr);
 }
 
-bool BackendAgentWorkflow::restartConfiguredNtrip(bool transportLocked) const
+bool BackendAgentWorkflowRuntime::restartConfiguredNtrip(bool transportLocked) const
 {
     if (!transportLocked && (!tcpStreamMutex() || xSemaphoreTake(tcpStreamMutex(), pdMS_TO_TICKS(MUTEX_TIMEOUT_MS * 4)) != pdTRUE))
     {
@@ -189,7 +189,7 @@ bool BackendAgentWorkflow::restartConfiguredNtrip(bool transportLocked) const
     return true;
 }
 
-int BackendAgentWorkflow::loopNtripRoverLocked() const
+int BackendAgentWorkflowRuntime::loopNtripRoverLocked() const
 {
     if (!tcpStreamMutex() || xSemaphoreTake(tcpStreamMutex(), pdMS_TO_TICKS(MUTEX_TIMEOUT_MS)) != pdTRUE)
     {
@@ -202,7 +202,7 @@ int BackendAgentWorkflow::loopNtripRoverLocked() const
     return result;
 }
 
-bool BackendAgentWorkflow::stopNtripRoverLocked() const
+bool BackendAgentWorkflowRuntime::stopNtripRoverLocked() const
 {
     if (!tcpStreamMutex() || xSemaphoreTake(tcpStreamMutex(), pdMS_TO_TICKS(MUTEX_TIMEOUT_MS * 4)) != pdTRUE)
     {
@@ -213,7 +213,7 @@ bool BackendAgentWorkflow::stopNtripRoverLocked() const
     return true;
 }
 
-bool BackendAgentWorkflow::waitForUnicoreReply(UnicoreReply &reply, const bool written) const
+bool BackendAgentWorkflowRuntime::waitForUnicoreReply(UnicoreReply &reply, const bool written) const
 {
     const uint32_t started = millis();
     while (written && millis() - started < 8000UL)
@@ -228,7 +228,7 @@ bool BackendAgentWorkflow::waitForUnicoreReply(UnicoreReply &reply, const bool w
     return false;
 }
 
-void BackendAgentWorkflow::handleUnicoreAck(const UnicoreReply &reply, const uint8_t *data,
+void BackendAgentWorkflowRuntime::handleUnicoreAck(const UnicoreReply &reply, const uint8_t *data,
                                     const size_t length)
 {
     Serial.printf("[GNSS][UNICORE] ACK OK: %s\n", reply.line.data());
@@ -241,17 +241,17 @@ void BackendAgentWorkflow::handleUnicoreAck(const UnicoreReply &reply, const uin
         command.trim();
         command.toLowerCase();
         unsigned long target = 0;
-        surveyInMonitoring_ = std::sscanf(command.c_str(), "mode base time %lu", &target) == 1 && target > 0;
-        surveyInStartedMs_ = surveyInMonitoring_ ? millis() : 0;
-        surveyInTargetSeconds_ = surveyInMonitoring_ ? target : 0;
-        if (surveyInMonitoring_)
-            surveyInResultPending_ = true;
+        owner_->surveyInMonitoring_ = std::sscanf(command.c_str(), "mode base time %lu", &target) == 1 && target > 0;
+        owner_->surveyInStartedMs_ = owner_->surveyInMonitoring_ ? millis() : 0;
+        owner_->surveyInTargetSeconds_ = owner_->surveyInMonitoring_ ? target : 0;
+        if (owner_->surveyInMonitoring_)
+            owner_->surveyInResultPending_ = true;
     }
     if (!std::strcmp(reply.key.data(), "freset") || !std::strcmp(reply.key.data(), "reset"))
         delay(2000);
 }
 
-bool BackendAgentWorkflow::writeUnicoreCommand(const uint8_t *data, size_t length, String &error)
+bool BackendAgentWorkflowRuntime::writeUnicoreCommand(const uint8_t *data, size_t length, String &error)
 {
     UnicoreReply reply(data, length);
     if (!reply.key[0])
@@ -292,7 +292,7 @@ bool BackendAgentWorkflow::writeUnicoreCommand(const uint8_t *data, size_t lengt
     return false;
 }
 
-bool BackendAgentWorkflow::writeGnssCommands(const GnssCmdBuilder::CommandList &commands)
+bool BackendAgentWorkflowRuntime::writeGnssCommands(const GnssCmdBuilder::CommandList &commands)
 {
     if (commands.empty())
         return false;
@@ -303,7 +303,7 @@ bool BackendAgentWorkflow::writeGnssCommands(const GnssCmdBuilder::CommandList &
             delay(delayMs);
             continue;
         }
-        if (sensorType_ == "Unicorecomm")
+        if (owner_->sensorType_ == "Unicorecomm")
         {
         if (String error; !owner_->writeUnicoreCommand(command.data(), command.size(), error))
                 return false;
@@ -321,7 +321,7 @@ bool BackendAgentWorkflow::writeGnssCommands(const GnssCmdBuilder::CommandList &
     return true;
 }
 
-bool BackendAgentWorkflow::exchangeUbloxRoverCommand(const GnssCmdBuilder::Command &command,
+bool BackendAgentWorkflowRuntime::exchangeUbloxRoverCommand(const GnssCmdBuilder::Command &command,
                                              const bool poll) const
 {
     while (Serial1.available())
@@ -357,9 +357,9 @@ bool BackendAgentWorkflow::exchangeUbloxRoverCommand(const GnssCmdBuilder::Comma
     return false;
 }
 
-bool BackendAgentWorkflow::waitForRoverGga(const uint32_t startedMs) const
+bool BackendAgentWorkflowRuntime::waitForRoverGga(const uint32_t startedMs) const
 {
-    while (millis() - startedMs < 10000UL && !workflowCancelRequested_)
+    while (millis() - startedMs < 10000UL && !owner_->workflowCancelRequested_)
     {
         if (const auto snapshot = getGnssTelemetrySnapshot();
             snapshot.lastGgaMs != 0 && static_cast<int32_t>(snapshot.lastGgaMs - startedMs) > 0)
@@ -370,10 +370,10 @@ bool BackendAgentWorkflow::waitForRoverGga(const uint32_t startedMs) const
         vTaskDelay(pdMS_TO_TICKS(100));
     }
     Serial.println("[AUTO BASE] Rover mode confirmed; waiting for GNSS GGA position");
-    return !workflowCancelRequested_;
+    return !owner_->workflowCancelRequested_;
 }
 
-bool BackendAgentWorkflow::configureUbloxRover() const
+bool BackendAgentWorkflowRuntime::configureUbloxRover() const
 {
     if (!rtcmBufferMutex() || xSemaphoreTake(rtcmBufferMutex(), pdMS_TO_TICKS(MUTEX_TIMEOUT_MS)) != pdTRUE)
         return false;
@@ -412,13 +412,13 @@ bool BackendAgent::applyRoverMode()
     return configureUbloxRover();
 }
 
-bool BackendAgentWorkflow::restoreWorkflowBase(JsonObjectConst base)
+bool BackendAgentWorkflowRuntime::restoreWorkflowBase(JsonObjectConst base)
 {
     using namespace GnssCmdBuilder;
     const auto fail = [&](const String &error)
     {
-        baseStartupState_ = "error";
-        baseStartupError_ = error;
+        owner_->baseStartupState_ = "error";
+        owner_->baseStartupError_ = error;
         owner_->markStatusDirty();
         Serial.printf("[AUTO BASE][RESTORE][ERROR] %s\n", error.c_str());
         return false;
@@ -434,13 +434,13 @@ bool BackendAgentWorkflow::restoreWorkflowBase(JsonObjectConst base)
     {
         if (!owner_->applyRoverMode())
             return fail("cannot restore unconfigured receiver to Rover mode");
-        baseStartupState_ = method == "AUTO_CORS" && base["auto_cors_source_mode"] == "nearest"
+        owner_->baseStartupState_ = method == "AUTO_CORS" && base["auto_cors_source_mode"] == "nearest"
             ? "awaiting_auto_base" : "awaiting_configuration";
-        baseStartupError_.clear();
+        owner_->baseStartupError_.clear();
         owner_->markStatusDirty();
         return true;
     }
-    const auto chip = GnssCmdBuilder::sensorTypeFromString(sensorType_);
+    const auto chip = GnssCmdBuilder::sensorTypeFromString(owner_->sensorType_);
     StartupPosition expected;
     String error;
     if (method == "SURVEY_IN")
@@ -459,19 +459,19 @@ bool BackendAgentWorkflow::restoreWorkflowBase(JsonObjectConst base)
     if (!owner_->refreshReceiverReadback(error)
         || !owner_->verifyStartupReadback(chip, method != "SURVEY_IN", expected, error))
         return fail(error);
-    baseStartupState_ = "configured";
-    baseStartupError_.clear();
+    owner_->baseStartupState_ = "configured";
+    owner_->baseStartupError_.clear();
     owner_->markStatusDirty();
     Serial.printf("[AUTO BASE][RESTORE] Previous %s mode confirmed\n", method.c_str());
     return true;
 }
 
-bool BackendAgentWorkflow::restoreSurveyInBase(JsonObjectConst base, GnssCmdBuilder::GnssSensorType chip, String &error)
+bool BackendAgentWorkflowRuntime::restoreSurveyInBase(JsonObjectConst base, GnssCmdBuilder::GnssSensorType chip, String &error)
 {
     using namespace GnssCmdBuilder;
     const double duration = base["survey_in_duration"].isNull() ? 120 : coordinateNumber(base["survey_in_duration"]);
     const double accuracy = GnssCmdBuilder::BASE_ACCURACY_METERS;
-    if (const double maxDuration = sensorType_ == "Unicorecomm" ? 3600 : 604800; !std::isfinite(duration) || duration < 1 || duration > maxDuration || std::floor(duration) != duration
+    if (const double maxDuration = owner_->sensorType_ == "Unicorecomm" ? 3600 : 604800; !std::isfinite(duration) || duration < 1 || duration > maxDuration || std::floor(duration) != duration
         || !std::isfinite(accuracy) || accuracy < 0.001 || accuracy > 10000)
     {
         error = "invalid saved Survey-In parameters";
@@ -497,14 +497,14 @@ bool BackendAgentWorkflow::restoreSurveyInBase(JsonObjectConst base, GnssCmdBuil
         error = "receiver rejected Survey-In restore";
         return false;
     }
-    surveyInResultPending_ = true;
+    owner_->surveyInResultPending_ = true;
     return true;
 }
 
-void BackendAgentWorkflow::runWorkflow()
+void BackendAgentWorkflowRuntime::runWorkflow()
 {
     DynamicJsonDocument document(COMMAND_DOCUMENT_SIZE);
-    if (deserializeJson(document, workflowPayload_) != DeserializationError::Ok || !document.is<JsonObject>())
+    if (deserializeJson(document, owner_->workflowPayload_) != DeserializationError::Ok || !document.is<JsonObject>())
     {
         owner_->setAgentState(owner_->normalAgentState());
         owner_->setWorkflowProgress("failed", 0, 4, R"({"reason":"invalid workflow payload"})");
@@ -513,7 +513,7 @@ void BackendAgentWorkflow::runWorkflow()
     }
 
     const JsonObject payload = document.as<JsonObject>();
-    const auto kind = workflowKind_;
+    const auto kind = owner_->workflowKind_;
     if (kind == "auto_base")
     {
         owner_->runAutoBaseWorkflow(payload);
@@ -530,7 +530,7 @@ void BackendAgentWorkflow::runWorkflow()
     }
 }
 
-bool BackendAgentWorkflow::prepareAutoBaseConfig(JsonObject payload, AutoBaseConfig &config) const
+bool BackendAgentAutoBase::prepareAutoBaseConfig(JsonObject payload, AutoBaseConfig &config) const
 {
     config.host = payload["ip"] | String();
     config.host.trim();
@@ -548,7 +548,7 @@ bool BackendAgentWorkflow::prepareAutoBaseConfig(JsonObject payload, AutoBaseCon
         && !config.mountpoint.isEmpty() && config.port != 0;
 }
 
-bool BackendAgentWorkflow::startAutoBaseRover(const AutoBaseConfig &config, String &error,
+bool BackendAgentAutoBase::startAutoBaseRover(const AutoBaseConfig &config, String &error,
                                       String *selectedMountpoint) const
 {
     if (!tcpStreamMutex() || xSemaphoreTake(tcpStreamMutex(), pdMS_TO_TICKS(MUTEX_TIMEOUT_MS)) != pdTRUE)
@@ -558,7 +558,7 @@ bool BackendAgentWorkflow::startAutoBaseRover(const AutoBaseConfig &config, Stri
     }
     stopNtrip();
     const NtripRoverOptions options{config.ntripVersion, selectedMountpoint,
-                                    selectedMountpoint ? serialNumber_ : String()};
+                                    selectedMountpoint ? owner_->serialNumber_ : String()};
     const auto started = startNtripRover(config.host, config.port, config.username,
                                          config.password, config.mountpoint, options);
     if (!started)
@@ -567,16 +567,16 @@ bool BackendAgentWorkflow::startAutoBaseRover(const AutoBaseConfig &config, Stri
     return started;
 }
 
-bool BackendAgentWorkflow::resolveAutoBaseLocation(double rawLatitude, double rawLongitude, double rawAltitude,
+bool BackendAgentAutoBase::resolveAutoBaseLocation(double rawLatitude, double rawLongitude, double rawAltitude,
                                            JsonDocument &location, String &failureReason)
 {
-    if (!autoBaseLocationQueue_)
+    if (!owner_->autoBaseLocationQueue_)
     {
         failureReason = "location reply queue could not be allocated";
         return false;
     }
-    xQueueReset(autoBaseLocationQueue_);
-    const String requestId = statusBootId_ + ":" + String(millis());
+    xQueueReset(owner_->autoBaseLocationQueue_);
+    const String requestId = owner_->statusBootId_ + ":" + String(millis());
     StaticJsonDocument<384> requestDoc;
     JsonObject request = requestDoc.createNestedObject("location_request");
     request["request_id"] = requestId;
@@ -591,9 +591,9 @@ bool BackendAgentWorkflow::resolveAutoBaseLocation(double rawLatitude, double ra
     AutoBaseLocationReply reply{};
     const uint32_t started = millis();
     bool located = false;
-    while (!workflowCancelRequested_ && millis() - started < 30000UL)
+    while (!owner_->workflowCancelRequested_ && millis() - started < 30000UL)
     {
-        if (xQueueReceive(autoBaseLocationQueue_, &reply, pdMS_TO_TICKS(50)) == pdTRUE
+        if (xQueueReceive(owner_->autoBaseLocationQueue_, &reply, pdMS_TO_TICKS(50)) == pdTRUE
             && deserializeJson(received, static_cast<const char *>(reply.json.data())) == DeserializationError::Ok
             && acceptAutoBaseLocationReply(received.as<JsonObjectConst>(), requestId,
                                            rawLatitude, rawLongitude, rawAltitude, location))
@@ -602,15 +602,15 @@ bool BackendAgentWorkflow::resolveAutoBaseLocation(double rawLatitude, double ra
             break;
         }
     }
-    if (!located || workflowCancelRequested_)
+    if (!located || owner_->workflowCancelRequested_)
     {
-        failureReason = workflowCancelRequested_ ? "cancelled by user" : "backend location ACK timed out or did not match sampled LLH";
+        failureReason = owner_->workflowCancelRequested_ ? "cancelled by user" : "backend location ACK timed out or did not match sampled LLH";
         return false;
     }
     return true;
 }
 
-bool BackendAgentWorkflow::waitForAutoBaseFix(const uint32_t timeoutSeconds,
+bool BackendAgentAutoBase::waitForAutoBaseFix(const uint32_t timeoutSeconds,
                                       const uint8_t fixedStreakRequired, bool &cancelled,
                                       String &failureReason, const String &sourceMountpoint)
 {
@@ -619,7 +619,7 @@ bool BackendAgentWorkflow::waitForAutoBaseFix(const uint32_t timeoutSeconds,
     uint8_t fixedStreak = 0;
     while (millis() - waitStartedMs < timeoutSeconds * 1000UL)
     {
-        if (workflowCancelRequested_)
+        if (owner_->workflowCancelRequested_)
         {
             cancelled = true;
             failureReason = "cancelled by user";
@@ -656,7 +656,7 @@ bool BackendAgentWorkflow::waitForAutoBaseFix(const uint32_t timeoutSeconds,
     return false;
 }
 
-bool BackendAgentWorkflow::collectAutoBaseSamples(const int configuredSamples,
+bool BackendAgentAutoBase::collectAutoBaseSamples(const int configuredSamples,
                                           std::vector<double> &latitudes,
                                           std::vector<double> &longitudes,
                                           std::vector<double> &altitudes,
@@ -673,7 +673,7 @@ bool BackendAgentWorkflow::collectAutoBaseSamples(const int configuredSamples,
     uint32_t nextSecondMs = averageStartedMs;
     while (millis() - averageStartedMs < averagingSeconds * 1000UL && latitudes.size() < samplesNeeded)
     {
-        if (workflowCancelRequested_)
+        if (owner_->workflowCancelRequested_)
         {
             cancelled = true;
             failureReason = "cancelled by user";
@@ -726,7 +726,7 @@ bool BackendAgentWorkflow::collectAutoBaseSamples(const int configuredSamples,
     return true;
 }
 
-String BackendAgentWorkflow::buildAutoBaseResult(const AutoBaseResultInput &input, JsonObjectConst report) const
+String BackendAgentAutoBase::buildAutoBaseResult(const AutoBaseResultInput &input, JsonObjectConst report) const
 {
     const String mountpoint = report["source"]["mountpoint"] | String();
     String serialized;
@@ -774,7 +774,7 @@ String BackendAgentWorkflow::buildAutoBaseResult(const AutoBaseResultInput &inpu
     return serialized;
 }
 
-bool BackendAgentWorkflow::completeAutoBaseSetup(
+bool BackendAgentAutoBase::completeAutoBaseSetup(
     JsonObject payload, const std::vector<double> &latitudes,
     const std::vector<double> &longitudes, const std::vector<double> &altitudes,
     String &resultJson, String &failureReason, const String &sourceMountpoint)
@@ -818,7 +818,7 @@ bool BackendAgentWorkflow::completeAutoBaseSetup(
         failureReason = "cannot acquire rover transport for datum readback";
         return false;
     }
-    if (workflowCancelRequested_)
+    if (owner_->workflowCancelRequested_)
     {
         failureReason = "cancelled by user";
         return false;
@@ -886,7 +886,7 @@ bool BackendAgentWorkflow::completeAutoBaseSetup(
         failureReason = "Auto Base result exceeds memory capacity";
         return false;
     }
-    if (workflowCancelRequested_)
+    if (owner_->workflowCancelRequested_)
     {
         failureReason = "cancelled by user";
         return false;
@@ -912,7 +912,7 @@ bool BackendAgentWorkflow::completeAutoBaseSetup(
                                  provinceCode, provinceName, failureReason);
 }
 
-void BackendAgentWorkflow::appendAutoBaseReport(JsonDocument &report, JsonObject payload,
+void BackendAgentAutoBase::appendAutoBaseReport(JsonDocument &report, JsonObject payload,
                                         const ProjectedPosition &result, double rawLatitude,
                                         double rawLongitude, double rawAltitude,
                                         const String &sourceMountpoint) const
@@ -932,7 +932,7 @@ void BackendAgentWorkflow::appendAutoBaseReport(JsonDocument &report, JsonObject
     report["calculated_coord"]["alt"] = numberText(result.altitude);
     const auto receiverCoordinate = [&](double value, bool altitude)
     {
-        if (sensorType_ == "Ublox")
+        if (owner_->sensorType_ == "Ublox")
         {
             const double coordinateScale = altitude ? 100.0 : 10000000.0;
             const auto units = UbloxCommands::fixedCoordinateUnits(value, coordinateScale);
@@ -960,7 +960,7 @@ void BackendAgentWorkflow::appendAutoBaseReport(JsonDocument &report, JsonObject
         report["source"]["requested_mountpoint"] = payload["mountpoint"];
 }
 
-bool BackendAgentWorkflow::applyAutoBasePosition(JsonDocument &report, const ProjectedPosition &result,
+bool BackendAgentAutoBase::applyAutoBasePosition(JsonDocument &report, const ProjectedPosition &result,
                                          size_t sampleCount, const char *projectionSource,
                                          const String &provinceCode, const String &provinceName,
                                          String &failureReason)
@@ -985,7 +985,7 @@ bool BackendAgentWorkflow::applyAutoBasePosition(JsonDocument &report, const Pro
     owner_->setWorkflowProgress("set_base", 4, 4, baseProgressJson);
 
     DynamicJsonDocument baseConfig(CONFIG_DOCUMENT_SIZE);
-    if (deserializeJson(baseConfig, baseConfig_) != DeserializationError::Ok || !baseConfig.is<JsonObject>())
+    if (deserializeJson(baseConfig, owner_->baseConfig_) != DeserializationError::Ok || !baseConfig.is<JsonObject>())
     {
         failureReason = "cannot read previous Base configuration";
         return false;
@@ -1064,18 +1064,18 @@ bool BackendAgentWorkflow::applyAutoBasePosition(JsonDocument &report, const Pro
 
     baseConfig["conversion_report"]["receiver_write_completed"] = true;
     baseConfig["conversion_report"]["auto_applied"] = true;
-    const String previousConfig = baseConfig_;
-    baseConfig_.clear();
-    serializeJson(baseConfig, baseConfig_);
+    const String previousConfig = owner_->baseConfig_;
+    owner_->baseConfig_.clear();
+    serializeJson(baseConfig, owner_->baseConfig_);
     if (!owner_->saveStatePreferences())
     {
-        baseConfig_ = previousConfig;
+        owner_->baseConfig_ = previousConfig;
         failureReason = "could not save automatically applied Fixed LLA";
         return false;
     }
     if (const auto transportRestored = owner_->restartConfiguredNtrip(); !transportRestored)
     {
-        baseConfig_ = previousConfig;
+        owner_->baseConfig_ = previousConfig;
         failureReason = owner_->saveStatePreferences()
             ? "could not restore configured NTRIP after applying Fixed LLA"
             : "could not save previous Base configuration after NTRIP restore failed";
@@ -1089,7 +1089,7 @@ bool BackendAgentWorkflow::applyAutoBasePosition(JsonDocument &report, const Pro
     return true;
 }
 
-bool BackendAgentWorkflow::transformAutoBasePosition(JsonObject payload, Vn2000Datum &datum,
+bool BackendAgentAutoBase::transformAutoBasePosition(JsonObject payload, Vn2000Datum &datum,
                                               JsonDocument &location, ProjectedPosition &result,
                                               double &projectedHeight, const char *&projectionSource,
                                               String &failureReason)
@@ -1191,7 +1191,7 @@ namespace
     }
 } // namespace
 
-void BackendAgentWorkflow::finishAutoBaseWorkflow(JsonDocument &previousBase, bool hasSavedPrevious,
+void BackendAgentAutoBase::finishAutoBaseWorkflow(JsonDocument &previousBase, bool hasSavedPrevious,
                                           const String &selectedMountpoint, bool success,
                                           bool cancelled, const String &reason)
 {
@@ -1201,20 +1201,20 @@ void BackendAgentWorkflow::finishAutoBaseWorkflow(JsonDocument &previousBase, bo
     bool cleanupSucceeded = baseRestored && transportRestored;
     if (cleanupSucceeded && hasSavedPrevious)
     {
-        const String pendingConfig = baseConfig_;
-        baseConfig_.clear();
-        serializeJson(previousBase, baseConfig_);
+        const String pendingConfig = owner_->baseConfig_;
+        owner_->baseConfig_.clear();
+        serializeJson(previousBase, owner_->baseConfig_);
         if (owner_->saveStatePreferences())
             owner_->publishConfigState("base_config_state");
         else
         {
-            baseConfig_ = pendingConfig;
+            owner_->baseConfig_ = pendingConfig;
             cleanupSucceeded = false;
         }
     }
     if (cancelled && cleanupSucceeded && missingAutoNearestPosition(previousBase.as<JsonObjectConst>()))
     {
-        baseStartupState_ = "awaiting_configuration";
+        owner_->baseStartupState_ = "awaiting_configuration";
         owner_->markStatusDirty();
     }
     owner_->setAgentState(owner_->normalAgentState());
@@ -1234,7 +1234,7 @@ void BackendAgentWorkflow::finishAutoBaseWorkflow(JsonDocument &previousBase, bo
     owner_->saveStatePreferences();
 }
 
-bool BackendAgentWorkflow::startSurveyInFallback(JsonObject payload, JsonDocument &previousBase,
+bool BackendAgentAutoBase::startSurveyInFallback(JsonObject payload, JsonDocument &previousBase,
                                          const String &startedBootId, const String &startedRequestId,
                                          String &failureReason)
 {
@@ -1267,12 +1267,12 @@ bool BackendAgentWorkflow::startSurveyInFallback(JsonObject payload, JsonDocumen
         failureReason = "cannot start Survey-In fallback";
         return false;
     }
-    const String oldConfig = baseConfig_;
-    baseConfig_.clear();
-    serializeJson(survey, baseConfig_);
+    const String oldConfig = owner_->baseConfig_;
+    owner_->baseConfig_.clear();
+    serializeJson(survey, owner_->baseConfig_);
     if (!owner_->saveStatePreferences())
     {
-        baseConfig_ = oldConfig;
+        owner_->baseConfig_ = oldConfig;
         failureReason = "cannot save Survey-In fallback";
         return false;
     }
@@ -1288,15 +1288,15 @@ bool BackendAgentWorkflow::startSurveyInFallback(JsonObject payload, JsonDocumen
     owner_->saveStatePreferences();
     owner_->publishConfigState("base_config_state");
     Serial.printf("[AUTO BASE][SURVEY-IN] Started; target=%lu seconds; RTCM SOURCE restored.\n",
-                  static_cast<unsigned long>(surveyInTargetSeconds_));
+                  static_cast<unsigned long>(owner_->surveyInTargetSeconds_));
     return true;
 }
 
-bool BackendAgentWorkflow::waitForAutoNearestPosition(uint32_t timeoutSeconds) const
+bool BackendAgentAutoBase::waitForAutoNearestPosition(uint32_t timeoutSeconds) const
 {
     const uint32_t started = millis();
     bool hasPosition = false;
-    while (!workflowCancelRequested_ && millis() - started < timeoutSeconds * 1000UL)
+    while (!owner_->workflowCancelRequested_ && millis() - started < timeoutSeconds * 1000UL)
     {
         if (const auto position = getGnssTelemetrySnapshot();
             position.lastGgaMs != 0 && millis() - position.lastGgaMs < 3000UL
@@ -1309,10 +1309,10 @@ bool BackendAgentWorkflow::waitForAutoNearestPosition(uint32_t timeoutSeconds) c
         }
         vTaskDelay(pdMS_TO_TICKS(100));
     }
-    return hasPosition && !workflowCancelRequested_;
+    return hasPosition && !owner_->workflowCancelRequested_;
 }
 
-bool BackendAgentWorkflow::prepareAutoBaseSnapshot(JsonDocument &previousBase) const
+bool BackendAgentAutoBase::prepareAutoBaseSnapshot(JsonDocument &previousBase) const
 {
     const JsonObjectConst savedPrevious = previousBase["auto_base_previous_config"].as<JsonObjectConst>();
     const bool hasSavedPrevious = !savedPrevious.isNull();
@@ -1323,14 +1323,14 @@ bool BackendAgentWorkflow::prepareAutoBaseSnapshot(JsonDocument &previousBase) c
         previousBase.set(snapshot.as<JsonObjectConst>());
     }
     // Startup may use a different duration from the saved UI preference.
-    if (previousBase.size() == 0 && surveyInTargetSeconds_ > 0)
+    if (previousBase.size() == 0 && owner_->surveyInTargetSeconds_ > 0)
         previousBase["base_setup_method"] = "SURVEY_IN";
-    if (previousBase["base_setup_method"] == "SURVEY_IN" && surveyInTargetSeconds_ > 0)
-        previousBase["survey_in_duration"] = surveyInTargetSeconds_;
+    if (previousBase["base_setup_method"] == "SURVEY_IN" && owner_->surveyInTargetSeconds_ > 0)
+        previousBase["survey_in_duration"] = owner_->surveyInTargetSeconds_;
     return hasSavedPrevious;
 }
 
-bool BackendAgentWorkflow::restoreAutoBaseAfterReview(JsonDocument &previousBase)
+bool BackendAgentAutoBase::restoreAutoBaseAfterReview(JsonDocument &previousBase)
 {
     if (const bool stopped = owner_->stopNtripRoverLocked();
         !stopped || !owner_->restoreWorkflowBase(previousBase.as<JsonObjectConst>()) || !owner_->restartConfiguredNtrip())
@@ -1339,7 +1339,7 @@ bool BackendAgentWorkflow::restoreAutoBaseAfterReview(JsonDocument &previousBase
     return true;
 }
 
-bool BackendAgentWorkflow::runAutoBaseWorkflow(JsonObject payload)
+bool BackendAgentAutoBase::runAutoBaseWorkflow(JsonObject payload)
 {
     AutoBaseConfig config;
     if (!owner_->prepareAutoBaseConfig(payload, config))
@@ -1353,7 +1353,7 @@ bool BackendAgentWorkflow::runAutoBaseWorkflow(JsonObject payload)
     const bool autoNearest = payload["source_mode"] == "nearest";
     String selectedMountpoint;
     DynamicJsonDocument previousBase(CONFIG_DOCUMENT_SIZE);
-    deserializeJson(previousBase, baseConfig_);
+    deserializeJson(previousBase, owner_->baseConfig_);
     const String startedBootId = previousBase["auto_base_started_boot_id"] | String();
     const String startedRequestId = previousBase["auto_base_started_request_id"] | String();
     const bool hasSavedPrevious = owner_->prepareAutoBaseSnapshot(previousBase);
@@ -1389,7 +1389,7 @@ bool BackendAgentWorkflow::runAutoBaseWorkflow(JsonObject payload)
         owner_->setWorkflowProgress("wait_gga", 1, 4);
         if (!owner_->waitForAutoNearestPosition(config.timeoutSeconds))
         {
-            finish(false, workflowCancelRequested_, "no valid GGA position for AutoNearest");
+            finish(false, owner_->workflowCancelRequested_, "no valid GGA position for AutoNearest");
             return false;
         }
     }
@@ -1402,9 +1402,9 @@ bool BackendAgentWorkflow::runAutoBaseWorkflow(JsonObject payload)
                             autoNearest ? &selectedMountpoint : nullptr))
     {
         Serial.printf("[AUTO BASE][CASTER][FAILED] %s\n", failureReason.c_str());
-        if (canFallbackNoNearbyStation(autoNearest, failureReason, workflowCancelRequested_))
+        if (canFallbackNoNearbyStation(autoNearest, failureReason, owner_->workflowCancelRequested_))
             return fallbackToSurvey(false, failureReason);
-        finish(false, workflowCancelRequested_, failureReason);
+        finish(false, owner_->workflowCancelRequested_, failureReason);
         return false;
     }
     const String sourceMountpoint = autoNearest ? selectedMountpoint : config.mountpoint;
@@ -1415,7 +1415,7 @@ bool BackendAgentWorkflow::runAutoBaseWorkflow(JsonObject payload)
     if (const uint32_t waitFixTimeout = autoBaseWaitFixTimeout(payload, autoNearest, config.timeoutSeconds);
         !owner_->waitForAutoBaseFix(waitFixTimeout, config.fixedStreakRequired, cancelled, failureReason, sourceMountpoint))
     {
-        if (canFallbackAutoNearestTimeout(payload, autoNearest, failureReason, cancelled, workflowCancelRequested_))
+        if (canFallbackAutoNearestTimeout(payload, autoNearest, failureReason, cancelled, owner_->workflowCancelRequested_))
             return fallbackToSurvey(true, failureReason);
         finish(false, cancelled, failureReason);
         return false;
@@ -1438,7 +1438,7 @@ bool BackendAgentWorkflow::runAutoBaseWorkflow(JsonObject payload)
     if (!owner_->completeAutoBaseSetup(payload, latitudes, longitudes, altitudes,
                                resultJson, failureReason, sourceMountpoint))
     {
-        finish(false, workflowCancelRequested_, failureReason);
+        finish(false, owner_->workflowCancelRequested_, failureReason);
         return false;
     }
     const bool autoApply = payload["auto_apply"] | false;
@@ -1453,11 +1453,11 @@ bool BackendAgentWorkflow::runAutoBaseWorkflow(JsonObject payload)
     return true;
 }
 
-bool BackendAgentWorkflow::prepareReferenceCheckConfig(JsonObject payload, ReferenceCheckConfig &config)
+bool BackendAgentReferenceCheck::prepareReferenceCheckConfig(JsonObject payload, ReferenceCheckConfig &config)
 {
     config.reference = payload["reference_coords"].as<JsonObject>();
     DynamicJsonDocument storedBase(CONFIG_DOCUMENT_SIZE);
-    const auto baseParsed = deserializeJson(storedBase, baseConfig_) == DeserializationError::Ok && storedBase.is<JsonObject>();
+    const auto baseParsed = deserializeJson(storedBase, owner_->baseConfig_) == DeserializationError::Ok && storedBase.is<JsonObject>();
     JsonObject storedBaseObject = storedBase.as<JsonObject>();
     JsonObject storedCoordinates = storedBaseObject["coords"].as<JsonObject>();
     if (storedCoordinates.isNull())
@@ -1484,22 +1484,22 @@ bool BackendAgentWorkflow::prepareReferenceCheckConfig(JsonObject payload, Refer
     const bool savedSurvey = storedBaseObject["base_setup_method"] == "SURVEY_IN";
     const double savedDuration = storedBaseObject["survey_in_duration"].isNull()
         ? 120 : coordinateNumber(storedBaseObject["survey_in_duration"]);
-    const double surveyDuration = surveyInTargetSeconds_ > 0 ? surveyInTargetSeconds_ : savedDuration;
-    const double maxSurveyDuration = sensorType_ == "Unicorecomm" ? 3600 : 604800;
+    const double surveyDuration = owner_->surveyInTargetSeconds_ > 0 ? owner_->surveyInTargetSeconds_ : savedDuration;
+    const double maxSurveyDuration = owner_->sensorType_ == "Unicorecomm" ? 3600 : 604800;
     const bool validSavedSurvey = savedSurvey && std::isfinite(surveyDuration) && surveyDuration >= 1
         && surveyDuration <= maxSurveyDuration && std::floor(surveyDuration) == surveyDuration;
     const String altitudeReference = storedBaseObject["altitude_reference"] | "LEGACY";
     const bool validSavedPosition = std::isfinite(config.restoreLatitude) && std::isfinite(config.restoreLongitude)
         && std::isfinite(config.restoreAltitude) && std::abs(config.restoreLatitude) <= 90.0
         && std::abs(config.restoreLongitude) <= 180.0 && config.restoreAltitude >= -12000.0 && config.restoreAltitude <= 100000.0
-        && (sensorType_ != "Unicorecomm" || altitudeReference == "ELLIPSOID" || altitudeReference == "LEGACY");
+        && (owner_->sensorType_ != "Unicorecomm" || altitudeReference == "ELLIPSOID" || altitudeReference == "LEGACY");
     return baseParsed && !config.reference.isNull() && std::isfinite(config.referenceLatitude) && std::isfinite(config.referenceLongitude)
         && std::isfinite(config.referenceAltitude) && std::abs(config.referenceLatitude) <= 90.0 && std::abs(config.referenceLongitude) <= 180.0
         && (validSavedSurvey || (!savedSurvey && validSavedPosition))
         && !config.host.isEmpty() && !config.username.isEmpty() && !config.password.isEmpty() && !config.mountpoint.isEmpty() && config.port != 0;
 }
 
-bool BackendAgentWorkflow::startReferenceRover(const String &host, const uint16_t port,
+bool BackendAgentReferenceCheck::startReferenceRover(const String &host, const uint16_t port,
                                               const String &username, const String &password,
                                               const String &mountpoint, String &error) const
 {
@@ -1517,13 +1517,13 @@ bool BackendAgentWorkflow::startReferenceRover(const String &host, const uint16_
     return started;
 }
 
-bool BackendAgentWorkflow::waitForReferenceFix(const uint32_t timeoutSeconds, String &failureReason)
+bool BackendAgentReferenceCheck::waitForReferenceFix(const uint32_t timeoutSeconds, String &failureReason)
 {
     const uint32_t waitStartedMs = millis();
     uint32_t nextSecondMs = waitStartedMs;
     while (millis() - waitStartedMs < timeoutSeconds * 1000UL)
     {
-        if (workflowCancelRequested_)
+        if (owner_->workflowCancelRequested_)
         {
             failureReason = "cancelled by user";
             return false;
@@ -1553,7 +1553,7 @@ bool BackendAgentWorkflow::waitForReferenceFix(const uint32_t timeoutSeconds, St
     return false;
 }
 
-bool BackendAgentWorkflow::collectReferenceSamples(const uint16_t requestedSamples,
+bool BackendAgentReferenceCheck::collectReferenceSamples(const uint16_t requestedSamples,
                                            std::vector<double> &latitudes,
                                            std::vector<double> &longitudes,
                                            std::vector<double> &altitudes,
@@ -1568,7 +1568,7 @@ bool BackendAgentWorkflow::collectReferenceSamples(const uint16_t requestedSampl
     const uint32_t averagingSeconds = requestedSamples > 60U ? requestedSamples : 60U;
     while (millis() - averageStartedMs < averagingSeconds * 1000UL && latitudes.size() < requestedSamples)
     {
-        if (workflowCancelRequested_)
+        if (owner_->workflowCancelRequested_)
         {
             failureReason = "cancelled by user";
             return false;
@@ -1608,7 +1608,7 @@ bool BackendAgentWorkflow::collectReferenceSamples(const uint16_t requestedSampl
     return true;
 }
 
-String BackendAgentWorkflow::buildReferenceCheckResult(JsonObject reference, const double measuredLatitude,
+String BackendAgentReferenceCheck::buildReferenceCheckResult(JsonObject reference, const double measuredLatitude,
                                                const double measuredLongitude,
                                                const double measuredAltitude,
                                                const size_t sampleCount) const
@@ -1630,7 +1630,7 @@ String BackendAgentWorkflow::buildReferenceCheckResult(JsonObject reference, con
     return resultJson;
 }
 
-bool BackendAgentWorkflow::runReferenceCheckWorkflow(JsonObject payload)
+bool BackendAgentReferenceCheck::runReferenceCheckWorkflow(JsonObject payload)
 {
     ReferenceCheckConfig config;
     if (!owner_->prepareReferenceCheckConfig(payload, config))
@@ -1642,11 +1642,11 @@ bool BackendAgentWorkflow::runReferenceCheckWorkflow(JsonObject payload)
     }
 
     DynamicJsonDocument storedBase(CONFIG_DOCUMENT_SIZE);
-    deserializeJson(storedBase, baseConfig_);
-    if (storedBase.size() == 0 && surveyInTargetSeconds_ > 0)
+    deserializeJson(storedBase, owner_->baseConfig_);
+    if (storedBase.size() == 0 && owner_->surveyInTargetSeconds_ > 0)
         storedBase["base_setup_method"] = "SURVEY_IN";
-    if (storedBase["base_setup_method"] == "SURVEY_IN" && surveyInTargetSeconds_ > 0)
-        storedBase["survey_in_duration"] = surveyInTargetSeconds_;
+    if (storedBase["base_setup_method"] == "SURVEY_IN" && owner_->surveyInTargetSeconds_ > 0)
+        storedBase["survey_in_duration"] = owner_->surveyInTargetSeconds_;
 
     auto cleanup = [&]()
     {

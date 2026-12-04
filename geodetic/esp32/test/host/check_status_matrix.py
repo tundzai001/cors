@@ -67,11 +67,22 @@ String readPreference(const char *, const String &fallback) { return fallback; }
 }
 '''
 checks = r'''
-BackendAgent::BackendAgent() { setOwner(this); }
+BackendAgent::BackendAgent() {
+    BackendAgentCore::setOwner(this);
+    BackendAgentTransport::setOwner(this);
+    BackendAgentCommands::setOwner(this);
+    BackendAgentGnss::setOwner(this);
+    BackendAgentStartup::setOwner(this);
+    BackendAgentStatus::setOwner(this);
+    BackendAgentStorage::setOwner(this);
+    BackendAgentWorkflowRuntime::setOwner(this);
+    BackendAgentAutoBase::setOwner(this);
+    BackendAgentReferenceCheck::setOwner(this);
+}
 BackendAgent::~BackendAgent() = default;
 bool BackendAgent::mqttConnected() const { return true; }
 bool BackendAgent::websocketConnected() const { return false; }
-bool BackendAgentControl::saveStatePreferences() const { ++saves; return true; }
+bool BackendAgentStorage::saveStatePreferences() const { ++saves; return true; }
 int main() {
     for (const char *state : {"online", "configuring", "rebooting", "rebooting_for_reset", "auto_setup_base", "reference_check_queued"})
         for (unsigned flags = 0; flags < 8; ++flags)

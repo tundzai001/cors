@@ -140,7 +140,16 @@ void initializeBackendGsmClient()
 
 BackendAgent::BackendAgent()
 {
-    setOwner(this);
+    BackendAgentCore::setOwner(this);
+    BackendAgentTransport::setOwner(this);
+    BackendAgentCommands::setOwner(this);
+    BackendAgentGnss::setOwner(this);
+    BackendAgentStartup::setOwner(this);
+    BackendAgentStatus::setOwner(this);
+    BackendAgentStorage::setOwner(this);
+    BackendAgentWorkflowRuntime::setOwner(this);
+    BackendAgentAutoBase::setOwner(this);
+    BackendAgentReferenceCheck::setOwner(this);
 }
 BackendAgent::~BackendAgent() = default;
 
@@ -195,14 +204,14 @@ void BackendAgent::setDetectedChipIfUnknown(const String &chipType)
     }
 }
 
-void BackendAgentControl::saveDetectedChip(const char *chipType)
+void BackendAgentCore::saveDetectedChip(const char *chipType)
 {
-    sensorType_ = chipType;
+    owner_->sensorType_ = chipType;
     owner_->saveStatePreferences();
     owner_->markStatusDirty();
 }
 
-bool BackendAgentControl::probeUnicore(Stream &stream, String &identityLine) const
+bool BackendAgentCore::probeUnicore(Stream &stream, String &identityLine) const
 {
     stream.print("VERSIONA\r\n");
     UnicoreIdentification identity;
@@ -222,7 +231,7 @@ bool BackendAgentControl::probeUnicore(Stream &stream, String &identityLine) con
     return false;
 }
 
-bool BackendAgentControl::probeUblox(Stream &stream) const
+bool BackendAgentCore::probeUblox(Stream &stream) const
 {
     while (stream.available())
         stream.read();
@@ -246,7 +255,7 @@ bool BackendAgentControl::probeUblox(Stream &stream) const
     return false;
 }
 
-bool BackendAgentControl::probePassiveUblox(Stream &stream) const
+bool BackendAgentCore::probePassiveUblox(Stream &stream) const
 {
     const uint32_t startMs = millis();
     String passiveStr;
@@ -308,35 +317,40 @@ void BackendAgent::setAgentState(const String &state)
     markStatusDirty();
 }
 
-String BackendAgentControl::normalAgentState() const
+String BackendAgentTransport::normalAgentState() const
 {
-    if (stationLock_.all)
+    if (owner_->stationLock_.all)
         return "locked";
-    if (!licenseValid_)
+    if (!owner_->licenseValid_)
         return "awaiting_license";
-    return provisioned_ ? "online" : "unprovisioned";
+    return owner_->provisioned_ ? "online" : "unprovisioned";
+}
+
+void BackendAgentTransport::markStatusDirty()
+{
+    owner_->statusDirty_ = true;
 }
 
 String BackendAgent::serviceConfigJson() const { return serviceConfig_; }
 
-String BackendAgentControl::statusTopic() const
+String BackendAgentTransport::statusTopic() const
 {
-    return String("pi/devices/") + serialNumber_ + "/status";
+    return String("pi/devices/") + owner_->serialNumber_ + "/status";
 }
 
-String BackendAgentControl::rawDataTopic() const
+String BackendAgentTransport::rawDataTopic() const
 {
-    return String("pi/devices/") + serialNumber_ + "/raw_data";
+    return String("pi/devices/") + owner_->serialNumber_ + "/raw_data";
 }
 
-String BackendAgentControl::commandTopic() const
+String BackendAgentTransport::commandTopic() const
 {
-    return String("pi/devices/") + serialNumber_ + "/command";
+    return String("pi/devices/") + owner_->serialNumber_ + "/command";
 }
 
-String BackendAgentControl::controlAckTopic() const
+String BackendAgentTransport::controlAckTopic() const
 {
-    return String("pi/devices/") + serialNumber_ + "/control_ack";
+    return String("pi/devices/") + owner_->serialNumber_ + "/control_ack";
 }
 
 bool BackendAgent::effectiveStreamActive(const JsonObjectConst &service,
@@ -469,10 +483,10 @@ void BackendAgent::enqueueRtcm(const uint8_t *data, size_t length) const
 #endif
 }
 
-void BackendAgentControl::drainDataQueues()
+void BackendAgentTransport::drainDataQueues()
 {
     NmeaPacket nmea;
-    while (nmeaQueue_ && xQueueReceive(nmeaQueue_, &nmea, 0) == pdTRUE)
+    while (owner_->nmeaQueue_ && xQueueReceive(owner_->nmeaQueue_, &nmea, 0) == pdTRUE)
     {
         auto delivered = false;
         if (owner_->mqttConnected())
@@ -486,112 +500,112 @@ void BackendAgentControl::drainDataQueues()
             message["payload"] = reinterpret_cast<const char *>(nmea.data.data());
             String serialized;
             serializeJson(message, serialized);
-            delivered = websocket_->sendText(serialized);
+            delivered = owner_->websocket_->sendText(serialized);
         }
         if (!delivered)
         {
             // Preserve telemetry across a short transport outage; the queue
             // has a bounded size and enqueueNmea() drops the oldest item when
             // it is full.
-            xQueueSendToFront(nmeaQueue_, &nmea, 0);
+            xQueueSendToFront(owner_->nmeaQueue_, &nmea, 0);
             break;
         }
     }
 
 #if BACKEND_PUBLISH_RAW_RTCM
     DataPacket rtcm;
-    while (rtcmQueue_ && xQueueReceive(rtcmQueue_, &rtcm, 0) == pdTRUE)
+    while (owner_->rtcmQueue_ && xQueueReceive(owner_->rtcmQueue_, &rtcm, 0) == pdTRUE)
     {
         if (!owner_->mqttConnected() || !mqttClient().publish(owner_->rawDataTopic().c_str(), rtcm.data.data(), rtcm.length))
         {
-            xQueueSendToFront(rtcmQueue_, &rtcm, 0);
+            xQueueSendToFront(owner_->rtcmQueue_, &rtcm, 0);
             break;
         }
     }
 #endif
 }
 
-void BackendAgentControl::setupWebsocket() const
+void BackendAgentTransport::setupWebsocket() const
 {
 #if BACKEND_WEBSOCKET_ENABLED
-    if (!websocket_)
+    if (!owner_->websocket_)
         return;
     const auto host = readPreference("BACKEND_HOST", BACKEND_HOST);
     appPrefs().begin("myPrefs", true);
     const uint16_t port = appPrefs().getUShort("BACKEND_PORT", BACKEND_WEBSOCKET_PORT);
     appPrefs().end();
-    const auto path = String("/ws/pi/") + serialNumber_ + (licenseToken_.isEmpty() ? String() : String("?token=") + urlEncode(licenseToken_));
+    const auto path = String("/ws/pi/") + owner_->serialNumber_ + (owner_->licenseToken_.isEmpty() ? String() : String("?token=") + urlEncode(owner_->licenseToken_));
     if (isWifiConnection())
     {
-        websocket_->begin(host, port, path, backendWebsocketWifiClient());
+        owner_->websocket_->begin(host, port, path, backendWebsocketWifiClient());
     }
     else
     {
-        websocket_->begin(host, port, path, backendWebsocketGsmClient());
+        owner_->websocket_->begin(host, port, path, backendWebsocketGsmClient());
     }
 #endif
 }
 
-void BackendAgentControl::refreshWebsocket()
+void BackendAgentTransport::refreshWebsocket()
 {
-    if (!websocket_)
+    if (!owner_->websocket_)
         return;
-    websocket_->disconnect(false);
+    owner_->websocket_->disconnect(false);
     owner_->setupWebsocket();
 }
 
-void BackendAgentControl::loopWebsocket() const
+void BackendAgentTransport::loopWebsocket() const
 {
 #if BACKEND_WEBSOCKET_ENABLED
-    if (websocket_)
-        websocket_->loop();
+    if (owner_->websocket_)
+        owner_->websocket_->loop();
 #endif
 }
 
-void BackendAgentControl::evaluateControlPlaneFailover()
+void BackendAgentTransport::evaluateControlPlaneFailover()
 {
-    if (millis() - lastControlCheckMs_ < 2000UL)
+    if (millis() - owner_->lastControlCheckMs_ < 2000UL)
         return;
-    lastControlCheckMs_ = millis();
-    if (!licenseValid_ || !provisioned_)
+    owner_->lastControlCheckMs_ = millis();
+    if (!owner_->licenseValid_ || !owner_->provisioned_)
     {
-        controlPlaneFailOpen_ = false;
-        recoveryStartedMs_ = 0;
+        owner_->controlPlaneFailOpen_ = false;
+        owner_->recoveryStartedMs_ = 0;
         return;
     }
-    if (statusSequence_ <= 0 || owner_->workflowActive())
+    if (owner_->statusSequence_ <= 0 || owner_->workflowActive())
         return;
 
     const uint32_t now = millis();
-    const auto mqttStale = lastMqttAckMs_ == 0
-                               ? now - controlPlaneArmedMs_ >= BACKEND_CONTROL_STALE_MS
-                               : now - lastMqttAckMs_ >= BACKEND_CONTROL_STALE_MS;
-    const auto websocketStale = lastWebsocketAckMs_ == 0
-                                    ? now - controlPlaneArmedMs_ >= BACKEND_CONTROL_STALE_MS
-                                    : now - lastWebsocketAckMs_ >= BACKEND_CONTROL_STALE_MS;
+    const auto mqttStale = owner_->lastMqttAckMs_ == 0
+                               ? now - owner_->controlPlaneArmedMs_ >= BACKEND_CONTROL_STALE_MS
+                               : now - owner_->lastMqttAckMs_ >= BACKEND_CONTROL_STALE_MS;
+    const auto websocketStale = owner_->lastWebsocketAckMs_ == 0
+                                    ? now - owner_->controlPlaneArmedMs_ >= BACKEND_CONTROL_STALE_MS
+                                    : now - owner_->lastWebsocketAckMs_ >= BACKEND_CONTROL_STALE_MS;
 
-    if (!controlPlaneFailOpen_ && mqttStale && websocketStale)
+    if (!owner_->controlPlaneFailOpen_ && mqttStale && websocketStale)
     {
-        controlPlaneFailOpen_ = true;
-        failOpenEntrySequence_ = statusSequence_;
-        recoveryStartedMs_ = 0;
+        owner_->controlPlaneFailOpen_ = true;
+        owner_->failOpenEntrySequence_ = owner_->statusSequence_;
+        owner_->recoveryStartedMs_ = 0;
         Serial.println("[BACKEND][FAIL-SAFE] MQTT va WebSocket ACK deu stale; mo stream RTCM.");
         setupNTRIP();
         connectNTRIP();
         return;
     }
 
-    if (controlPlaneFailOpen_)
+    if (owner_->controlPlaneFailOpen_)
     {
-        const auto freshAck = (lastMqttAckSequence_ > failOpenEntrySequence_) || (lastWebsocketAckSequence_ > failOpenEntrySequence_);
+        const auto freshAck = (owner_->lastMqttAckSequence_ > owner_->failOpenEntrySequence_) || (owner_->lastWebsocketAckSequence_ > owner_->failOpenEntrySequence_);
         if (freshAck && (!mqttStale || !websocketStale))
         {
-            if (recoveryStartedMs_ == 0)
-                recoveryStartedMs_ = now;
-            if (now - recoveryStartedMs_ >= BACKEND_CONTROL_RECOVERY_MS)
+            if (owner_->recoveryStartedMs_ == 0)
+                owner_->recoveryStartedMs_ = now;
+            if (now - owner_->recoveryStartedMs_ >= BACKEND_CONTROL_RECOVERY_MS)
             {
-                controlPlaneFailOpen_ = false;
-                recoveryStartedMs_ = 0;
+                owner_->controlPlaneFailOpen_ = false;
+                owner_->recoveryStartedMs_ = 0;
                 Serial.println("[BACKEND][FAIL-SAFE] Backend ACK da tro lai; phuc hoi stream config.");
                 setupNTRIP();
                 connectNTRIP();
@@ -599,7 +613,7 @@ void BackendAgentControl::evaluateControlPlaneFailover()
         }
         else
         {
-            recoveryStartedMs_ = 0;
+            owner_->recoveryStartedMs_ = 0;
         }
     }
 }
@@ -622,17 +636,17 @@ void BackendAgent::loop()
     publishStatus(false);
 }
 
-void BackendAgentControl::retryUnknownChipProbe()
+void BackendAgentTransport::retryUnknownChipProbe()
 {
     // Retry an unidentified receiver every 8 seconds while no base workflow is running.
-    if (sensorType_ != "UNKNOWN" && !sensorType_.isEmpty())
+    if (owner_->sensorType_ != "UNKNOWN" && !owner_->sensorType_.isEmpty())
         return;
 
     const uint32_t now = millis();
-    if (now - lastChipProbeMs_ < 8000UL || owner_->workflowActive())
+    if (now - owner_->lastChipProbeMs_ < 8000UL || owner_->workflowActive())
         return;
 
-    lastChipProbeMs_ = now;
+    owner_->lastChipProbeMs_ = now;
     if (!rtcmBufferMutex() || xSemaphoreTake(rtcmBufferMutex(), pdMS_TO_TICKS(MUTEX_TIMEOUT_MS)) != pdTRUE)
     {
         return;
@@ -649,7 +663,7 @@ void BackendAgentControl::retryUnknownChipProbe()
     xSemaphoreGive(rtcmBufferMutex());
 }
 
-void BackendAgentControl::handleControlAck(const String &source, const String &message, bool retained)
+void BackendAgentTransport::handleControlAck(const String &source, const String &message, bool retained)
 {
     if (retained)
         return;
@@ -658,36 +672,36 @@ void BackendAgentControl::handleControlAck(const String &source, const String &m
         return;
     if (doc["type"] != "control_plane_ack")
         return;
-    if (doc["status_boot_id"].as<String>() != statusBootId_)
+    if (doc["status_boot_id"].as<String>() != owner_->statusBootId_)
         return;
-    if (doc["serial"].as<String>() != serialNumber_)
+    if (doc["serial"].as<String>() != owner_->serialNumber_)
         return;
     const int32_t sequence = doc["status_sequence"] | -1;
     if (sequence < 0)
         return;
     if (const JsonObjectConst location = doc["auto_base_location"].as<JsonObjectConst>();
-        autoBaseLocationQueue_
+        owner_->autoBaseLocationQueue_
         && owner_->workflowActive() && !location.isNull()
         && measureJson(location) < AutoBaseLocationReply::capacity)
     {
         AutoBaseLocationReply reply{};
         serializeJson(location, reply.json.data(), reply.json.size());
-        xQueueOverwrite(autoBaseLocationQueue_, &reply);
+        xQueueOverwrite(owner_->autoBaseLocationQueue_, &reply);
     }
     if (source == "mqtt")
     {
-        if (sequence > lastMqttAckSequence_)
+        if (sequence > owner_->lastMqttAckSequence_)
         {
-            lastMqttAckSequence_ = sequence;
-            lastMqttAckMs_ = millis();
+            owner_->lastMqttAckSequence_ = sequence;
+            owner_->lastMqttAckMs_ = millis();
         }
     }
     else
     {
-        if (sequence > lastWebsocketAckSequence_)
+        if (sequence > owner_->lastWebsocketAckSequence_)
         {
-            lastWebsocketAckSequence_ = sequence;
-            lastWebsocketAckMs_ = millis();
+            owner_->lastWebsocketAckSequence_ = sequence;
+            owner_->lastWebsocketAckMs_ = millis();
         }
     }
 }
@@ -713,7 +727,7 @@ void BackendAgent::onMqttMessage(const char *topic, const uint8_t *payload, size
     }
 }
 
-void BackendAgentControl::handleWebsocketText(const String &message)
+void BackendAgentTransport::handleWebsocketText(const String &message)
 {
     DynamicJsonDocument envelope(4096);
     if (deserializeJson(envelope, message) != DeserializationError::Ok)

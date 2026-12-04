@@ -9,9 +9,9 @@ _compiled = {}
 
 
 def _normalize_backend_source(source):
-    for facet in ("BackendAgentControl", "BackendAgentWorkflow"):
+    for facet in ('BackendAgentCore', 'BackendAgentTransport', 'BackendAgentCommands', 'BackendAgentGnss', 'BackendAgentStartup', 'BackendAgentStatus', 'BackendAgentStorage', 'BackendAgentWorkflowRuntime', 'BackendAgentAutoBase', 'BackendAgentReferenceCheck',):
         source = source.replace(f"{facet}::", "BackendAgent::")
-    return source.replace("owner_->", "")
+    return source.replace("owner_->", "").replace("        owner_,", "        this,")
 
 
 def backend_source(path):
