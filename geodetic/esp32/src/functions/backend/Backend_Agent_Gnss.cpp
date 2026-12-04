@@ -51,13 +51,18 @@ bool readUnicoreExpectations(JsonObjectConst payload, std::array<double, 3> &wan
         }
         selectedPort = requestedPort[3] - '0';
     }
-    // ArduinoJson 6's const iterator lacks traits required by std::any_of on this ESP32 toolchain.
-    for (size_t index = 0; index < expectedLogs.size(); ++index) {
-        const char *name = expectedLogs[index].as<const char *>();
-        if (!name || strnlen(name, 24) == 24 || !UnicoreConfigVerification::validLogName(name, 24)) {
-            error = "Invalid Unicore output name";
-            return false;
-        }
+    // ArduinoJson's const iterator works with for_each, but lacks traits required by any_of here.
+    bool hasInvalidLog = false;
+    std::for_each(expectedLogs.begin(), expectedLogs.end(), [&](JsonVariantConst item) {
+        if (hasInvalidLog)
+            return;
+        const char *name = item.as<const char *>();
+        hasInvalidLog = !name || strnlen(name, 24) == 24
+            || !UnicoreConfigVerification::validLogName(name, 24);
+    });
+    if (hasInvalidLog) {
+        error = "Invalid Unicore output name";
+        return false;
     }
     return true;
 }
