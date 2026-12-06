@@ -22,6 +22,32 @@ def frame1005():
 
 
 class Prefix7DecoderTests(unittest.TestCase):
+    def test_raw_data_keeps_socket_open_without_marking_rtcm_online(self):
+        worker = self.worker()
+        worker.last_data_received_at = 100.0
+        worker.is_connected = True
+        worker.publish_status = Mock()
+        confirmed, keep = worker._process_monitor_data(MagicMock(), b'\xb5\x62\x01\x07', bytearray(), False, 125.0)
+        self.assertFalse(confirmed)
+        self.assertTrue(keep)
+        self.assertEqual(worker.last_data_received_at, 125.0)
+        self.assertEqual(worker._status_from_connection_state(125.0), 'offline')
+        self.assertTrue(worker._handle_monitor_timeout(MagicMock(), 150.0))
+
+    def test_reports_valid_fragmented_ubx_without_treating_it_as_rtcm(self):
+        worker = self.worker()
+        worker.log = Mock()
+        body = bytes((1, 7, 0, 0))
+        a = b = 0
+        for value in body:
+            a = (a + value) & 255
+            b = (b + a) & 255
+        frame = b'\xb5\x62' + body + bytes((a, b))
+        worker._log_monitor_ubx(frame[:3])
+        worker._log_monitor_ubx(frame[3:])
+        worker.log.assert_called_once_with('INFO', 'Nhận UBX NAV-PVT; đây không phải RTCM')
+        self.assertEqual(worker.last_rtcm_received_at, 0)
+
     def test_sleep_control_closes_esp_monitor_but_does_not_control_prefix7(self):
         esp = relay.MonitorWorker({'mountpoint': 'test', 'serial': 'esp_TEST'}, MagicMock())
         sock = MagicMock()

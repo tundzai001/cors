@@ -2335,6 +2335,11 @@ class MonitorWorker(threading.Thread):
         self.last_data_received_at = 0.0
         self.last_rtcm_received_at = 0.0
         self.max_no_data_seconds = 12.0
+        self.max_socket_idle_seconds = 120.0 if self.is_prefix7 else self.max_no_data_seconds
+        self.ubx_buffer = bytearray()
+        self.ubx_types_logged = set()
+        self.last_no_rtcm_log_at = 0.0
+        self.monitor_started_at = 0.0
         self.current_bps = 0
         self.last_gga_send_time = 0.0
         self.gga_send_interval = 5.0
@@ -2606,6 +2611,9 @@ class MonitorWorker(threading.Thread):
     def _process_monitor_data(self, sock, data, rtcm_buffer, rtcm_confirmed, now):
         if not self._send_periodic_monitor_gga(sock, now):
             return rtcm_confirmed, False
+        self.last_data_received_at = now
+        if self.is_prefix7:
+            self._log_monitor_ubx(data)
         rtcm_buffer.extend(data)
         frames = extract_rtcm3_frames(rtcm_buffer)
         first_rtcm = bool(frames) and not rtcm_confirmed
@@ -2616,8 +2624,9 @@ class MonitorWorker(threading.Thread):
                 rtcm_confirmed = True
             self.bytes_received += sum(len(frame) for frame in frames)
             self.last_data_received_at = now
-        if self.is_prefix7 and now - self.last_data_received_at >= self.max_no_data_seconds:
-            return rtcm_confirmed, False
+        elif self.is_prefix7 and now - (self.last_rtcm_received_at or self.monitor_started_at) >= self.max_no_data_seconds and now - self.last_no_rtcm_log_at >= 30:
+            self.log('WARNING', 'Có dữ liệu đầu vào nhưng chưa có khung RTCM hợp lệ')
+            self.last_no_rtcm_log_at = now
         decoder = globals().get("rtcm_signal_decoder")
         if decoder and frames:
             self._update_monitor_satellites(decoder, frames, now)
@@ -2629,15 +2638,46 @@ class MonitorWorker(threading.Thread):
             self.publish_status()
         return rtcm_confirmed, True
 
+    def _log_monitor_ubx(self, data):
+        self.ubx_buffer.extend(data)
+        while len(self.ubx_buffer) >= 6:
+            start = self.ubx_buffer.find(b'\xb5\x62')
+            if start < 0:
+                self.ubx_buffer[:] = self.ubx_buffer[-1:] if self.ubx_buffer[-1:] == b'\xb5' else b''
+                return
+            del self.ubx_buffer[:start]
+            if len(self.ubx_buffer) < 6:
+                return
+            length = int.from_bytes(self.ubx_buffer[4:6], 'little')
+            if length > 4096:
+                del self.ubx_buffer[0]
+                continue
+            end = length + 8
+            if len(self.ubx_buffer) < end:
+                return
+            a = b = 0
+            for value in self.ubx_buffer[2:end-2]:
+                a = (a + value) & 0xff
+                b = (b + a) & 0xff
+            if bytes((a, b)) != self.ubx_buffer[end-2:end]:
+                del self.ubx_buffer[0]
+                continue
+            key = tuple(self.ubx_buffer[2:4])
+            if key not in self.ubx_types_logged:
+                self.ubx_types_logged.add(key)
+                name = {(1, 7): 'NAV-PVT', (1, 20): 'NAV-HPPOSLLH'}.get(key, f'{key[0]:02X}-{key[1]:02X}')
+                self.log('INFO', f'Nhận UBX {name}; đây không phải RTCM')
+            del self.ubx_buffer[:end]
+
     def _handle_monitor_timeout(self, sock, now):
         self.current_bps = 0
         if not self._send_periodic_monitor_gga(sock, now):
             return False
         no_data_for = now - self.last_data_received_at
-        if no_data_for >= self.max_no_data_seconds:
+        if no_data_for >= self.max_socket_idle_seconds:
             self.is_connected = False
             self.publish_status()
-            self.log("WARNING", f"No RTCM data for {no_data_for:.1f}s -> mark OFFLINE and reconnect")
+            self.log("WARNING", f"Không nhận byte nào trong {no_data_for:.1f}s -> kết nối lại")
             return False
         self.is_connected = True
         self.publish_status()
@@ -2696,6 +2736,9 @@ class MonitorWorker(threading.Thread):
     def _run_monitor_session(self):
         sock = None
         self.last_rtcm_received_at = 0.0
+        self.ubx_buffer.clear()
+        self.ubx_types_logged.clear()
+        self.last_no_rtcm_log_at = 0.0
         try:
             sock = self._connect_socket()
             if sock is None:
@@ -2715,6 +2758,7 @@ class MonitorWorker(threading.Thread):
             self.bytes_received = 0
             self.last_stat_update = time.time()
             self.last_data_received_at = time.time()
+            self.monitor_started_at = self.last_data_received_at
             self._read_monitor_stream(sock, pending_data)
             self._wait_monitor_retry("INFO", f"Monitor disconnected, reconnecting in {self.retry_seconds}s...")
         except Exception as error:
