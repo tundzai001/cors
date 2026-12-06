@@ -43,10 +43,19 @@ class Prefix7DecoderTests(unittest.TestCase):
             a = (a + value) & 255
             b = (b + a) & 255
         frame = b'\xb5\x62' + body + bytes((a, b))
-        worker._log_monitor_ubx(frame[:3])
-        worker._log_monitor_ubx(frame[3:])
+        worker.is_connected = True
+        worker._log_monitor_ubx(frame[:3], 100.0)
+        self.assertEqual(worker._status_from_connection_state(100.0), 'offline')
+        worker._log_monitor_ubx(frame[3:], 101.0)
         worker.log.assert_called_once_with('INFO', 'Nhận UBX NAV-PVT; đây không phải RTCM')
         self.assertEqual(worker.last_rtcm_received_at, 0)
+        self.assertEqual(worker._status_from_connection_state(101.0), 'online')
+        self.assertEqual(worker._status_from_connection_state(114.0), 'offline')
+        with patch.object(relay.time, 'time', return_value=101.0):
+            worker.publish_status()
+        status = json.loads(worker.mqtt_client.publish.call_args_list[0].args[1])
+        self.assertEqual(status['status'], 'online')
+        self.assertEqual(status['ntrip_stats']['server1_bps'], 0)
 
     def test_sleep_control_closes_esp_monitor_but_does_not_control_prefix7(self):
         esp = relay.MonitorWorker({'mountpoint': 'test', 'serial': 'esp_TEST'}, MagicMock())
@@ -278,7 +287,7 @@ class Prefix7DecoderTests(unittest.TestCase):
         self.assertFalse(status['service_config']['stream_on_demand'])
         self.assertFalse(status['service_config']['server1_stream_on_demand'])
 
-    def test_online_requires_recent_crc_valid_rtcm_and_disconnect_is_offline(self):
+    def test_rtcm_online_requires_recent_valid_frame_and_disconnect_is_offline(self):
         worker = self.worker()
         worker.is_connected = True
         worker.current_bps = 500

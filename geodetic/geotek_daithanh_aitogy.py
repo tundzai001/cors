@@ -2334,6 +2334,7 @@ class MonitorWorker(threading.Thread):
         self.last_stat_update = time.time()
         self.last_data_received_at = 0.0
         self.last_rtcm_received_at = 0.0
+        self.last_ubx_received_at = 0.0
         self.max_no_data_seconds = 12.0
         self.max_socket_idle_seconds = 120.0 if self.is_prefix7 else self.max_no_data_seconds
         self.ubx_buffer = bytearray()
@@ -2378,7 +2379,8 @@ class MonitorWorker(threading.Thread):
     def _status_from_connection_state(self, now):
         if self.is_prefix7:
             recent_rtcm = self.last_rtcm_received_at > 0 and 0 <= now - self.last_rtcm_received_at < self.max_no_data_seconds
-            return "online" if self.is_connected and recent_rtcm else "offline"
+            recent_ubx = self.last_ubx_received_at > 0 and 0 <= now - self.last_ubx_received_at < self.max_no_data_seconds
+            return "online" if self.is_connected and (recent_rtcm or recent_ubx) else "offline"
         if self.is_connected:
             return "online" if self.current_bps > 0 else "sleep"
         return "offline"
@@ -2613,7 +2615,7 @@ class MonitorWorker(threading.Thread):
             return rtcm_confirmed, False
         self.last_data_received_at = now
         if self.is_prefix7:
-            self._log_monitor_ubx(data)
+            self._log_monitor_ubx(data, now)
         rtcm_buffer.extend(data)
         frames = extract_rtcm3_frames(rtcm_buffer)
         first_rtcm = bool(frames) and not rtcm_confirmed
@@ -2638,7 +2640,7 @@ class MonitorWorker(threading.Thread):
             self.publish_status()
         return rtcm_confirmed, True
 
-    def _log_monitor_ubx(self, data):
+    def _log_monitor_ubx(self, data, now):
         self.ubx_buffer.extend(data)
         while len(self.ubx_buffer) >= 6:
             start = self.ubx_buffer.find(b'\xb5\x62')
@@ -2663,6 +2665,7 @@ class MonitorWorker(threading.Thread):
                 del self.ubx_buffer[0]
                 continue
             key = tuple(self.ubx_buffer[2:4])
+            self.last_ubx_received_at = now
             if key not in self.ubx_types_logged:
                 self.ubx_types_logged.add(key)
                 name = {(1, 7): 'NAV-PVT', (1, 20): 'NAV-HPPOSLLH'}.get(key, f'{key[0]:02X}-{key[1]:02X}')
@@ -2736,6 +2739,7 @@ class MonitorWorker(threading.Thread):
     def _run_monitor_session(self):
         sock = None
         self.last_rtcm_received_at = 0.0
+        self.last_ubx_received_at = 0.0
         self.ubx_buffer.clear()
         self.ubx_types_logged.clear()
         self.last_no_rtcm_log_at = 0.0
