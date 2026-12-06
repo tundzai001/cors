@@ -22,6 +22,26 @@ def frame1005():
 
 
 class Prefix7DecoderTests(unittest.TestCase):
+    def test_mixed_fragmented_ubx_does_not_swallow_following_rtcm(self):
+        body = b'\x01\x07\x03\x00\x24\x41\x42'
+        a = b = 0
+        for value in body:
+            a = (a + value) & 255
+            b = (b + a) & 255
+        ubx = b'\xb5\x62' + body + bytes((a, b))
+        payload = ubx + frame1005()
+        for split in range(1, len(payload)):
+            buffer = bytearray()
+            frames = []
+            for chunk in (payload[:split], payload[split:]):
+                buffer.extend(chunk)
+                frames.extend(relay.extract_rtcm3_frames(buffer))
+            self.assertEqual(frames, [frame1005()], f'split at {split}')
+
+    def test_incomplete_nmea_does_not_swallow_binary_rtcm(self):
+        buffer = bytearray(b'$broken' + frame1005())
+        self.assertEqual(relay.extract_rtcm3_frames(buffer), [frame1005()])
+
     def test_raw_data_keeps_socket_open_without_marking_rtcm_online(self):
         worker = self.worker()
         worker.last_data_received_at = 100.0

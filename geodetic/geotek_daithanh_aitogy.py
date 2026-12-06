@@ -461,6 +461,11 @@ def _consume_rtcm_candidate(buffer, frames):
 
 def _consume_nmea_candidate(buffer):
     end_index = buffer.find(b'\n')
+    search_end = end_index if end_index >= 0 else len(buffer)
+    for index in range(1, search_end):
+        if buffer[index] > 0x7e or (buffer[index] < 0x20 and buffer[index] != 0x0d):
+            del buffer[:index]
+            return True
     if end_index >= 0:
         del buffer[:end_index + 1]
         return True
@@ -470,11 +475,40 @@ def _consume_nmea_candidate(buffer):
     return False
 
 
+def _consume_ubx_candidate(buffer):
+    if len(buffer) < 2:
+        return False
+    if buffer[1] != 0x62:
+        del buffer[0]
+        return True
+    if len(buffer) < 6:
+        return False
+    payload_len = int.from_bytes(buffer[4:6], 'little')
+    if payload_len > 4096:
+        del buffer[0]
+        return True
+    total_len = payload_len + 8
+    if len(buffer) < total_len:
+        return False
+    ck_a = ck_b = 0
+    for value in buffer[2:total_len-2]:
+        ck_a = (ck_a + value) & 0xff
+        ck_b = (ck_b + ck_a) & 0xff
+    if buffer[total_len-2:total_len] == bytes((ck_a, ck_b)):
+        del buffer[:total_len]
+    else:
+        del buffer[0]
+    return True
+
+
 def extract_rtcm3_frames(buffer):
     frames = []
     while len(buffer) > 0:
         if buffer[0] == 0xD3:
             if not _consume_rtcm_candidate(buffer, frames):
+                break
+        elif buffer[0] == 0xB5:
+            if not _consume_ubx_candidate(buffer):
                 break
         elif buffer[0] == 0x24:  # '$' - NMEA sentence start
             if not _consume_nmea_candidate(buffer):
