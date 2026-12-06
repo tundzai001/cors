@@ -7,6 +7,12 @@ import restore_caster
 
 
 class RestoreCasterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_waits_for_user_to_appear(self):
+        caster = SimpleNamespace(get_users=AsyncMock(side_effect=[[], [{'username': '71511'}]]))
+        with patch.object(restore_caster.asyncio, 'sleep', new_callable=AsyncMock):
+            self.assertTrue(await restore_caster.wait_for_user(caster, '71511'))
+        self.assertEqual(caster.get_users.await_count, 2)
+
     async def test_preview_does_not_write_and_apply_restores_only_missing(self):
         source = SimpleNamespace(mountpoint='71451', password='test', source_data={'latitude': 21, 'longitude': 105})
         rover = SimpleNamespace(username='71511', password='test', mountpoints='71451',
@@ -27,6 +33,7 @@ class RestoreCasterTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(restore_caster, 'validate_caster_hosts', side_effect=lambda hosts: hosts), \
              patch.object(restore_caster, '_read_caster_config_from_env', return_value=([], {'port': 2101})), \
              patch.object(restore_caster, 'AsyncAuthSession', session), \
+             patch.object(restore_caster, 'wait_for_user', new_callable=AsyncMock, return_value=True), \
              patch.object(restore_caster, 'CasterClient', return_value=caster):
             self.assertEqual(await restore_caster.restore('aitogy.com.vn'), 0)
             caster.create_source.assert_not_awaited(); caster.create_user.assert_not_awaited()

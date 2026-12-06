@@ -19,6 +19,15 @@ async def read_sources(caster):
     return caster._parse_sourcetable(raw)
 
 
+async def wait_for_user(caster, username):
+    for _ in range(12):
+        await asyncio.sleep(0.5)
+        users = await caster.get_users(require_complete=True)
+        if any(item['username'].casefold() == username.casefold() for item in users):
+            return True
+    return False
+
+
 async def restore(host, apply=False):
     host = validate_caster_hosts([host])[0]
     _, config = _read_caster_config_from_env()
@@ -89,16 +98,24 @@ async def restore(host, apply=False):
                 current = await caster.get_users(require_complete=True)
                 if any(item['username'].casefold() == rover.username.casefold() for item in current):
                     continue
-                if not await caster.create_user(creator='admin', username=rover.username,
-                    password=rover.password, mountpoints=rover.mountpoints, expiry_seconds=duration,
-                    max_users=rover.max_connections, show_position=rover.show_position,
-                    rtcm_cycle_enabled=bool(rover.rtcm_cycle_enabled),
-                    rtcm_disconnect_interval_seconds=rover.rtcm_disconnect_interval_seconds,
-                    rtcm_disconnect_duration_seconds=rover.rtcm_disconnect_duration_seconds):
-                    raise RuntimeError('caster chưa xác nhận')
+                confirmed = False
+                for _ in range(3):
+                    await caster.create_user(creator='admin', username=rover.username,
+                        password=rover.password, mountpoints=rover.mountpoints, expiry_seconds=duration,
+                        max_users=rover.max_connections, show_position=rover.show_position,
+                        rtcm_cycle_enabled=bool(rover.rtcm_cycle_enabled),
+                        rtcm_disconnect_interval_seconds=rover.rtcm_disconnect_interval_seconds,
+                        rtcm_disconnect_duration_seconds=rover.rtcm_disconnect_duration_seconds)
+                    if await wait_for_user(caster, rover.username):
+                        confirmed = True
+                        break
+                if not confirmed:
+                    raise RuntimeError('caster chưa xác nhận tài khoản trong danh sách')
             except Exception as error:
                 print(f'FAILED rover {rover.username}: {type(error).__name__}')
                 failed += 1
+                print('Dừng khôi phục rover để kiểm tra caster; các tài khoản còn lại chưa được xử lý.')
+                break
     print(f'Kết thúc; {failed} mục chưa xử lý được.')
     return 1 if failed else 0
 
