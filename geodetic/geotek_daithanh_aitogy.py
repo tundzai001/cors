@@ -2346,15 +2346,7 @@ class MonitorWorker(threading.Thread):
         self.daemon = True
         self.stop_event = threading.Event()
         
-        configured_serial = str(self.cfg.get('serial') or self.cfg.get('device_serial') or '').strip()
-        if configured_serial:
-            self.serial = configured_serial
-        elif str(self.cfg.get('mountpoint', '')).lower().startswith('esp_'):
-            self.serial = self.cfg['mountpoint']
-        elif self.is_prefix7:
-            self.serial = f"MONITOR_{self.cfg['mountpoint']}"
-        else:
-            self.serial = f"MONITOR_{self.cfg['mountpoint'].replace('.', '_')}"
+        self.serial = self._monitor_serial()
         if self.is_prefix7:
             decoder = globals().get('rtcm_signal_decoder')
             if decoder:
@@ -2362,7 +2354,6 @@ class MonitorWorker(threading.Thread):
                     getattr(decoder, cache_name, {}).pop(self.serial, None)
         self.topic_status = f"pi/devices/{self.serial}/status"
         self.satellites = {}
-        
         self.is_connected = False
         self.bytes_received = 0
         self.last_stat_update = time.time()
@@ -2385,6 +2376,16 @@ class MonitorWorker(threading.Thread):
         self.socket_lock = threading.Lock()
         self._sock = None
     
+    def _monitor_serial(self):
+        configured_serial = str(self.cfg.get('serial') or self.cfg.get('device_serial') or '').strip()
+        if configured_serial:
+            return configured_serial
+        elif str(self.cfg.get('mountpoint', '')).lower().startswith('esp_'):
+            return self.cfg['mountpoint']
+        elif self.is_prefix7:
+            return f"MONITOR_{self.cfg['mountpoint']}"
+        return f"MONITOR_{self.cfg['mountpoint'].replace('.', '_')}"
+
     def log(self, level, msg):
         logging.log(getattr(logging, level.upper(), logging.INFO), f"[{self.cfg['mountpoint']}] {msg}")
 
@@ -2674,6 +2675,21 @@ class MonitorWorker(threading.Thread):
             self.publish_status()
         return rtcm_confirmed, True
 
+    @staticmethod
+    def _valid_ubx_checksum(frame):
+        a = b = 0
+        for value in frame[2:-2]:
+            a = (a + value) & 0xff
+            b = (b + a) & 0xff
+        return bytes((a, b)) == frame[-2:]
+
+    def _record_monitor_ubx(self, key, now):
+        self.last_ubx_received_at = now
+        if key not in self.ubx_types_logged:
+            self.ubx_types_logged.add(key)
+            name = {(1, 7): 'NAV-PVT', (1, 20): 'NAV-HPPOSLLH'}.get(key, f'{key[0]:02X}-{key[1]:02X}')
+            self.log('INFO', f'Nhận UBX {name}; đây không phải RTCM')
+
     def _log_monitor_ubx(self, data, now):
         self.ubx_buffer.extend(data)
         while len(self.ubx_buffer) >= 6:
@@ -2691,19 +2707,11 @@ class MonitorWorker(threading.Thread):
             end = length + 8
             if len(self.ubx_buffer) < end:
                 return
-            a = b = 0
-            for value in self.ubx_buffer[2:end-2]:
-                a = (a + value) & 0xff
-                b = (b + a) & 0xff
-            if bytes((a, b)) != self.ubx_buffer[end-2:end]:
+            if not self._valid_ubx_checksum(self.ubx_buffer[:end]):
                 del self.ubx_buffer[0]
                 continue
             key = tuple(self.ubx_buffer[2:4])
-            self.last_ubx_received_at = now
-            if key not in self.ubx_types_logged:
-                self.ubx_types_logged.add(key)
-                name = {(1, 7): 'NAV-PVT', (1, 20): 'NAV-HPPOSLLH'}.get(key, f'{key[0]:02X}-{key[1]:02X}')
-                self.log('INFO', f'Nhận UBX {name}; đây không phải RTCM')
+            self._record_monitor_ubx(key, now)
             del self.ubx_buffer[:end]
 
     def _handle_monitor_timeout(self, sock, now):
