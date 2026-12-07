@@ -7,6 +7,29 @@ import restore_caster
 
 
 class RestoreCasterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_source_validation_and_recheck(self):
+        source = SimpleNamespace(mountpoint='71451', password='', source_data={'latitude': 21, 'longitude': 105})
+        caster = SimpleNamespace(create_source=AsyncMock())
+        self.assertEqual(await restore_caster.restore_source(caster, 'host', source, set(), True), 1)
+        source.password = 'test'
+        source.source_data = {'latitude': float('nan'), 'longitude': 105}
+        self.assertEqual(await restore_caster.restore_source(caster, 'host', source, set(), True), 1)
+        source.source_data = {'latitude': 21, 'longitude': 105}
+        with patch.object(restore_caster, 'read_sources', new_callable=AsyncMock, return_value=[{'mountpoint': '71451'}]):
+            self.assertEqual(await restore_caster.restore_source(caster, 'host', source, set(), True), 0)
+        caster.create_source.assert_not_awaited()
+
+    async def test_rover_failure_stops_after_three_unconfirmed_attempts(self):
+        rover = SimpleNamespace(username='71511', password='test', mountpoints='71451',
+            target_casters='host', max_connections=1, show_position=True, rtcm_cycle_enabled=False,
+            rtcm_disconnect_interval_seconds=300, rtcm_disconnect_duration_seconds=10)
+        caster = SimpleNamespace(get_users=AsyncMock(return_value=[]), create_user=AsyncMock())
+        with patch.object(restore_caster, 'saved_rover_duration', return_value=60), \
+             patch.object(restore_caster, 'wait_for_user', new_callable=AsyncMock, return_value=False):
+            result = await restore_caster.restore_rover(caster, 'host', rover, set(), set(), True)
+        self.assertEqual(result, (1, True))
+        self.assertEqual(caster.create_user.await_count, 3)
+
     async def test_waits_for_user_to_appear(self):
         caster = SimpleNamespace(get_users=AsyncMock(side_effect=[[], [{'username': '71511'}]]))
         with patch.object(restore_caster.asyncio, 'sleep', new_callable=AsyncMock):
