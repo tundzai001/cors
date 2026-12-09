@@ -244,7 +244,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const isAdmin = currentUser.role === 'admin';
         const canManageMobileBases = isAdmin || (currentUser.role === 'coordinator' && Boolean(currentUser.can_view_mobile_bases));
         extraMountpointsSection.classList.toggle('d-none', !(show && isAdmin));
-        roverPagePermissionSection.classList.toggle('d-none', !(show && isAdmin));
+        const canManageRoverView = isAdmin || (currentUser.role === 'coordinator' && roleSelect.value === 'viewer');
+        roverPagePermissionSection.classList.toggle('d-none', !(show && canManageRoverView));
         roverPermissionSection.classList.toggle('d-none', !(show && isAdmin));
         if (userPermissionSection) {
             userPermissionSection.classList.toggle('d-none', !(show && isAdmin));
@@ -401,8 +402,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
         const canManageMobileBases = currentUser.role === 'admin' || (currentUser.role === 'coordinator' && Boolean(currentUser.can_view_mobile_bases));
         if (canManageMobileBases) payload.can_view_mobile_bases = canViewMobile;
-        if (currentUser.role === 'admin') {
+        if (currentUser.role === 'admin' || (
+            currentUser.role === 'coordinator'
+            && payload.role === 'viewer'
+            && Number(userId) !== Number(currentUser.id)
+        )) {
             payload.can_view_rovers = document.getElementById('can_view_rovers').checked;
+        }
+        if (currentUser.role === 'admin') {
             payload.can_create_rovers = document.getElementById('can_create_rovers').checked;
             payload.can_create_users = document.getElementById('can_create_users')?.checked || false;
             payload.extra_mountpoints = Array.from(document.querySelectorAll('.extra-mp-checkbox:checked')).map(input => input.value).join(';');

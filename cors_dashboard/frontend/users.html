@@ -140,12 +140,6 @@
                                     </div>
                                 </div>
                                 <div class="col-md-3 d-flex align-items-end">
-                                    <div id="rover-page-permission-section" class="form-check form-switch d-none">
-                                        <input class="form-check-input" type="checkbox" id="can_view_rovers">
-                                        <label class="form-check-label" for="can_view_rovers" title="Cho phép mở trang Rover và chỉ xem các Rover được cấp quyền">Manage Rovers (page access)</label>
-                                    </div>
-                                </div>
-                                <div class="col-md-3 d-flex align-items-end">
                                     <div id="rover-permission-section" class="form-check form-switch d-none">
                                         <input class="form-check-input" type="checkbox" id="can_create_rovers">
                                         <label class="form-check-label" for="can_create_rovers" title="Cho phép tạo và sửa Rover; không tự cấp quyền xem trang">Create &amp; edit rovers</label>
@@ -180,6 +174,11 @@
 
                         <section id="rover-assignment-section" class="mb-4 d-none">
                             <h6 class="fw-bold mb-2">Rover Access</h6>
+                            <div id="rover-page-permission-section" class="form-check form-switch mb-2 d-none">
+                                <input class="form-check-input" type="checkbox" id="can_view_rovers">
+                                <label class="form-check-label" for="can_view_rovers">View assigned Rovers (page and map)</label>
+                                <div class="small text-muted">Only selected Rovers below are visible.</div>
+                            </div>
                             <div id="rover-checklist" class="ops-card-body border rounded" style="max-height: 220px; overflow: auto;"></div>
                         </section>
 
@@ -212,6 +211,6 @@
     <script src="/assets/js/dist/ops-ui.min.js?v=20261009-notifications-v1"></script>
     <script src="/assets/js/dist/i18n.min.js?v=20261105-sonar-cleanup-v1"></script>
     <script src="/assets/js/dist/nav-manager.min.js?v=20261028-security-v2"></script>
-    <script src="/assets/js/dist/users.min.js?v=20260924-station-access-v1"></script>
+    <script src="/assets/js/dist/users.min.js?v=20261209-viewer-rover-map-v1"></script>
 </body>
 </html>
