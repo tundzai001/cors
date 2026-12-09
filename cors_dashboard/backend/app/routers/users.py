@@ -67,9 +67,16 @@ async def _validate_user_update_permissions(user_to_update, current_user, update
     if current_user.role == 'admin':
         return
     forbidden = {
-        'assigned_devices', 'view_only_bases', 'can_view_rovers', 'can_create_rovers',
+        'assigned_devices', 'view_only_bases', 'can_create_rovers',
         'can_create_users', 'extra_mountpoints',
     }
+    can_manage_viewer_rover_access = (
+        current_user.role == 'coordinator'
+        and user_to_update.role == 'viewer'
+        and user_to_update.id != current_user.id
+    )
+    if 'can_view_rovers' in update_dict and not can_manage_viewer_rover_access:
+        forbidden.add('can_view_rovers')
     if not (current_user.role == 'coordinator' and getattr(current_user, 'can_view_mobile_bases', False)):
         forbidden.add('can_view_mobile_bases')
     if any(field in update_dict for field in forbidden):
@@ -293,7 +300,7 @@ async def _create_user_record(auth_db, user_data, current_user, hashed_password)
         options=crud.UserCreateOptions(
             full_name=user_data.full_name,
             is_active=user_data.is_active,
-            can_view_rovers=user_data.can_view_rovers if current_user.role == 'admin' else False,
+            can_view_rovers=user_data.can_view_rovers if current_user.role in ('admin', 'coordinator') else False,
             can_create_rovers=user_data.can_create_rovers if current_user.role == 'admin' else False,
             can_create_users=user_data.can_create_users if current_user.role == 'admin' and user_data.role == 'coordinator' else False,
             can_view_mobile_bases=user_data.can_view_mobile_bases if (
