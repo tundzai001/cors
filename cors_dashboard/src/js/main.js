@@ -458,7 +458,7 @@ const handleSearchChange = (newTerm) => {
 };
 
 function updateViewLayout(viewName, previousView) {
-    if (viewName !== 'dashboard' || previousView !== 'dashboard') {
+    if (viewName !== 'dashboard') {
         document.body.classList.remove('mobile-detail-open');
     }
     document.body.classList.toggle('landing-view-active', viewName === 'homepage');
@@ -805,7 +805,7 @@ function updateGlobalDevices(newDeviceData, replace = false) {
 }
 
 function handleSelectDevice(serial) {
-    if (window.matchMedia?.('(max-width: 575.98px)').matches) {
+    if (window.matchMedia?.('(max-width: 767.98px)').matches) {
         document.body.classList.add('mobile-detail-open');
         window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -839,7 +839,7 @@ function selectDeviceFromDashboardQuery() {
     deviceListNeedsUpdate = true;
     detailsPanelNeedsUpdate = true;
     switchView('dashboard');
-    if (window.matchMedia?.('(max-width: 575.98px)').matches) {
+    if (window.matchMedia?.('(max-width: 767.98px)').matches) {
         document.body.classList.add('mobile-detail-open');
     }
     return true;

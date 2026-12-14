@@ -124,7 +124,8 @@
     }
 
     body.dashboard-fixed-layout.mobile-detail-open .cors-dashboard .dashboard-main {
-        display: block !important;
+        display: flex !important;
+        flex-direction: column;
     }
 
     body.dashboard-fixed-layout #device-list-root {
@@ -1445,7 +1446,7 @@ body.dashboard-fixed-layout > main.container-fluid {
     }
 
     body.dashboard-fixed-layout.mobile-detail-open .cors-dashboard .dashboard-main {
-        display: block !important;
+        display: flex !important;
     }
 }
 
@@ -1550,7 +1551,12 @@ body.dashboard-fixed-layout > main.container-fluid {
     }
 
     body.dashboard-fixed-layout.mobile-detail-open .cors-dashboard .dashboard-main {
-        display: block !important;
+        display: flex !important;
+        flex-direction: column;
+    }
+
+    body.dashboard-fixed-layout #details-panel-root {
+        flex: 1 1 0;
     }
 
     body.dashboard-fixed-layout #details-panel-root,
@@ -1687,7 +1693,7 @@ body.dashboard-fixed-layout > main.container-fluid {
     }
 
     .cors-dashboard .dashboard-detail-header .btn-outline-danger {
-        flex: 1 1 150px;
+        flex: 0 1 auto;
         justify-content: center;
         margin-left: 0 !important;
         min-height: 44px;
@@ -1829,6 +1835,13 @@ body.dashboard-fixed-layout > main.container-fluid {
     body.dashboard-fixed-layout > nav.navbar .nav-link,
     body.dashboard-fixed-layout > nav.navbar #logout-btn {
         min-height: 44px;
+    }
+
+    .cors-dashboard .dashboard-detail-header,
+    .cors-dashboard .dashboard-detail-footer {
+        max-height: 25dvh;
+        overflow-y: auto;
+        flex-shrink: 0;
     }
 
     .cors-dashboard .dashboard-detail-header {

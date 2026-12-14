@@ -293,7 +293,9 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
     };
 
     return (
-        <div className={`device-card dashboard-device-card animate-fade-in-up ${isSelected ? 'active' : ''}`} style={{ animationDelay: `${index * 0.05}s` }}>
+        <div className={`device-card dashboard-device-card animate-fade-in-up ${isSelected ? 'active' : ''}`} style={{ animationDelay: `${index * 0.05}s` }} onClick={event => {
+            if (!event.target.closest('button')) onSelect(device.serial);
+        }}>
             <div className={`status-bar ${metrics.statusColorClass}`}></div>
 
             <div className="dashboard-device-card__top d-flex justify-content-between align-items-start mb-1 ps-2">
