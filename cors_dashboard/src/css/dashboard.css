@@ -768,7 +768,8 @@ body.dashboard-fixed-layout > main.container-fluid {
     padding: 10px;
 }
 
-.cors-dashboard {
+.cors-dashboard,
+.base-landing {
     --ops-bg: #080d16;
     --ops-panel: #0d1422;
     --ops-panel-raised: #101a2b;
@@ -782,6 +783,9 @@ body.dashboard-fixed-layout > main.container-fluid {
     --ops-green: #34d399;
     --ops-amber: #fbbf24;
     --ops-red: #fb7185;
+}
+
+.cors-dashboard {
     min-height: 0;
     gap: 0;
 }
