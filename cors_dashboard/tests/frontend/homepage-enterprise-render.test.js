@@ -94,7 +94,9 @@ test('system access links to the login page and preserves signed-in dashboard ac
     const login = visitor.renderLogin();
     const [form] = findAll(login, node => node.type === 'form');
     const fields = findAll(form, node => node.props.style?.['--step']);
-    assert.deepEqual(fields.map(field => field.props.style['--step']), [2, 3, 4, 5]);
+    assert.deepEqual(fields.map(field => field.props.style['--step']), [1, 2, 3, 4]);
+    assert.ok(fields.every(field => field.props.className.split(' ').includes('base-login-reveal')));
+    assert.equal(login.props.onFocusCapture, undefined);
     const [password] = findAll(form, node => node.props.id === 'base-password');
     const [toggle] = findAll(form, node => node.props['aria-controls'] === password.props.id);
     assert.equal(password.props.type, 'password');

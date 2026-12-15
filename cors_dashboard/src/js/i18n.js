@@ -82,6 +82,7 @@
         ['Tỉnh/TP trên toàn quốc', 'Provinces and cities nationwide'],
         ['Hệ thống Base', 'Base System'],
         ['Mạng lưới trạm Base Aitogy', 'Aitogy Base Station Network'],
+        ['Bản đồ Việt Nam', 'Map of Vietnam'],
         ['Điều hướng chính', 'Main navigation'],
         ['Thông tin chip GNSS', 'GNSS receiver information'],
         ['Chưa đọc được', 'Unavailable'],

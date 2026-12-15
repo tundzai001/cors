@@ -67,47 +67,50 @@ const BaseLogin = () => {
     };
 
     return (
-        <div className="base-landing base-auth-page" onFocusCapture={finishBaseEntrance}>
+        <div className="base-landing base-auth-page">
+            <img className="base-login-backdrop" src="/assets/img/base-landing-satellite.webp"
+                alt="" width="1920" height="654" fetchPriority="high" />
             <nav className="landing-navbar" aria-label="Điều hướng chính">
                 <div className="base-shell base-nav">
-                    <a className="landing-nav-brand base-enter" href="/">
+                    <a className="landing-nav-brand" href="/">
                         <img src="/assets/img/aitogy.png" alt="Aitogy" width="74" height="32" />
                         <span>Base</span>
                     </a>
-                    <div className="landing-nav-actions base-enter" style={{ '--step': 1 }}>
+                    <div className="landing-nav-actions">
                         <a className="base-button base-button-outline base-login-home" href="/">
-                            <i className="bi bi-arrow-left" aria-hidden="true" /> Về trang chủ
+                            <i className="bi bi-arrow-left" aria-hidden="true" />
+                            <span>Về trang chủ</span>
                         </a>
                     </div>
                 </div>
             </nav>
-            <div className="base-login">
-                <section className="base-login-visual" aria-labelledby="base-login-visual-title">
-                    <div className="base-login-intro">
-                        <p className="base-eyebrow base-enter">Mạng lưới trạm Base Aitogy</p>
-                        <h2 className="base-enter" id="base-login-visual-title" style={{ '--step': 1 }}>Quản lý trạm Base</h2>
-                        <p className="base-enter" style={{ '--step': 2 }}>Theo dõi trạng thái trạm, cấu hình thiết bị và quản lý kết nối NTRIP.</p>
-                    </div>
-                    <img className="base-login-backdrop" src="/assets/img/base-landing-satellite.webp"
-                        alt="" width="1920" height="654" decoding="async" />
-                    <img className="base-login-outline base-enter" src="/assets/img/vietnam-map.svg"
-                        alt="" width="634" height="875" decoding="async" style={{ '--step': 3 }} />
-                </section>
+            <div className="base-login base-shell">
+                <figure className="base-login-visual">
+                    <img className="base-login-outline" src="/assets/img/vietnam-map.svg"
+                        alt="Bản đồ Việt Nam" width="634" height="875" decoding="async" />
+                    <figcaption className="base-eyebrow base-login-reveal">
+                        Mạng lưới trạm Base Aitogy
+                    </figcaption>
+                </figure>
                 <section className="base-login-content" aria-labelledby="base-login-title">
                     <header className="base-login-header">
                         <BaseWelcome />
-                        <p className="base-enter" style={{ '--step': 1 }}>Dùng tài khoản của bạn để vào bảng điều khiển.</p>
+                        <p className="base-login-reveal">Dùng tài khoản của bạn để vào bảng điều khiển.</p>
                     </header>
                     <form onSubmit={handleSubmit} method="post" action="/api/auth/login">
-                        <div className="base-login-field base-enter" style={{ '--step': 2 }}>
+                        <div className="base-login-field base-login-reveal" style={{ '--step': 1 }}>
                             <label htmlFor="base-username">Tên đăng nhập</label>
-                            <input id="base-username" className="login-input" name="username" value={username} autoComplete="username"
-                                autoCapitalize="none" spellCheck={false} required
-                                onChange={event => setUsername(event.target.value)} />
+                            <div className="base-login-control">
+                                <i className="base-login-field-icon bi bi-person" aria-hidden="true" />
+                                <input id="base-username" className="login-input" name="username" value={username} autoComplete="username"
+                                    autoCapitalize="none" spellCheck={false} required
+                                    onChange={event => setUsername(event.target.value)} />
+                            </div>
                         </div>
-                        <div className="base-login-field base-enter" style={{ '--step': 3 }}>
+                        <div className="base-login-field base-login-reveal" style={{ '--step': 2 }}>
                             <label htmlFor="base-password">Mật khẩu</label>
-                            <div className="base-login-password">
+                            <div className="base-login-control base-login-password">
+                                <i className="base-login-field-icon bi bi-lock" aria-hidden="true" />
                                 <input id="base-password" className="login-input" name="password"
                                     type={showPassword ? 'text' : 'password'} value={password}
                                     autoComplete="current-password" autoCapitalize="none" spellCheck={false} required
@@ -119,15 +122,17 @@ const BaseLogin = () => {
                                 </button>
                             </div>
                         </div>
-                        <label className="base-login-remember base-enter" style={{ '--step': 4 }}>
+                        <label className="base-login-remember base-login-reveal" style={{ '--step': 3 }}>
                             <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
                             Ghi nhớ đăng nhập
                         </label>
                         {error && <p className="login-error" role="alert">{error}</p>}
-                        <button type="submit" className="base-button base-button-primary base-enter"
-                            style={{ '--step': 5 }} disabled={loading} aria-busy={loading}>
-                            {loading && <span className="spinner-border spinner-border-sm" aria-hidden="true" />}
-                            {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
+                        <button type="submit" className="base-button base-button-primary base-login-submit base-login-reveal"
+                            style={{ '--step': 4 }} disabled={loading} aria-busy={loading}>
+                            <span>{loading ? 'Đang đăng nhập…' : 'Đăng nhập'}</span>
+                            {loading
+                                ? <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                                : <i className="bi bi-arrow-right" aria-hidden="true" />}
                         </button>
                     </form>
                 </section>
