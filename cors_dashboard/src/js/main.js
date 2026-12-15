@@ -22,7 +22,7 @@ function escapeHtmlMain(value) {
 }
 
 function isMainPublicRoute(pathname = window.location.pathname) {
-    return MAIN_PUBLIC_ROUTES.some(route => route === '/' ? pathname === '/' : pathname.startsWith(route));
+    return pathname === '/login' || MAIN_PUBLIC_ROUTES.some(route => route === '/' ? pathname === '/' : pathname.startsWith(route));
 }
 
 function softGoHome() {
@@ -417,10 +417,6 @@ function renderMap() {
         return;
     }
 
-    if (window.publicMapInstance) {
-        window.publicMapInstance.setView(VIETNAM_CENTER, VIETNAM_DEFAULT_ZOOM);
-    }
-    
     mapRoot.render(
         React.createElement(window.AllStationsMap, {
             devices: globalState.devices,
@@ -461,7 +457,8 @@ function updateViewLayout(viewName, previousView) {
     if (viewName !== 'dashboard') {
         document.body.classList.remove('mobile-detail-open');
     }
-    document.body.classList.toggle('landing-view-active', viewName === 'homepage');
+    const publicShell = viewName === 'homepage' || viewName === 'login';
+    document.body.classList.toggle('landing-view-active', publicShell);
     document.body.classList.toggle('dashboard-fixed-layout', ['dashboard', 'map'].includes(viewName));
 
     document.getElementById('nav-dashboard')?.classList.toggle('active', viewName === 'dashboard');
@@ -472,6 +469,7 @@ function updateViewLayout(viewName, previousView) {
         map: 'view-map',
         'station-detail': 'view-station-detail',
         homepage: 'view-homepage',
+        login: 'view-login',
         blog: 'view-blog',
         'api-docs': 'view-api-docs',
     };
@@ -481,7 +479,7 @@ function updateViewLayout(viewName, previousView) {
     Object.values(viewIds).forEach(id => {
         document.getElementById(id)?.classList.toggle('d-none', id !== activeViewId);
     });
-    document.querySelector('.navbar')?.classList.toggle('d-none', viewName === 'homepage');
+    document.querySelector('.navbar')?.classList.toggle('d-none', publicShell);
 }
 
 function refreshViewContent(viewName) {
@@ -517,6 +515,10 @@ function syncPublicPageRoots(viewName) {
             view: 'homepage', rootName: 'homepageRoot', component: 'HomePageEnterprise',
             props: { devices: globalState.devices, networkSummary: globalState.publicNetworkSummary },
             errorMessage: 'Homepage component is not loaded',
+        },
+        {
+            view: 'login', rootName: 'baseLoginRoot', component: 'BaseLogin',
+            props: {}, errorMessage: 'Login component is not loaded',
         },
         {
             view: 'blog', rootName: 'blogRoot', component: 'BlogSystem',
@@ -1604,6 +1606,7 @@ async function loadInitialDevices() {
                 service_config: d.service_config || {},
                 detected_chip_type: d.detected_chip_type,
                 is_provisioned: d.is_provisioned,
+                is_mobile: d.is_mobile,
                 base_config: {
                     coords: {
                         lat: d.lat,
@@ -1656,7 +1659,7 @@ function setupEventListeners() {
 const PUBLIC_ROUTES = ['/', '/station/', '/network-status', '/coverage', '/blog', '/api/docs'];
 
 function isPublicRoute(path) {
-    return PUBLIC_ROUTES.some(route => route === '/' ? path === '/' : path.startsWith(route));
+    return path === '/login' || PUBLIC_ROUTES.some(route => route === '/' ? path === '/' : path.startsWith(route));
 }
 
 function hasAccessToken() {
@@ -1676,6 +1679,7 @@ function redirectUnauthenticatedUser() {
 function createPublicPageRoots() {
     const roots = [
         ['homepage-root', 'homepageRoot'],
+        ['base-login-root', 'baseLoginRoot'],
         ['enterprise-detail-root', 'enterpriseDetailRoot'],
         ['blog-root', 'blogRoot'],
         ['api-docs-root', 'apiDocsRoot'],
@@ -1691,6 +1695,7 @@ function createAuthenticatedPageRoots() {
     detailsPanelRoot = ReactDOM.createRoot(document.getElementById('details-panel-root'));
     const roots = [
         ['homepage-root', value => { window.homepageRoot = value; }],
+        ['base-login-root', value => { window.baseLoginRoot = value; }],
         ['enterprise-detail-root', value => { window.enterpriseDetailRoot = value; }],
         ['blog-root', value => { window.blogRoot = value; }],
         ['api-docs-root', value => { window.apiDocsRoot = value; }],
@@ -1732,7 +1737,10 @@ function renderLandingAfterRefresh() {
 
 async function initializePublicRoute(currentPath) {
     createPublicPageRoots();
-    if (currentPath === '/' || currentPath === '/network-status' || currentPath === '/coverage') {
+    if (currentPath === '/login') {
+        document.title = 'Đăng nhập | Aitogy Base';
+        switchView('login');
+    } else if (currentPath === '/' || currentPath === '/network-status' || currentPath === '/coverage') {
         switchView('homepage');
         dismissAppPreloader();
         renderLandingAfterRefresh();
@@ -1812,6 +1820,10 @@ async function initializeCorsApp() {
     const currentPath = window.location.pathname;
     const publicRoute = isPublicRoute(currentPath);
     const authenticated = hasAccessToken();
+    if (currentPath === '/login' && authenticated) {
+        window.location.replace('/');
+        return;
+    }
     if (!publicRoute && !authenticated) {
         redirectUnauthenticatedUser();
         return;
@@ -1834,153 +1846,93 @@ const startCorsApp = async () => {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startCorsApp, { once: true });
 else queueMicrotask(startCorsApp);
 
-window.openPublicMap = async function() {
-    const modalEl = document.getElementById('publicMapModal');
-    if (!modalEl) return;
-
-    const leaflet = window.Leaflet || window.L;
-    if (!leaflet || typeof leaflet.map !== 'function') {
-        console.error('Leaflet namespace is not available or has been replaced');
-        return;
+function publicMapStations(devices) {
+    const inVietnam = (lat, lon) => lat >= 8 && lat <= 24.5 && lon >= 102 && lon <= 110.5;
+    const stations = [];
+    for (const device of devices) {
+        let lat = Number(device.lat);
+        let lon = Number(device.lon);
+        if (!inVietnam(lat, lon) && inVietnam(lon, lat)) [lat, lon] = [lon, lat];
+        if (!inVietnam(lat, lon)) continue;
+        const status = window.CorsDashboardShared?.getMapEffectiveStatus?.(device)
+            || String(device.status || 'offline').toLowerCase();
+        stations.push({ device, coords: { lat, lon }, status });
     }
+    return stations;
+}
 
-    const fitPublicMap = () => {
-        if (!window.publicMapInstance) return;
-        window.publicMapInstance.invalidateSize();
-        if (window.publicMapBounds?.length) {
-            window.publicMapInstance.fitBounds(window.publicMapBounds, { padding: [50, 50], maxZoom: 12 });
-        } else {
-            window.publicMapInstance.setView([16.0471, 108.2068], 6);
-        }
-    };
+function publicStationPopup({ device, coords, status }) {
+    const online = ['online', 'streaming', 'starting'].includes(status);
+    const label = status === 'sleep' ? 'Chế độ ngủ' : online ? 'Đang hoạt động' : 'Ngoại tuyến';
+    return `<strong translate="no">${escapeHtmlMain(device.name || device.serial)}</strong>
+        <p class="small mb-0 mt-2">${label}</p>
+        <p class="small text-secondary mb-0">${coords.lat.toFixed(5)}°, ${coords.lon.toFixed(5)}°</p>`;
+}
 
-    const waitForModalShown = () => new Promise((resolve) => {
-        if (modalEl.classList.contains('show')) {
-            setTimeout(resolve, 150);
-            return;
-        }
-        modalEl.addEventListener('shown.bs.modal', () => setTimeout(resolve, 150), { once: true });
-    });
+let showPublicMap;
+window.openPublicMap = function(trigger) {
+    if (!showPublicMap) {
+        const modalEl = document.getElementById('publicMapModal');
+        const host = document.getElementById('publicMapContainer');
+        const status = document.getElementById('publicMapStatus');
+        if (!modalEl || !host || !status) return;
 
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    modal.show();
-    await waitForModalShown();
-
-    if (window.publicMapInstance) {
-        setTimeout(fitPublicMap, 50);
-        setTimeout(fitPublicMap, 300);
-        return;
-    }
-
-    const STATUS_TEXT_MAP = {
-        online: 'ONLINE', offline: 'OFFLINE', unprovisioned: 'CHUA KICH HOAT',
-        awaiting_license: 'CHO LICENSE', configuring: 'DANG CAU HINH',
-        rebooting: 'KHOI DONG LAI', rebooting_for_reset: 'DANG KHOI PHUC',
-        locked: 'BI KHOA', sleep: 'CHE DO NGU', streaming: 'DANG PHAT',
-        starting: 'DANG KHOI CHAY'
-    };
-
-    const STATUS_CLASS_MAP = {
-        online: 'bg-success', offline: 'bg-danger', unprovisioned: 'bg-warning text-dark',
-        awaiting_license: 'bg-info text-dark', configuring: 'bg-primary',
-        rebooting: 'bg-warning text-dark', rebooting_for_reset: 'bg-danger',
-        locked: 'bg-danger', sleep: 'bg-info', streaming: 'bg-success',
-        starting: 'bg-warning text-dark'
-    };
-
-    const getStatusColor = (status) => {
-        switch (status) {
-            case 'online': return '#198754';
-            case 'offline': return '#dc3545';
-            case 'sleep': return '#0dcaf0';
-            case 'streaming': return '#198754';
-            case 'starting': return '#ffc107';
-            case 'unprovisioned': return '#ffc107';
-            case 'configuring': return '#0d6efd';
-            case 'locked': return '#dc3545';
-            default: return '#6c757d';
-        }
-    };
-
-    const getMapEffectiveStatus = (dev) => (
-        window.CorsDashboardShared?.getMapEffectiveStatus?.(dev)
-        || String(dev?.status || 'offline').toLowerCase()
-    );
-
-    const normalizeVietnamCoords = (rawLat, rawLon) => {
-        let lat = Number(rawLat);
-        let lon = Number(rawLon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) return null;
-        const inVietnam = (a, b) => a >= 8 && a <= 24.5 && b >= 102 && b <= 110.5;
-        if (inVietnam(lat, lon)) return [lat, lon];
-        if (inVietnam(lon, lat)) return [lon, lat];
-        return null;
-    };
-
-    window.publicMapInstance = leaflet.map('publicMapContainer', {
-        center: [16.0471, 108.2068],
-        zoom: 6,
-        zoomControl: true
-    });
-
-    const googleHybrid = leaflet.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        attribution: 'Google Hybrid'
-    });
-    const googleTerrain = leaflet.tileLayer('https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        attribution: 'Google Terrain'
-    });
-    const googleStreets = leaflet.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        attribution: 'Google Streets'
-    });
-
-    googleHybrid.addTo(window.publicMapInstance);
-    leaflet.control.layers({
-        'Ve tinh': googleHybrid,
-        'Dia hinh': googleTerrain,
-        'Duong pho': googleStreets
-    }, null, { position: 'topright' }).addTo(window.publicMapInstance);
-
-    try {
-        const res = await fetch('/api/public/map-stations');
-        if (!res.ok) throw new Error('Cannot load station data');
-        const stations = await res.json();
-        const bounds = [];
-
-        stations.forEach((st) => {
-            const coords = normalizeVietnamCoords(st.lat, st.lon);
-            if (!coords) return;
-            const [stLat, stLon] = coords;
-            const effectiveStatus = getMapEffectiveStatus(st);
-            const color = getStatusColor(effectiveStatus);
-            const label = STATUS_TEXT_MAP[effectiveStatus] || effectiveStatus.toUpperCase();
-            const badgeClass = STATUS_CLASS_MAP[effectiveStatus] || 'bg-secondary';
-            const isVirtual = String(st.detected_chip_type || '').toUpperCase() === 'VIRTUAL';
-
-            const icon = leaflet.divIcon({
-                className: 'custom-div-icon',
-                html: `<div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 0 5px rgba(0,0,0,0.5)"></div>`,
-                iconSize: [14, 14],
-                iconAnchor: [7, 7]
-            });
-
-            const popup = `<div style="color:#333;min-width:180px;font-family:sans-serif;">
-                <strong style="font-size:1.1em;display:block;margin-bottom:5px;">${escapeHtmlMain(st.name || st.serial || 'Station')}</strong>
-                <div class="mb-2"><span class="badge ${badgeClass}">${escapeHtmlMain(label)}</span>${isVirtual ? '<span class="badge bg-info text-dark ms-1">VIRTUAL</span>' : ''}</div>
-                <div class="small text-muted">Lat: ${stLat.toFixed(6)} | Lon: ${stLon.toFixed(6)}</div>
-            </div>`;
-
-            leaflet.marker([stLat, stLon], { icon }).addTo(window.publicMapInstance).bindPopup(popup);
-            bounds.push([stLat, stLon]);
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        let request;
+        let renderer;
+        let opener;
+        const showStatus = (message, failed = false) => {
+            status.setAttribute('role', failed ? 'alert' : 'status');
+            status.textContent = message;
+            status.hidden = false;
+        };
+        modalEl.addEventListener('shown.bs.modal', async () => {
+            const controller = new AbortController();
+            request = controller;
+            showStatus('Đang tải bản đồ…');
+            try {
+                const response = await fetch('/api/public/map-stations', { signal: controller.signal });
+                if (!response.ok) throw new Error('Could not load public stations');
+                const devices = await response.json();
+                if (controller.signal.aborted) return;
+                const stations = publicMapStations(devices);
+                const latitudes = stations.map(({ coords }) => coords.lat);
+                const longitudes = stations.map(({ coords }) => coords.lon);
+                renderer = window.createMapboxGlobeView();
+                status.hidden = true;
+                await renderer.attach(host, {
+                    stations,
+                    projection: 'mercator',
+                    center: { lat: 16.2, lng: 106.3 },
+                    zoom: 5,
+                    stationPopup: publicStationPopup,
+                    onReady: map => {
+                        if (!stations.length) return;
+                        map.fitBounds([
+                            [Math.min(...longitudes), Math.min(...latitudes)],
+                            [Math.max(...longitudes), Math.max(...latitudes)],
+                        ], { padding: 56, maxZoom: 11, duration: 0 });
+                    },
+                    onFailure: ({ reason }) => {
+                        renderer.detach();
+                        renderer = null;
+                        showStatus(reason, true);
+                    },
+                });
+            } catch {
+                if (!controller.signal.aborted) showStatus('Không tải được bản đồ trạm. Vui lòng thử lại.', true);
+            }
         });
-
-        window.publicMapBounds = bounds;
-        setTimeout(fitPublicMap, 50);
-        setTimeout(fitPublicMap, 300);
-    } catch (err) {
-        console.error('Map error:', err);
-        setTimeout(fitPublicMap, 50);
+        modalEl.addEventListener('hide.bs.modal', () => {
+            request?.abort();
+            renderer?.detach();
+            renderer = null;
+        });
+        modalEl.addEventListener('hidden.bs.modal', () => opener?.focus({ preventScroll: true }));
+        showPublicMap = element => {
+            opener = element ?? document.activeElement;
+            modal.show(opener);
+        };
     }
+    showPublicMap(trigger);
 };

@@ -5,7 +5,7 @@ const NavigationManager = {
     publicRoutes: ['/', '/station/', '/network-status', '/coverage', '/blog', '/api/docs', '/coordinates'],
 
     isPublicRoute(pathname = window.location.pathname) {
-        return this.publicRoutes.some(route => route === '/' ? pathname === '/' : pathname.startsWith(route));
+        return pathname === '/login' || this.publicRoutes.some(route => route === '/' ? pathname === '/' : pathname.startsWith(route));
     },
 
     async init() {

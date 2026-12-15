@@ -1198,7 +1198,15 @@ const ReceiverDiagnosticSummary = memo(function ReceiverDiagnosticSummary({devic
     return (
         <>
             {!unicore && <div className="small border rounded p-2 mb-2" aria-label="Thông tin chip GNSS">
-                <div data-no-translate style={{overflowWrap:'anywhere'}}><strong>{receiver?.model || 'u-blox'}</strong> · Firmware: {receiver?.firmware || receiver?.software || 'Chưa đọc được'} · Protocol: {receiver?.protocol || 'Chưa đọc được'}</div>
+                <div style={{overflowWrap:'anywhere'}}>
+                    <strong translate="no">{receiver?.model || 'u-blox'}</strong>
+                    {' · Firmware: '}{receiver?.firmware || receiver?.software
+                        ? <span translate="no">{receiver.firmware || receiver.software}</span>
+                        : <span>Chưa đọc được</span>}
+                    {' · '}<span>Giao thức</span>{': '}{receiver?.protocol
+                        ? <span translate="no">{receiver.protocol}</span>
+                        : <span>Chưa đọc được</span>}
+                </div>
                 <h6 className="mt-3 mb-2">Thông tin MON-VER đầy đủ</h6>
                 <ReceiverVersionSummary receiver={receiver} />
                 <ReceiverInterferenceSummary device={device} receiver={receiver} interferenceConfig={interferenceConfig} />

@@ -20,6 +20,19 @@ for (const term of ['NAV-SAT', 'UBX-NAV-SAT', 'MON-VER', 'CFG-TMODE3', 'NAV-PVT'
   assert(!translate(`Nguồn: ${term} · 32 có tín hiệu`, 'vi').includes('Thứ 7'));
 }
 assert.equal(translate('Sat', 'vi'), 'Thứ 7', 'real weekday translation remains supported');
+for (const value of ['CORS-USERS', '/api/users/active', 'MOUNTPOINT_FLOAT', 'station.online.vn', 'https://example.test/online/users', 'NTRIP Server 1']) {
+  assert.equal(translate(value, 'vi'), value);
+  assert.equal(translate(value, 'en'), value);
+}
+assert.equal(translate('Tên máy: station.online.vn · Status: Online', 'vi'),
+  'Tên máy: station.online.vn · Trạng thái: trực tuyến');
+assert.equal(translate('Trạm Hòa Bình', 'en'), 'Trạm Hòa Bình', 'unknown station names do not receive word-by-word substitutions');
+assert.equal(translate('Còn 1 ngày', 'en'), '1 day remaining');
+assert.equal(translate('2 máy chủ', 'en'), '2 servers');
+assert.equal(translate('Receiver ID', 'vi'), 'Mã máy thu');
+assert.equal(translate('Invalid username or password.', 'vi'), 'Tên đăng nhập hoặc mật khẩu không đúng.');
+assert.equal(translate('Điều hướng chính', 'en'), 'Main navigation');
+assert.equal(translate('RTK positioning', 'vi'), 'Định vị RTK');
 console.log('PASS: Vietnamese reception text, receiver labels, revoke, Thursday and language round-trip');
 
 // Repeated placement must not mutate class: the header observer watches it.

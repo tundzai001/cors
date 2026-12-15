@@ -1,5 +1,6 @@
 (() => {
     const STORAGE_KEY = 'aitogy_language';
+    const NON_TRANSLATABLE = 'script,style,textarea,pre,code,kbd,samp,noscript,[data-no-translate],[translate="no"]';
     const ATTRIBUTE_NAMES = ['placeholder', 'title', 'aria-label', 'alt', 'content', 'data-label'];
     const TEXT_SOURCES = new WeakMap();
     const TEXT_OUTPUTS = new WeakMap();
@@ -80,11 +81,48 @@
         ['Vui lòng nhập đầy đủ thông tin!', 'Please fill in all required fields!'],
         ['Tỉnh/TP trên toàn quốc', 'Provinces and cities nationwide'],
         ['Hệ thống Base', 'Base System'],
-        ['Mạng trạm GNSS Việt Nam', 'Vietnam GNSS Station Network'],
-        ['Định vị RTK', 'Precise RTK'],
-        ['chính xác cao', 'positioning'],
-        ['Tra cứu trạm tham chiếu GNSS và nhận dữ liệu hiệu chỉnh RTK qua NTRIP cho công việc khảo sát, đo đạc.', 'Find GNSS reference stations and receive RTK corrections via NTRIP for surveying and mapping.'],
-        ['Xem vị trí và trạng thái trạm trên bản đồ.', 'View station locations and status on the map.'],
+        ['Mạng lưới trạm Base Aitogy', 'Aitogy Base Station Network'],
+        ['Điều hướng chính', 'Main navigation'],
+        ['Thông tin chip GNSS', 'GNSS receiver information'],
+        ['Chưa đọc được', 'Unavailable'],
+        ['Số sê-ri', 'Serial'],
+        ['TEC tại vị trí trạm', 'Local TEC'],
+        ['Lưu lượng gửi', 'Traffic out'],
+        ['Định vị RTK', 'RTK positioning'],
+        ['chính xác cao', 'high precision'],
+        ['Chọn một trạm', 'Please select a station'],
+        ['Đang chờ dữ liệu', 'Waiting for data'],
+        ['Không tìm thấy mountpoint', 'Mountpoint not found'],
+        ['Kết nối hết thời gian chờ', 'Connection timed out'],
+        ['Tên đăng nhập hoặc mật khẩu không đúng', 'Invalid username or password'],
+        ['Mã máy thu', 'Receiver ID'],
+        ['Giao thức', 'Protocol'],
+        ['Tốc độ baud', 'Baud rate'],
+        ['Trượt chu kỳ', 'Cycle Slip'],
+        ['Danh sách mountpoint', 'Mountpoint list'],
+        ['Thời điểm', 'Timestamp'],
+        ['Nhật ký kết nối', 'Connection log'],
+        ['Tải cấu hình trạm', 'Load station configuration'],
+        ['Kết nối qua NTRIP Caster', 'Connect through an NTRIP Caster'],
+        ['Kết nối đã bị khóa', 'The connection is locked'],
+        ['Nhóm chỉ xem', 'Read-only group'],
+        ['Chỉ đọc', 'Read-Only'],
+        ['Tra cứu trạm Base Aitogy và nhận dữ liệu hiệu chỉnh RTK qua NTRIP cho khảo sát, đo đạc.', 'Find Aitogy Base stations and receive RTK corrections via NTRIP for surveying and mapping.'],
+        ['Tra cứu các trạm Base cố định của Aitogy.', 'Look up Aitogy’s fixed Base stations.'],
+        ['trạm cố định có tọa độ', 'fixed stations with coordinates'],
+        ['Danh sách trạm Base cố định', 'Fixed Base Station List'],
+        ['Đăng nhập Aitogy Base', 'Sign in to Aitogy Base'],
+        ['Chào mừng trở lại.', 'Welcome back.'],
+        ['Dùng tài khoản của bạn để vào bảng điều khiển.', 'Use your account to open the dashboard.'],
+        ['Quản lý trạm Base', 'Manage Base stations'],
+        ['Theo dõi trạng thái trạm, cấu hình thiết bị và quản lý kết nối NTRIP.', 'Monitor stations, configure devices, and manage NTRIP connections.'],
+        ['Về trang chủ', 'Back to home'],
+        ['Không thể kết nối để đăng nhập. Vui lòng thử lại.', 'Could not connect to sign in. Please try again.'],
+        ['Hiện mật khẩu', 'Show password'],
+        ['Ẩn mật khẩu', 'Hide password'],
+        ['Đang tải bản đồ…', 'Loading map…'],
+        ['Không tải được bản đồ trạm. Vui lòng thử lại.', 'Could not load the station map. Please try again.'],
+        ['Chế độ ngủ', 'Sleep mode'],
         ['Theo dõi trạm tham chiếu GNSS và truy cập dữ liệu hiệu chỉnh RTK qua NTRIP cho khảo sát, đo đạc và tự động hóa.', 'Monitor GNSS reference stations and access RTK corrections via NTRIP for surveying, mapping, and automation.'],
         ['Mở bản đồ', 'Open Map'],
         ['Danh sách trạm Base', 'Base Station List'],
@@ -345,7 +383,7 @@
         ['Chưa có Base 4G trong danh sách của bạn.', 'No mobile 4G bases in your station list.'],
         ['Chưa có trạm cố định trong danh sách của bạn.', 'No fixed stations in your station list.'],
         ['Bản đồ toàn hệ thống', 'System-wide map'],
-        ['Bản đồ Trạm Base Toàn Quốc', 'National Base Station Map'],
+        ['Bản đồ trạm Base Aitogy', 'Aitogy Base Station Map'],
         ['Quay lại danh sách trạm', 'Back to station list'],
         ['Vận hành', 'Operate'],
         ['Hoạt động', 'Operations'],
@@ -1457,7 +1495,7 @@
     };
     const enNumericUnits = new Map(Object.entries(viNumericUnits).flatMap(([vi, [singular, plural]]) => [[singular, vi], [plural, vi]]));
     const numericUnitPatterns = {
-        en: new RegExp(String.raw`(^|[^\p{L}\p{N}])(\d+)\s*(${Object.keys(viNumericUnits).map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu'),
+        en: new RegExp(String.raw`(^|[^\p{L}\p{N}])(\d+)\s*(${Object.keys(viNumericUnits).sort((a, b) => b.length - a.length).map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu'),
         vi: new RegExp(String.raw`(^|[^\p{L}\p{N}])(\d+)\s*(${[...enNumericUnits.keys()].sort((a, b) => b.length - a.length).map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu')
     };
     const VI_REVERSE_OVERRIDES = {
@@ -1465,7 +1503,7 @@
         'ended': 'Đã kết thúc',
         'expired': 'Hết hạn',
         'locked': 'Đã khóa',
-        'read-only group': 'Group chỉ tra cứu',
+        'read-only group': 'Nhóm chỉ xem',
         'system is off': 'Hệ thống đang tắt',
         'type': 'Loại',
         'unknown': 'Không xác định',
@@ -1475,7 +1513,8 @@
         'no mountpoint assigned': 'Chưa có MP',
         'could not load the receiver list.': 'Không tải được danh sách máy.',
         'select at least one station or enter a mountpoint.': 'Vui lòng chọn ít nhất một trạm hoặc nhập Mountpoint.',
-        'receivers': 'Số receiver',
+        'receiver': 'Máy thu',
+        'receivers': 'Máy thu',
         'minutes': 'phút',
         'seconds': 'giây',
         'meters': 'mét',
@@ -1485,28 +1524,36 @@
         'servers': 'máy chủ',
         'cores': 'lõi CPU'
     };
-    const shouldIncludeTranslation = (from, language, minLength, maxLength) =>
-        !(language === 'vi' && from === 'Thu') && from.length >= minLength && from.length < maxLength;
-    const buildTranslationPlan = (language, minLength, maxLength) => {
-        const replacements = new Map();
+    function buildTranslationPlan(language) {
+        const labels = new Map();
         for (const [vietnamese, english] of translations) {
-            const from = language === 'en' ? vietnamese : english;
-            const to = language === 'en' ? english : vietnamese;
-            if (!shouldIncludeTranslation(from, language, minLength, maxLength)) continue;
-            if (!replacements.has(from.toLowerCase())) replacements.set(from.toLowerCase(), to);
+            const from = (language === 'en' ? vietnamese : english).toLowerCase();
+            if (!labels.has(from)) labels.set(from, language === 'en' ? english : vietnamese);
         }
         if (language === 'vi') {
-            for (const [english, vietnamese] of Object.entries(VI_REVERSE_OVERRIDES)) {
-                if (replacements.has(english)) replacements.set(english, vietnamese);
-            }
+            for (const [english, vietnamese] of Object.entries(VI_REVERSE_OVERRIDES)) labels.set(english, vietnamese);
         }
-        const terms = [...replacements.keys()].sort((a, b) => b.length - a.length);
-        const pattern = new RegExp(String.raw`(^|[^\p{L}\p{N}])(${terms.map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu');
-        return { pattern, replacements };
-    };
-    const longTranslationPlans = Object.fromEntries(['en', 'vi'].map(language => [language, buildTranslationPlan(language, 12, Infinity)]));
-    const shortTranslationPlans = Object.fromEntries(['en', 'vi'].map(language => [language, buildTranslationPlan(language, 0, 12)]));
-    const applyTranslationPlan = (value, plan) => value.replace(plan.pattern, (_match, prefix, from) => `${prefix}${plan.replacements.get(from.toLowerCase())}`);
+        const phrases = [...labels.keys()]
+            .filter(value => value.length >= 12 && /\p{L}\s+\p{L}/u.test(value))
+            .sort((a, b) => b.length - a.length);
+        const pattern = new RegExp(String.raw`(^|[^\p{L}\p{N}])(${phrases.map(escapePattern).join('|')})(?=$|[^\p{L}\p{N}])`, 'giu');
+        return { labels, pattern };
+    }
+
+    const plans = Object.fromEntries(['en', 'vi'].map(language => [language, buildTranslationPlan(language)]));
+    const URL_OR_HOST = /\b(?:https?|wss?|ntrips?|mqtts?|ftp):\/\/[^\s<>"']+|(?<![\p{L}\p{N}])\/[\w.%-]+(?:\/[\w.%-]+)*(?:\?[^\s<>"']*)?|\b[\w.+%-]+@[\w.-]+\.[a-z]{2,}\b|\b(?:[a-z\d-]+\.)+[a-z]{2,}(?::\d+)?\b/giu;
+    const TECHNICAL_ID = /\b[A-Z0-9]+(?:[-_][A-Z0-9]+)+\b|\b[\w\d]+(?:_[\w\d]+)+\b/gu;
+
+    function exactLabel(value, labels) {
+        const content = value.trim();
+        const match = labels.get(content.toLowerCase());
+        if (match !== undefined) return value.replace(content, () => match);
+        const withoutPunctuation = content.replace(/[.!?]+$/u, '');
+        const base = labels.get(withoutPunctuation.toLowerCase());
+        if (base === undefined) return value;
+        const punctuation = content.slice(withoutPunctuation.length);
+        return value.replace(content, () => /[.!?]$/u.test(base) ? base : base + punctuation);
+    }
 
     function translateText(value, language = currentLanguage) {
         const direction = language === 'vi' ? 'vi' : 'en';
@@ -1517,13 +1564,15 @@
             return `\uE000${index}\uE001`;
         };
         let result = String(value ?? '');
-        // UBX message identifiers contain weekday abbreviations (SAT, MON, TIM).
-        result = result.replace(/\b(?:UBX|NAV|NAV2|CFG|MON|RXM|TIM|MGA|SEC|LOG|ACK|RTCM|NMEA)(?:-[A-Z0-9]+)+\b/g, protect);
-        if (direction === 'vi' && result.trim() === 'Thu') return result.replace('Thu', 'Thứ 5');
+        const { labels, pattern } = plans[direction];
+        const exact = exactLabel(result, labels);
+        if (exact !== result) return exact;
+        result = result.replace(URL_OR_HOST, protect).replace(TECHNICAL_ID, protect);
+        result = result.replace(/\bNTRIP Server\s+[1-9]\d*\b/giu, protect);
         if (direction === 'en') {
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+điểm\s+vị trí(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} position point${Number(count) === 1 ? '' : 's'}`);
             result = result.replace(/^Từ ngày$/iu, 'From').replace(/^Đến ngày$/iu, 'To');
-            result = result.replace(/(^|[^\p{L}\p{N}])còn\s+(\d+)\s+ngày(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} days remaining`);
+            result = result.replace(/(^|[^\p{L}\p{N}])còn\s+(\d+)\s+ngày(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} ${Number(count) === 1 ? 'day' : 'days'} remaining`);
             result = result.replaceAll('KHỞI ĐỘNG LẠI', 'RESTARTING');
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+trực tuyến\s+·\s+([0-9,]{1,32})\s+ngoại tuyến\s+·\s+([0-9,]{1,32})\s+chưa đồng bộ(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, online, offline, unsynced) => `${prefix}${online} online · ${offline} offline · ${unsynced} unsynced`);
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+hoạt động\s+·\s+([0-9,]{1,32})\s+sắp hết hạn\s+·\s+([0-9,]{1,32})\s+bị khóa(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, active, expiring, blocked) => `${prefix}${active} active · ${expiring} expiring soon · ${blocked} blocked`);
@@ -1543,7 +1592,7 @@
             result = result.replace(/^Device '(.+)' removed from list by (.+)$/iu, (_match, deviceName, actor) => {
                 return `Thiết bị '${protect(deviceName)}' đã bị xóa khỏi danh sách bởi ${protect(actor)}`;
             });
-            result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+days\s+remaining(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}Còn ${count} ngày`);
+            result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+days?\s+remaining(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}Còn ${count} ngày`);
             result = result.replaceAll('RESTARTING', 'KHỞI ĐỘNG LẠI');
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+online\s+·\s+([0-9,]{1,32})\s+offline\s+·\s+([0-9,]{1,32})\s+unsynced(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, online, offline, unsynced) => `${prefix}${online} trực tuyến · ${offline} ngoại tuyến · ${unsynced} chưa đồng bộ`);
             result = result.replace(/(^|[^\p{L}\p{N}])([0-9,]{1,32})\s+active\s+·\s+([0-9,]{1,32})\s+expiring soon\s+·\s+([0-9,]{1,32})\s+blocked(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, active, expiring, blocked) => `${prefix}${active} hoạt động · ${expiring} sắp hết hạn · ${blocked} bị khóa`);
@@ -1556,7 +1605,8 @@
             result = result.replace(/(^|[^\p{L}\p{N}])Date\s+(\d{4}-\d{2}-\d{2})\s+·\s+Loading the receiver list…(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, date) => `${prefix}Ngày ${date} · đang tải danh sách receiver…`);
             result = result.replace(/^(\s*)Block\s+(\S(?:.*?\S)?)\s+\((\d+)\s+current stations?\)(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, username, count) => `${prefix}Chặn ${username} (${count} trạm hiện tại)`);
         }
-        result = applyTranslationPlan(result, longTranslationPlans[direction]);
+        result = result.split(/([·|:]\s*)/u).map(segment => exactLabel(segment, labels)).join('');
+        result = result.replace(pattern, (_match, prefix, from) => `${prefix}${protect(labels.get(from.toLowerCase()))}`);
         if (direction === 'en') result = result.replace(/(?<!\s)\s+thành công(!?)(?=$|[^\p{L}\p{N}])/giu, ' successfully$1');
         else result = result.replace(/(?<!\s)\s+successfully(!?)(?=$|[^\p{L}\p{N}])/giu, ' thành công$1');
         result = result.replace(numericPattern, (_match, prefix, count, unit) => {
@@ -1566,7 +1616,6 @@
         });
         result = result.replace(/(^|[^\p{L}\p{N}])(RTK\s+(?:CỐ ĐỊNH|FIXED|PHA ĐỘNG|FLOAT)|3D|FLOAT)(?=$|[^\p{L}\p{N}])/giu,
             (_match, prefix, term) => `${prefix}${protect(GNSS_FIX_TERMS[term.replace(/\s+/gu, ' ').trim().toLowerCase()])}`);
-        result = applyTranslationPlan(result, shortTranslationPlans[direction]);
         if (direction === 'en') result = result.replace(/(?<!\s)\s+\?/g, '?');
         return result.replace(/\uE000(\d+)\uE001/gu, (_match, index) => protectedValues[Number(index)] ?? '');
     }
@@ -1589,7 +1638,7 @@
 
     function skipTextNode(node) {
         return !node.nodeValue?.trim()
-            || node.parentElement?.closest('script,style,textarea,pre,code,noscript,[data-no-translate]');
+            || node.parentElement?.closest(NON_TRANSLATABLE);
     }
 
     function translateTextNode(node) {
@@ -1597,12 +1646,16 @@
         const current = node.nodeValue;
         const previousOutput = TEXT_OUTPUTS.get(node);
         if (!TEXT_SOURCES.has(node) || current !== previousOutput) TEXT_SOURCES.set(node, current);
-        const output = translateText(TEXT_SOURCES.get(node));
+        const english = node.parentElement?.getAttribute('data-i18n-en');
+        const output = currentLanguage === 'en' && english !== null && english !== undefined
+            ? english
+            : translateText(TEXT_SOURCES.get(node));
         TEXT_OUTPUTS.set(node, output);
         if (current !== output) node.nodeValue = output;
     }
 
     function translateAttribute(element, name) {
+        if (element.closest(NON_TRANSLATABLE)) return;
         const current = element.getAttribute(name);
         if (current == null) return;
         let sources = ATTRIBUTE_SOURCES.get(element);
@@ -1653,7 +1706,7 @@
         const landingNavbar = document.querySelector('.landing-navbar');
         const landingActions = landingNavbar?.querySelector('.landing-nav-actions');
         if (isVisible(landingNavbar) && isVisible(landingActions)) {
-            return { container: landingActions, before: landingActions.querySelector('.btn-login-nav') };
+            return { container: landingActions, before: landingActions.querySelector('.btn-login-nav, .base-login-home') };
         }
 
         for (const navbar of document.querySelectorAll('nav.navbar')) {

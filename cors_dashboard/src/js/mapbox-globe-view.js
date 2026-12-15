@@ -54,7 +54,7 @@
             this.selectedStation = options.selectedStation;
             const generation = this.generation;
             this.active = true;
-            this.projection = 'globe';
+            this.projection = options.projection || 'globe';
             this.layerState = {};
             this.featureData = {}; this.selectedProvinceCode = '';
             this.tileErrors = 0;
@@ -84,7 +84,7 @@
                 this.container.append(ionoTooltip);
                 this.map = new sdk.Map({
                     container: mapHost, accessToken: config.mapbox_public_token,
-                    style: 'mapbox://styles/mapbox/satellite-streets-v12', projection: 'globe',
+                    style: 'mapbox://styles/mapbox/satellite-streets-v12', projection: this.projection,
                     center: [center.lng, center.lat], zoom: options.zoom ?? 6,
                     minZoom: 0, maxZoom: 19, maxPitch: 65, renderWorldCopies: false,
                     attributionControl: { compact: true }, fadeDuration: reducedMotion() ? 0 : 300,
@@ -105,7 +105,7 @@
                             'circle-stroke-color': '#7dd3fc', 'circle-stroke-width': 1.5 } });
                     map.addLayer({ id: 'cors-station-pins', type: 'circle', source: 'cors-stations', filter: ['!=', ['get', 'is4g'], true], paint: {
                         'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 4, 8, 7],
-                        'circle-color': ['match', ['get', 'status'], 'online', '#22c55e', 'streaming', '#22c55e', 'sleep', '#38bdf8', 'offline', '#ef4444', 'lost', '#ef4444', '#94a3b8'],
+                        'circle-color': ['match', ['get', 'status'], ['online', 'streaming', 'starting'], '#22c55e', 'sleep', '#38bdf8', ['offline', 'lost'], '#ef4444', '#94a3b8'],
                         'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2,
                     } });
                     this._installLayers();
@@ -202,7 +202,9 @@
                     clearTimeout(this.resumeTimer);
                 };
                 const canvas = map.getCanvas();
-                canvas.addEventListener('webglcontextlost', () => this._fail('WebGL bị gián đoạn.'));
+                canvas.addEventListener('webglcontextlost', () => {
+                    if (this.map === map) this._fail('WebGL bị gián đoạn.');
+                });
                 canvas.addEventListener('pointerdown', () => { pause(); map.stop(); });
                 canvas.addEventListener('wheel', () => { pause(); this._resume(); }, { passive: true });
                 canvas.addEventListener('keydown', () => { pause(); this._resume(); });
@@ -574,10 +576,13 @@
             this.ready = false; this.spinning = false; this.flying = false; this.interacting = false; this.accessDenied = false;
             this.popup?.remove(); this.popup = null;
             this.ionoTooltip?.remove(); this.ionoTooltip = null;
-            this.map?.remove(); this.map = null;
+            const map = this.map;
+            this.map = null;
+            map?.remove();
             this.mapHost?.remove(); this.mapHost = null;
             this._clearStatus(); this.container = null;
         }
     }
+    window.createMapboxGlobeView = () => new MapboxGlobeView();
     window.MapboxGlobeView = new MapboxGlobeView();
 })();

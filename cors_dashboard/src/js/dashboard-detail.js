@@ -300,14 +300,16 @@ const RoverManagementPanel = memo(function RoverManagementPanel({ device }) {
                                             <div className="bg-primary rounded-circle p-2 me-2 d-flex align-items-center justify-content-center" style={{ width: '32px', height: '32px' }}>
                                                 <i className="bi bi-person-fill text-white"></i>
                                             </div>
-                                            <strong>{rover.username}</strong>
+                                            <strong translate="no">{rover.username}</strong>
                                         </div>
                                     </td>
-                                    <td className="font-monospace text-warning">{rover.password}</td>
+                                    <td className="font-monospace text-warning" translate="no">{rover.password}</td>
                                     <td className="text-center">
                                         <span className="badge bg-info text-dark border border-info-subtle">
                                             <i className="bi bi-broadcast me-1"></i>
-                                            {selectedMountpoint || availableMountpoints[0]?.name || 'Mặc định'}
+                                            {selectedMountpoint || availableMountpoints[0]?.name
+                                                ? <span translate="no">{selectedMountpoint || availableMountpoints[0].name}</span>
+                                                : 'Mặc định'}
                                         </span>
                                     </td>
                                     <td className="text-center">
@@ -1178,7 +1180,7 @@ function DetailsPanelName({device, role, canEdit, isEditingName, setIsEditingNam
     );
     return (
         <div className="d-flex align-items-center me-3">
-            <h4 className="mb-0 me-2 text-truncate" style={{maxWidth: 'min(350px, calc(100vw - 120px))'}} title={device.name}>{device.name}</h4>
+            <h4 className="mb-0 me-2 text-truncate" style={{maxWidth: 'min(350px, calc(100vw - 120px))'}} title={device.name} translate="no">{device.name}</h4>
             {role === 'coordinator' && !canEdit && <span className="badge bg-secondary">Chỉ xem</span>}
             {canEdit && <button className="btn btn-link text-muted p-0 ms-1"
                 onClick={() => { setTempName(device.name); setIsEditingName(true); }}

@@ -24,7 +24,10 @@ async def get_public_map_config(response: Response):
 
 @router.get("/login", include_in_schema=False)
 async def serve_login():
-    return RedirectResponse(url="/", status_code=307)
+    return FileResponse("../frontend/index.html", headers={
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+    })
 
 @router.get("/monitoring", include_in_schema=False)
 async def serve_monitoring():

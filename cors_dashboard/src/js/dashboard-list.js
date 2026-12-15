@@ -300,7 +300,7 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
 
             <div className="dashboard-device-card__top d-flex justify-content-between align-items-start mb-1 ps-2">
                 <div className="flex-grow-1 pe-2">
-                    <button type="button" className="device-name stretched-link bg-transparent border-0 p-0 text-start" title={device.name || device.serial} aria-pressed={isSelected} onClick={() => onSelect(device.serial)}>
+                    <button type="button" className="device-name stretched-link bg-transparent border-0 p-0 text-start" title={device.name || device.serial} translate="no" aria-pressed={isSelected} onClick={() => onSelect(device.serial)}>
                         {device.name || device.serial}
                     </button>
                     {!metrics.hideStatusBadge && (

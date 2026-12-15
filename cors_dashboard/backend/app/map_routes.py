@@ -16,6 +16,7 @@ from . import auth, crud, models, schemas
 
 PROVINCE_DATASET_PATTERN = '^(current|legacy)$'
 from .database import get_auth_db, get_db
+from .mobile_base import is_readonly_base
 from .operations_routes import _device_total_bps
 from .status_reconciler import normalize_station_snapshot
 
@@ -117,6 +118,7 @@ def _public_map_item(dev: models.Device) -> Optional[dict]:
         "streams": _public_map_streams(dev),
         "ntrip_status": schemas.redact_config_secrets(dev.ntrip_status),
         "is_provisioned": dev.is_provisioned,
+        "is_mobile": crud.is_mobile_base(dev.serial) or is_readonly_base(dev),
         "ntrip_connected": getattr(dev, "ntrip_connected", False),
         "bps": _device_total_bps(dev),
     }
@@ -187,7 +189,7 @@ async def get_public_map_stations(
     items = await _get_map_station_items(response, db)
     guest_fields = {
         "serial", "name", "status", "timestamp", "offline_since", "lat", "lon", "alt",
-        "ntrip_connected", "bps", "is_provisioned",
+        "ntrip_connected", "bps", "is_provisioned", "is_mobile",
     }
     return [{field: value for field, value in item.items() if field in guest_fields} for item in items]
 

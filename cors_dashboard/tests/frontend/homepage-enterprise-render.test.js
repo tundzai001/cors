@@ -46,7 +46,7 @@ function loadHomepage({ reducedMotion = false, token = null } = {}) {
         localStorage: { getItem: () => token },
         sessionStorage: { getItem: () => null },
     }, { filename: sourcePath });
-    return { render: (props = {}) => window.HomePageEnterprise(props), effects, calls, observers };
+    return { render: (props = {}) => window.HomePageEnterprise(props), renderLogin: () => window.BaseLogin(), effects, calls, observers };
 }
 
 function findAll(node, predicate) {
@@ -56,17 +56,20 @@ function findAll(node, predicate) {
     return predicate(node) ? [node, ...children] : children;
 }
 
-test('landing shows network totals and canonical station directory links', () => {
+test('landing shows network totals and links only to fixed Base stations', () => {
     const tree = loadHomepage().render({
         devices: [
-            { serial: 'PI-1', name: 'Trạm Hà Nội / Bắc', status: 'online' },
+            { serial: 'PI-1', name: 'Trạm Hà Nội / Bắc', status: 'online', is_mobile: false },
             { serial: 'PI-2', name: 'Station Two', status: 'offline' },
+            { serial: 'LTE-1', name: '4G station', status: 'online', is_mobile: true },
+            { serial: 'ESP_BASE', name: 'Mobile station', status: 'online' },
+            { serial: 'MONITOR_7001', name: 'Read-only caster', status: 'online' },
         ],
         networkSummary: { total_stations: 12, active_stations: 7, coverage_areas: 5 },
     });
     const links = findAll(tree, node => node.type === 'a' && node.props.href?.startsWith('/station/'));
     assert.deepEqual(links.map(link => link.props.href), ['/station/tram.ha.noi.bac', '/station/station.two']);
-    assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [12, 7, 5]);
+    assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
     assert.deepEqual(findAll(tree, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
 });
 
@@ -74,31 +77,34 @@ test('landing keeps map access available when the station list is empty', () => 
     const app = loadHomepage();
     const tree = app.render({ devices: [], networkSummary: { total_stations: 0, active_stations: 0, coverage_areas: 0 } });
     assert.equal(findAll(tree, node => node.type === 'ul').length, 0);
-    assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [0, 0, 0]);
+    assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [0, 0]);
     for (const mapButton of findAll(tree, node => node.type === 'button'
         && node.children.some(child => child === 'Xem bản đồ trạm' || child === 'Mở bản đồ '))) {
-        mapButton.props.onClick();
+        mapButton.props.onClick({ currentTarget: {} });
     }
     assert.deepEqual(app.calls, ['map', 'map']);
 });
 
-test('system access opens the animated login drawer or routes signed-in users to the dashboard', () => {
+test('system access links to the login page and preserves signed-in dashboard access', () => {
     const visitor = loadHomepage();
     const visitorTree = visitor.render();
-    const [login] = findAll(visitorTree, node => typeof node.type === 'function');
-    login.props.dialogRef.current = { showModal: () => visitor.calls.push('login') };
-    const [navButton] = findAll(visitorTree, node => node.props.className?.includes('btn-login-nav'));
-    navButton.props.onClick();
-    assert.deepEqual(visitor.calls, ['login']);
+    const guestLinks = findAll(visitorTree, node => node.type === 'a' && node.props.href === '/login');
+    assert.equal(guestLinks.length, 2);
 
-    const drawer = login.type(login.props);
-    const fields = findAll(drawer, node => node.type === 'label' || node.props.type === 'submit');
-    assert.equal(drawer.type, 'dialog');
+    const login = visitor.renderLogin();
+    const [form] = findAll(login, node => node.type === 'form');
+    const fields = findAll(form, node => node.props.style?.['--step']);
     assert.deepEqual(fields.map(field => field.props.style['--step']), [2, 3, 4, 5]);
+    const [password] = findAll(form, node => node.props.id === 'base-password');
+    const [toggle] = findAll(form, node => node.props['aria-controls'] === password.props.id);
+    assert.equal(password.props.type, 'password');
+    assert.equal(toggle.props.type, 'button');
+    assert.equal(toggle.props['aria-label'], 'Hiện mật khẩu');
 
     const member = loadHomepage({ token: 'fixture-token' });
     const [accessButton] = findAll(member.render(), node => node.children.includes('Vào bảng điều khiển'));
-    accessButton.props.onClick();
+    assert.equal(accessButton.props.href, '/');
+    accessButton.props.onClick({ preventDefault() {} });
     assert.deepEqual(member.calls, ['dashboard']);
 });
 

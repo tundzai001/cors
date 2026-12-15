@@ -7,7 +7,7 @@
     let sessionInvalidated = false;
 
     function isPublicRoute(pathname = window.location.pathname) {
-        return PUBLIC_ROUTES.some(route => route === '/' ? pathname === '/' : pathname.startsWith(route));
+        return pathname === '/login' || PUBLIC_ROUTES.some(route => route === '/' ? pathname === '/' : pathname.startsWith(route));
     }
 
     function isPublicApiUrl(url) {

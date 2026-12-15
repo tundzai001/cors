@@ -3,9 +3,10 @@ import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from fastapi import Response
 
 from app import main
-from app.map_routes import _public_map_item
+from app.map_routes import _public_map_item, get_public_map_stations
 from app.operations_routes import _build_ops_alerts, _ops_events_query, get_ops_events
 
 
@@ -26,6 +27,7 @@ class OperationsEventScopeTests(unittest.IsolatedAsyncioTestCase):
         result = _public_map_item(device)
 
         self.assertNotIn('service_config', result)
+        self.assertIs(result['is_mobile'], False)
         self.assertEqual(result['mountpoint'], 'MOUNT-1')
         self.assertIsNone(result['ntrip_status']['password'])
         self.assertIsNone(result['ntrip_status']['server1']['pwd'])
@@ -33,6 +35,23 @@ class OperationsEventScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('caster-secret', repr(result))
         self.assertNotIn('stream-secret', repr(result))
         self.assertNotIn('status-secret', repr(result))
+
+        for serial, mountpoint in (('ESP_TEST', 'BASE'), ('MONITOR_71234', 'BASE'), ('LTE_TEST', '71234')):
+            with self.subTest(serial=serial):
+                device.serial = serial
+                device.service_config = {'mountpoint1': mountpoint}
+                self.assertIs(_public_map_item(device)['is_mobile'], True)
+
+    async def test_public_map_returns_station_type_without_caster_config(self):
+        items = [
+            {'serial': 'FIXED', 'is_mobile': False, 'mountpoint': 'BASE'},
+            {'serial': 'MOBILE', 'is_mobile': True, 'service_config': {'password': 'fixture'}},
+        ]
+        with patch("app.map_routes._get_map_station_items", AsyncMock(return_value=items)):
+            result = await get_public_map_stations(Response(), object())
+        self.assertEqual(result, [
+            {'serial': 'FIXED', 'is_mobile': False}, {'serial': 'MOBILE', 'is_mobile': True},
+        ])
 
     async def test_global_caster_alerts_are_admin_only(self):
         auth_db, devices_db = object(), object()

@@ -25,20 +25,20 @@
     <meta property="og:site_name" content="Hệ thống Base Aitogy">
     <meta property="og:locale" content="vi_VN">
     <meta property="og:url" content="https://base.aitogy.com/">
-    <meta property="og:title" content="Hệ thống Base Aitogy | Mạng lưới trạm Base GNSS/RTK">
-    <meta property="og:description" content="Quản lý, giám sát mạng lưới trạm Base Aitogy và tra cứu trạm phục vụ khảo sát, đo đạc GNSS/RTK tại Việt Nam.">
+    <meta property="og:title" content="Mạng lưới trạm Base Aitogy | GNSS/RTK">
+    <meta property="og:description" content="Tra cứu và giám sát mạng lưới trạm Base Aitogy phục vụ khảo sát, đo đạc GNSS/RTK.">
     <meta property="og:image" content="https://base.aitogy.com/assets/img/aitogy.png">
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="https://base.aitogy.com/">
-    <meta property="twitter:title" content="Hệ thống Base Aitogy | Mạng lưới trạm Base GNSS/RTK">
+    <meta property="twitter:title" content="Mạng lưới trạm Base Aitogy | GNSS/RTK">
     <meta property="twitter:description"
-        content="Quản lý, giám sát mạng lưới trạm Base Aitogy và tra cứu trạm phục vụ khảo sát, đo đạc GNSS/RTK tại Việt Nam.">
+        content="Tra cứu và giám sát mạng lưới trạm Base Aitogy phục vụ khảo sát, đo đạc GNSS/RTK.">
     <meta property="twitter:image" content="https://base.aitogy.com/assets/img/aitogy.png">
 
     <link rel="canonical" href="https://base.aitogy.com/" />
-    <title>Hệ thống Base Aitogy | Mạng lưới trạm Base GNSS/RTK</title>
+    <title>Mạng lưới trạm Base Aitogy | GNSS/RTK</title>
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
@@ -91,7 +91,7 @@
             route === '/' ? currentPath === '/' : currentPath.startsWith(route)
         );
 
-        if (!isPublicRoute && !localStorage.getItem('access_token') && !sessionStorage.getItem('access_token')) {
+        if (currentPath !== '/login' && !isPublicRoute && !localStorage.getItem('access_token') && !sessionStorage.getItem('access_token')) {
             window.location.href = '/';
         }
       }
@@ -118,7 +118,7 @@
     <link rel="stylesheet" href="/assets/css/dist/mapbox-gl-sdk.min.css?v=3.9.3">
     <link rel="stylesheet" href="/assets/css/dist/ops-ui.min.css?v=20261028-security-v2">
     <link rel="stylesheet" href="/assets/css/dist/responsive-layout.min.css?v=20260730-toggle-fix-v1">
-    <link rel="stylesheet" href="/assets/css/dist/base-landing.min.css?v=20261215-base-landing-v3">
+    <link rel="stylesheet" href="/assets/css/dist/base-landing.min.css?v=20261215-base-landing-v5">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" integrity="sha384-Gu3KVV2H9d+yA4QDpVB7VcOyhJlAVrcXd0thEjr4KznfaFPLe0xQJyonVxONa4ZC" crossorigin="anonymous" />
 
     <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -300,7 +300,7 @@
             </div>
 
             <div class="d-flex align-items-center"><span id="connection-status" class="navbar-text me-3 fs-5" title="Trạng thái kết nối WebSocket"></span>
-                <span id="user-info" class="navbar-text me-3 d-none d-md-inline"></span>
+                <span id="user-info" translate="no" class="navbar-text me-3 d-none d-md-inline"></span>
                 <button id="login-btn" class="btn btn-sm btn-primary me-2 d-none">Đăng nhập</button>
                 <button id="logout-btn" class="btn btn-sm btn-outline-danger d-none">
                     <i class="bi bi-box-arrow-right"></i>
@@ -315,6 +315,9 @@
         <!-- VIEW 0: ENTERPRISE HOMEPAGE (PUBLIC) -->
         <div id="view-homepage" class="d-none">
             <div id="homepage-root"></div>
+        </div>
+        <div id="view-login" class="d-none">
+            <div id="base-login-root"></div>
         </div>
 
         <!-- VIEW 1: DASHBOARD -->
@@ -387,7 +390,7 @@
         </div>
     </main>
 <!-- Public Map Modal (Like Login Page) -->
-    <div class="modal fade" id="publicMapModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="publicMapModal" tabindex="-1" aria-hidden="true" aria-labelledby="publicMapTitle">
         <div class="modal-dialog modal-fullscreen">
             <div class="modal-content bg-dark text-light">
                 <div class="modal-header public-map-header">
@@ -396,8 +399,7 @@
                             <i class="bi bi-globe-asia-australia"></i>
                         </span>
                         <div class="public-map-title-text">
-                            <h5 class="modal-title">Bản đồ Trạm Base Toàn Quốc</h5>
-                            <span>Mạng lưới trạm tham chiếu GNSS/RTK Aitogy</span>
+                            <h2 class="modal-title" id="publicMapTitle">Bản đồ trạm Base Aitogy</h2>
                         </div>
                     </div>
                     <div class="public-map-header-actions">
@@ -413,7 +415,8 @@
                     </div>
                 </div>
                 <div class="modal-body p-0">
-                    <div id="publicMapContainer" style="height: 100%; width: 100%;"></div>
+                    <div id="publicMapContainer"></div>
+                    <div id="publicMapStatus" class="mapbox-globe-status" role="status">Đang tải bản đồ…</div>
                 </div>
             </div>
         </div>
@@ -429,7 +432,7 @@
 
     <!-- JSX entrypoints are precompiled into /js/dist by scripts/build_frontend_js.ps1. -->
     <script src="/assets/js/dist/api-routes.min.js?v=20260926-configured-relay-power-v1"></script>
-    <script src="/assets/js/dist/api-client.min.js?v=20261128-sonar-browser-detect-v1"></script>
+    <script src="/assets/js/dist/api-client.min.js?v=20261215-base-landing-v5"></script>
     <script src="/assets/js/dist/device-api.min.js?v=20261101-command-api-v1"></script>
     <script src="/assets/js/dist/analytics-tracker.min.js?v=20261028-analytics-v1" defer></script>
     <script src="/assets/js/dist/ops-ui.min.js?v=20261009-notifications-v1"></script>
@@ -442,26 +445,26 @@
     <script src="/assets/js/dist/globe-3d-math.min.js?v=20261016-world-view-v3"></script>
     <script src="/assets/js/dist/globe-3d-satellites.min.js?v=20261105-accessibility-v1"></script>
     <script src="/assets/js/dist/globe-3d-view.min.js?v=20261105-sonar-cleanup-v1"></script>
-    <script src="/assets/js/dist/mapbox-globe-view.min.js?v=20261017-cors-cuc-health-v1"></script>
+    <script src="/assets/js/dist/mapbox-globe-view.min.js?v=20261215-public-mapbox-v1"></script>
 
     <script src="/assets/js/dist/react-components.min.js?v=20261201-auth-map-popup-xss-v1"></script>
     <script src="/assets/js/dist/coordinate-clipboard.min.js?v=20261023-exact-decimal-v2"></script>
     <script src="/assets/js/dist/receiver-coordinates.min.js?v=20261105-sonar-cleanup-v1"></script>
     <script src="/assets/js/dist/dashboard-forms.min.js?v=20261201-gnss-status-fix-v2"></script>
-    <script src="/assets/js/dist/dashboard-list.min.js?v=20261213-mobile-station-fix-v1"></script>
-    <script src="/assets/js/dist/dashboard-live.min.js?v=20261128-sonar-satellite-mapping-v5"></script>
+    <script src="/assets/js/dist/dashboard-list.min.js?v=20261215-i18n-v2"></script>
+    <script src="/assets/js/dist/dashboard-live.min.js?v=20261215-i18n-v2"></script>
     <script src="/assets/js/dist/stations-map-search.min.js?v=20261105-sonar-cleanup-v1"></script>
-    <script src="/assets/js/dist/dashboard-detail.min.js?v=20261128-sonar-fixes-v2"></script>
-    <script src="/assets/js/dist/stations-map.min.js?v=20261128-sonar-popup-depth-v3"></script>
-    <script src="/assets/js/dist/homepage-enterprise.v2.min.js?v=20261215-base-landing-v3"></script>
+    <script src="/assets/js/dist/dashboard-detail.min.js?v=20261215-i18n-v2"></script>
+    <script src="/assets/js/dist/stations-map.min.js?v=20261215-i18n-v2"></script>
+    <script src="/assets/js/dist/homepage-enterprise.v2.min.js?v=20261215-base-landing-v5"></script>
     <script src="/assets/js/dist/enterprise-station-detail.min.js?v=20260731-precompiled-v1"></script>
     <script src="/assets/js/dist/blog-system.min.js?v=20261029-base-seo-v2"></script>
     <script src="/assets/js/dist/api-docs.min.js?v=20261024-base-domain-v1"></script>
     <script src="/assets/js/dist/advanced-features.min.js?v=20261105-accessibility-v1"></script>
 
-    <script src="/assets/js/dist/i18n.min.js?v=20261215-base-landing-v2"></script>
-    <script src="/assets/js/dist/nav-manager.min.js?v=20261028-security-v2"></script>
-    <script src="/assets/js/dist/main.min.js?v=20261213-mobile-station-fix-v1"></script>
+    <script src="/assets/js/dist/i18n.min.js?v=20261215-base-landing-v5"></script>
+    <script src="/assets/js/dist/nav-manager.min.js?v=20261215-base-landing-v5"></script>
+    <script src="/assets/js/dist/main.min.js?v=20261215-base-landing-v5"></script>
 </body>
 
 </html>

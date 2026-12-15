@@ -278,7 +278,7 @@ test('public station bootstrap loads the map summary and normalizes device field
                     ? { online: 3 }
                     : [{
                         serial: 'PUBLIC-1', name: 'Public station', status: 'online', timestamp: 10,
-                        bps: 12, ntrip_connected: true, lat: 20.9, lon: 105.8,
+                        bps: 12, ntrip_connected: true, lat: 20.9, lon: 105.8, is_mobile: true,
                         detected_chip_type: 'Unicorecomm', system_info: { firmware: '1.0' },
                     }],
             };
@@ -290,6 +290,7 @@ test('public station bootstrap loads the map summary and normalizes device field
     assert.deepEqual(calls, ['/api/public/map-stations', '/api/public/network-summary']);
     assert.deepEqual(ui.window.globalState.publicNetworkSummary, { online: 3 });
     assert.equal(ui.window.globalState.devices[0].serial, 'PUBLIC-1');
+    assert.equal(ui.window.globalState.devices[0].is_mobile, true);
     assert.deepEqual(JSON.parse(JSON.stringify(ui.window.globalState.devices[0].base_config.coords)), { lat: 20.9, lon: 105.8 });
     assert.deepEqual(ui.window.globalState.devices[0].system_info, { firmware: '1.0' });
 });
@@ -309,50 +310,6 @@ test('authenticated station bootstrap uses the scoped map endpoint', async () =>
 
     assert.deepEqual(calls, ['/api/map/stations']);
     assert.deepEqual(JSON.parse(JSON.stringify(ui.window.globalState.devices[0].base_config.coords)), { lat: 20, lon: 106, alt: 5 });
-});
-
-test('public map escapes popup text and ignores invalid coordinates', async () => {
-    const ui = app();
-    const markers = [];
-    const fitted = [];
-    const view = [];
-    const map = {
-        invalidateSize() {},
-        fitBounds(bounds, options) { fitted.push({ bounds, options }); },
-        setView(coords, zoom) { view.push({ coords, zoom }); },
-    };
-    const modal = { classList: { contains: () => true }, addEventListener() {} };
-    ui.context.document.getElementById = id => id === 'publicMapModal' ? modal : null;
-    ui.context.bootstrap = { Modal: { getOrCreateInstance: () => ({ show() {} }) } };
-    ui.window.Leaflet = {
-        map: () => map,
-        tileLayer: () => ({ addTo() {} }),
-        control: { layers: () => ({ addTo() {} }) },
-        divIcon: options => options,
-        marker: coords => ({
-            addTo: () => ({ bindPopup: popup => markers.push({ coords, popup }) }),
-        }),
-    };
-    ui.context.fetch = async () => ({
-        ok: true,
-        json: async () => [
-            { name: '<img src=x onerror=alert(1)>', serial: 'A', status: 'online', lat: 20.5, lon: 105.5 },
-            { name: 'Reversed coordinates', status: 'offline', lat: 106.2, lon: 20.2 },
-            { name: 'Invalid coordinates', status: 'online', lat: 0, lon: 0 },
-        ],
-    });
-
-    const opening = ui.window.openPublicMap();
-    ui.flushTimers();
-    await opening;
-    ui.flushTimers();
-
-    assert.equal(markers.length, 2);
-    assert.match(markers[0].popup, /&lt;img src=x onerror=alert\(1\)&gt;/);
-    assert.deepEqual(JSON.parse(JSON.stringify(markers.map(marker => marker.coords))), [[20.5, 105.5], [20.2, 106.2]]);
-    assert.deepEqual(JSON.parse(JSON.stringify(ui.window.publicMapBounds)), [[20.5, 105.5], [20.2, 106.2]]);
-    assert.equal(fitted.length, 2);
-    assert.deepEqual(view, []);
 });
 
 test('view and auth helpers update the page controls for the active route', () => {

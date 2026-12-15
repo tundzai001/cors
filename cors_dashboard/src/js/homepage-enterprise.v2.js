@@ -1,13 +1,23 @@
-/* Login Panel Component */
-const LoginPanel = ({ dialogRef }) => {
+function finishBaseEntrance(event) {
+    for (let element = event.target; element !== event.currentTarget && element; element = element.parentElement) {
+        for (const animation of element.getAnimations?.() ?? []) {
+            if (animation.animationName === 'base-slide-in') animation.finish();
+        }
+    }
+}
+
+/* Login Page Component */
+const BaseLogin = () => {
     const [username, setUsername] = React.useState('');
     const [password, setPassword] = React.useState('');
+    const [showPassword, setShowPassword] = React.useState(false);
     const [remember, setRemember] = React.useState(false);
     const [error, setError] = React.useState('');
     const [loading, setLoading] = React.useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (loading) return;
         if (!username.trim() || !password) {
             setError('Vui lòng nhập đầy đủ thông tin!');
             return;
@@ -15,9 +25,8 @@ const LoginPanel = ({ dialogRef }) => {
         setLoading(true);
         setError('');
         try {
-            const clientMeta = window.ApiClient && typeof window.ApiClient.getClientMeta === 'function'
-                ? await window.ApiClient.getClientMeta()
-                : { device_id: null, device_name: null, local_ip: null };
+            const api = window.ApiClient;
+            const clientMeta = await api.getClientMeta();
 
             const res = await fetch('/api/auth/login', {
                 method: 'POST',
@@ -31,67 +40,87 @@ const LoginPanel = ({ dialogRef }) => {
                     local_ip: clientMeta.local_ip
                 })
             });
-            const data = await res.json();
-            if (!res.ok) {
-                let msg = data.detail;
-                if (Array.isArray(msg)) msg = msg.map(e => `${(e.loc||[]).join('.')}: ${e.msg}`).join('\n');
-                else if (typeof msg === 'object') msg = JSON.stringify(msg);
-                throw new Error(msg || 'Đăng nhập thất bại');
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.access_token) {
+                setError(typeof data.detail === 'string' && data.detail || 'Đăng nhập thất bại');
+                setLoading(false);
+                return;
             }
-            if (remember) {
-                localStorage.setItem('access_token', data.access_token);
-                sessionStorage.removeItem('access_token');
-            } else {
-                sessionStorage.setItem('access_token', data.access_token);
-                localStorage.removeItem('access_token');
-            }
-            window.location.href = '/';
-        } catch (err) {
-            setError(err.message);
+            api.setToken(data.access_token, remember);
+            window.location.assign('/');
+        } catch {
+            setError('Không thể kết nối để đăng nhập. Vui lòng thử lại.');
             setLoading(false);
         }
     };
 
     return (
-        <dialog ref={dialogRef} className="base-login" aria-labelledby="base-login-title"
-            onClick={event => {
-                if (event.target === event.currentTarget) dialogRef.current.close();
-            }}>
-            <div className="base-login-content">
-                <button type="button" className="base-login-close base-enter" aria-label="Đóng đăng nhập"
-                    autoFocus onClick={() => dialogRef.current.close()}>
-                    <i className="bi bi-x-lg" aria-hidden="true" />
-                </button>
-                <header className="base-login-header base-enter" style={{ '--step': 1 }}>
-                    <img src="/assets/img/aitogy.png" alt="Aitogy" width="82" height="36" />
-                    <h2 id="base-login-title">Đăng nhập</h2>
-                </header>
-                <form onSubmit={handleSubmit}>
-                    {error && <p className="login-error" role="alert">{error}</p>}
-                    <label className="base-login-field base-enter" style={{ '--step': 2 }}>
-                        Tên đăng nhập
-                        <input className="login-input" value={username} autoComplete="username"
-                            autoCapitalize="none" spellCheck={false} required
-                            onChange={event => setUsername(event.target.value)} />
-                    </label>
-                    <label className="base-login-field base-enter" style={{ '--step': 3 }}>
-                        Mật khẩu
-                        <input className="login-input" type="password" value={password}
-                            autoComplete="current-password" required
-                            onChange={event => setPassword(event.target.value)} />
-                    </label>
-                    <label className="base-login-remember base-enter" style={{ '--step': 4 }}>
-                        <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
-                        Ghi nhớ đăng nhập
-                    </label>
-                    <button type="submit" className="base-button base-button-primary base-enter"
-                        style={{ '--step': 5 }} disabled={loading}>
-                        {loading && <span className="spinner-border spinner-border-sm" aria-hidden="true" />}
-                        {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
-                    </button>
-                </form>
+        <div className="base-landing base-auth-page" onFocusCapture={finishBaseEntrance}>
+            <nav className="landing-navbar" aria-label="Điều hướng chính">
+                <div className="base-shell base-nav">
+                    <a className="landing-nav-brand base-enter" href="/">
+                        <img src="/assets/img/aitogy.png" alt="Aitogy" width="74" height="32" />
+                        <span>Base</span>
+                    </a>
+                    <div className="landing-nav-actions base-enter" style={{ '--step': 1 }}>
+                        <a className="base-button base-button-outline base-login-home" href="/">
+                            <i className="bi bi-arrow-left" aria-hidden="true" /> Về trang chủ
+                        </a>
+                    </div>
+                </div>
+            </nav>
+            <div className="base-login">
+                <section className="base-login-visual" aria-labelledby="base-login-visual-title">
+                    <div className="base-login-intro">
+                        <p className="base-eyebrow base-enter">Mạng lưới trạm Base Aitogy</p>
+                        <h2 className="base-enter" id="base-login-visual-title" style={{ '--step': 1 }}>Quản lý trạm Base</h2>
+                        <p className="base-enter" style={{ '--step': 2 }}>Theo dõi trạng thái trạm, cấu hình thiết bị và quản lý kết nối NTRIP.</p>
+                    </div>
+                    <img className="base-login-backdrop" src="/assets/img/base-landing-satellite.webp"
+                        alt="" width="1920" height="654" decoding="async" />
+                    <img className="base-login-outline base-enter" src="/assets/img/vietnam-map.svg"
+                        alt="" width="634" height="875" decoding="async" style={{ '--step': 3 }} />
+                </section>
+                <section className="base-login-content" aria-labelledby="base-login-title">
+                    <header className="base-login-header">
+                        <h1 className="base-enter" id="base-login-title">Chào mừng trở lại.</h1>
+                        <p className="base-enter" style={{ '--step': 1 }}>Dùng tài khoản của bạn để vào bảng điều khiển.</p>
+                    </header>
+                    <form onSubmit={handleSubmit} method="post" action="/api/auth/login">
+                        <div className="base-login-field base-enter" style={{ '--step': 2 }}>
+                            <label htmlFor="base-username">Tên đăng nhập</label>
+                            <input id="base-username" className="login-input" name="username" value={username} autoComplete="username"
+                                autoCapitalize="none" spellCheck={false} required
+                                onChange={event => setUsername(event.target.value)} />
+                        </div>
+                        <div className="base-login-field base-enter" style={{ '--step': 3 }}>
+                            <label htmlFor="base-password">Mật khẩu</label>
+                            <div className="base-login-password">
+                                <input id="base-password" className="login-input" name="password"
+                                    type={showPassword ? 'text' : 'password'} value={password}
+                                    autoComplete="current-password" autoCapitalize="none" spellCheck={false} required
+                                    onChange={event => setPassword(event.target.value)} />
+                                <button type="button" className="base-password-toggle" aria-controls="base-password"
+                                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                    onClick={() => setShowPassword(value => !value)}>
+                                    <i className={showPassword ? 'bi bi-eye-slash' : 'bi bi-eye'} aria-hidden="true" />
+                                </button>
+                            </div>
+                        </div>
+                        <label className="base-login-remember base-enter" style={{ '--step': 4 }}>
+                            <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
+                            Ghi nhớ đăng nhập
+                        </label>
+                        {error && <p className="login-error" role="alert">{error}</p>}
+                        <button type="submit" className="base-button base-button-primary base-enter"
+                            style={{ '--step': 5 }} disabled={loading} aria-busy={loading}>
+                            {loading && <span className="spinner-border spinner-border-sm" aria-hidden="true" />}
+                            {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
+                        </button>
+                    </form>
+                </section>
             </div>
-        </dialog>
+        </div>
     );
 };
 
@@ -106,7 +135,6 @@ const toStationSlug = (value) => String(value || '')
 
 const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     const isLoggedIn = !!(localStorage.getItem('access_token') || sessionStorage.getItem('access_token'));
-    const dialog = React.useRef(null);
     const page = React.useRef(null);
 
     React.useEffect(() => {
@@ -122,60 +150,69 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         return () => observer.disconnect();
     }, []);
 
-    const openSystem = () => {
-        if (isLoggedIn) window.switchView?.('dashboard');
-        else dialog.current?.showModal();
+    const systemHref = isLoggedIn ? '/' : '/login';
+    const openSystem = event => {
+        if (!isLoggedIn || !window.switchView || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        window.switchView('dashboard');
     };
-    const openMap = () => window.openPublicMap?.();
+    const openMap = event => window.openPublicMap?.(event.currentTarget);
+    const fixedStations = devices.filter(device => !(device.is_mobile ?? /^(?:esp_|monitor_7)/i.test(String(device.serial || '').trim())));
     const stationTotal = networkSummary?.total_stations ?? (devices.length || '—');
     const activeTotal = networkSummary?.active_stations ?? (devices.length
         ? devices.filter(device => activeStatuses.has(device.status)).length
         : '—');
 
     return (
-        <div className="base-landing" ref={page}>
+        <div className="base-landing" ref={page} onFocusCapture={finishBaseEntrance}>
             <nav className="landing-navbar" aria-label="Điều hướng chính">
                 <div className="base-shell base-nav">
                     <a href="/" className="landing-nav-brand base-enter">
                         <img src="/assets/img/aitogy.png" alt="Aitogy" width="74" height="32" />
                         <span>Base</span>
                     </a>
-                    <div className="landing-nav-links base-enter" style={{ '--step': 1 }}>
-                        <a href="#base-network">Mạng lưới</a>
-                        <a href="/blog">Bài viết</a>
-                        <a href="/api/docs">Tài liệu API</a>
-                        <a href="/coordinates">Công cụ</a>
+                    <div className="landing-nav-links">
+                        <a href="#base-network" className="base-enter" style={{ '--step': 1 }}>Mạng lưới</a>
+                        <a href="/blog" className="base-enter" style={{ '--step': 2 }}>Bài viết</a>
+                        <a href="/api/docs" className="base-enter" style={{ '--step': 3 }}>Tài liệu API</a>
+                        <a href="/coordinates" className="base-enter" style={{ '--step': 4 }}>Công cụ</a>
                     </div>
                     <div className="landing-nav-actions base-enter" style={{ '--step': 2 }}>
-                        <button type="button" className="base-button base-button-outline btn-login-nav" onClick={openSystem}>
+                        <a href={systemHref} className="base-button base-button-outline btn-login-nav" onClick={openSystem}>
                             {isLoggedIn ? 'Bảng điều khiển' : 'Đăng nhập'}
                             <i className="bi bi-arrow-up-right" aria-hidden="true" />
-                        </button>
+                        </a>
                     </div>
                 </div>
             </nav>
 
-            <section className="base-hero base-shell" aria-labelledby="base-hero-title">
-                <img className="base-hero-art base-enter" src="/assets/img/base-landing-satellite.webp"
-                    alt="" width="1920" height="654" decoding="async" fetchpriority="high" style={{ '--step': 2 }} />
-                <div className="base-hero-copy">
-                    <p className="base-eyebrow base-enter"><i className="bi bi-broadcast-pin" aria-hidden="true" /> Mạng trạm GNSS Việt Nam</p>
-                    <h1 id="base-hero-title">
-                        <span className="base-enter" style={{ '--step': 1 }}>Định vị RTK</span>
-                        <span className="base-enter" style={{ '--step': 2 }}>chính xác cao</span>
-                    </h1>
-                    <p className="base-hero-description base-enter" style={{ '--step': 3 }}>
-                        Tra cứu trạm tham chiếu GNSS và nhận dữ liệu hiệu chỉnh RTK qua NTRIP cho công việc khảo sát, đo đạc.
-                    </p>
-                    <div className="base-hero-actions">
-                        <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 4 }}>
-                            <i className="bi bi-map" aria-hidden="true" />
-                            Xem bản đồ trạm
-                        </button>
-                        <button type="button" className="base-button base-button-ghost base-enter" onClick={openSystem} style={{ '--step': 5 }}>
-                            {isLoggedIn ? 'Vào bảng điều khiển' : 'Truy cập hệ thống'}
-                            <i className="bi bi-arrow-right" aria-hidden="true" />
-                        </button>
+            <section className="base-hero" aria-labelledby="base-hero-title">
+                <div className="base-shell base-hero-layout">
+                    <div className="base-hero-copy">
+                        <p className="base-eyebrow base-enter"><i className="bi bi-broadcast-pin" aria-hidden="true" /> Mạng lưới trạm Base Aitogy</p>
+                        <h1 id="base-hero-title">
+                            <span className="base-enter" style={{ '--step': 1 }} data-i18n-en="Precise RTK">Định vị RTK</span>
+                            <span className="base-enter" style={{ '--step': 2 }} data-i18n-en="positioning">chính xác cao</span>
+                        </h1>
+                        <p className="base-hero-description base-enter" style={{ '--step': 3 }}>
+                            Tra cứu trạm Base Aitogy và nhận dữ liệu hiệu chỉnh RTK qua NTRIP cho khảo sát, đo đạc.
+                        </p>
+                        <div className="base-hero-actions">
+                            <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 4 }}>
+                                <i className="bi bi-map" aria-hidden="true" />
+                                Xem bản đồ trạm
+                            </button>
+                            <a href={systemHref} className="base-button base-button-ghost base-enter" onClick={openSystem} style={{ '--step': 5 }}>
+                                {isLoggedIn ? 'Vào bảng điều khiển' : 'Đăng nhập'}
+                                <i className="bi bi-arrow-right" aria-hidden="true" />
+                            </a>
+                        </div>
+                    </div>
+                    <div className="base-hero-map base-enter" style={{ '--step': 2 }}>
+                        <img className="base-hero-backdrop" src="/assets/img/base-landing-satellite.webp"
+                            alt="" width="1920" height="654" decoding="async" />
+                        <img className="base-hero-outline base-enter" src="/assets/img/vietnam-map.svg"
+                            alt="" width="634" height="875" decoding="async" style={{ '--step': 4 }} />
                     </div>
                 </div>
             </section>
@@ -184,24 +221,23 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 <dl className="base-stats" data-base-reveal>
                     <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
                     <div><dt>Đang hoạt động</dt><dd>{activeTotal}</dd></div>
-                    <div><dt>Khu vực phủ sóng</dt><dd>{networkSummary?.coverage_areas ?? '—'}</dd></div>
                 </dl>
                 <header className="base-section-heading" data-base-reveal>
                     <div>
                         <h2 id="base-network-title">Danh mục trạm Base</h2>
-                        <p>{devices.length > 0 ? <>{devices.length}{' '}<span>trạm có tọa độ trên toàn Việt Nam</span></>
-                            : 'Xem vị trí và trạng thái trạm trên bản đồ.'}</p>
+                        <p>{fixedStations.length > 0 ? <>{fixedStations.length}{' '}<span>trạm cố định có tọa độ</span></>
+                            : 'Tra cứu các trạm Base cố định của Aitogy.'}</p>
                     </div>
                     <button type="button" className="base-button base-button-outline" onClick={openMap}>
                         Mở bản đồ <i className="bi bi-arrow-up-right" aria-hidden="true" />
                     </button>
                 </header>
-                {devices.length > 0 && <ul className="base-stations" aria-label="Danh sách trạm Base" data-base-reveal>
-                    {devices.map(device => {
+                {fixedStations.length > 0 && <ul className="base-stations" aria-label="Danh sách trạm Base cố định">
+                    {fixedStations.map(device => {
                         const name = device.name || device.serial;
                         const active = activeStatuses.has(device.status);
                         return <li key={device.serial || name}>
-                            <a href={`/station/${encodeURIComponent(toStationSlug(name))}`}>
+                            <a href={`/station/${encodeURIComponent(toStationSlug(name) || device.serial)}`}>
                                 <span className="base-station-name" data-no-translate>{name}</span>
                                 <small className={active ? 'base-station-active' : undefined}>
                                     {active ? 'Đang hoạt động' : 'Ngoại tuyến'}
@@ -223,9 +259,10 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 </address>
             </footer>
 
-            <LoginPanel dialogRef={dialog} />
         </div>
     );
 };
 
 window.HomePageEnterprise = HomePageEnterprise;
+
+window.BaseLogin = BaseLogin;

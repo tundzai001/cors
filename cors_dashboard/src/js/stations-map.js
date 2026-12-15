@@ -15,10 +15,10 @@
     function roverPopupHtml(rover, statusMeta) {
         return `
             <div class="station-map-popup">
-                <div class="station-map-popup-title">Rover: ${escapeHtml(rover.username || 'N/A')}</div>
+                <div class="station-map-popup-title">Rover: <span translate="no">${escapeHtml(rover.username || 'N/A')}</span></div>
                 <div class="station-map-popup-grid">
-                    <span class="station-map-popup-label">Receiver</span><span class="station-map-popup-value">${escapeHtml(rover.receiver_id || '--')}</span>
-                    <span class="station-map-popup-label">Mountpoint</span><span class="station-map-popup-value">${escapeHtml(rover.mountpoint || '--')}</span>
+                    <span class="station-map-popup-label">Receiver</span><span class="station-map-popup-value" translate="no">${escapeHtml(rover.receiver_id || '--')}</span>
+                    <span class="station-map-popup-label">Mountpoint</span><span class="station-map-popup-value" translate="no">${escapeHtml(rover.mountpoint || '--')}</span>
                     <span class="station-map-popup-label">Status</span><span class="station-map-popup-value">${escapeHtml(statusMeta.label)}</span>
                     <span class="station-map-popup-label">nSV</span><span class="station-map-popup-value">${escapeHtml(rover.nsv ?? '--')}</span>
                 </div>
@@ -210,16 +210,16 @@
             <div class="station-map-popup">
                 <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
-                        <div class="station-map-popup-title">${escapeHtml(device.name || device.serial || 'Station')}</div>
-                        <div class="text-muted small">${escapeHtml(device.serial || '--')}</div>
+                        <div class="station-map-popup-title" translate="no">${escapeHtml(device.name || device.serial || 'Station')}</div>
+                        <div class="text-muted small" translate="no">${escapeHtml(device.serial || '--')}</div>
                     </div>
                     <span class="badge" style="background:${meta.color}; color:#fff;">${escapeHtml(meta.label)}</span>
                 </div>
                 <div class="station-map-popup-grid">
                     <span class="station-map-popup-label">Lat/Lon</span><span class="station-map-popup-value">${coords ? `${coords.lat.toFixed(6)}, ${coords.lon.toFixed(6)}` : '--'}</span>
                     <span class="station-map-popup-label">Nguồn tọa độ</span><span class="station-map-popup-value">${escapeHtml(coords?.source || '--')}</span>
-                    <span class="station-map-popup-label">Host</span><span class="station-map-popup-value">${escapeHtml(traffic.host || '--')}</span>
-                    <span class="station-map-popup-label">Mountpoint</span><span class="station-map-popup-value">${escapeHtml(traffic.mountpoint || '--')}</span>
+                    <span class="station-map-popup-label">Host</span><span class="station-map-popup-value" translate="no">${escapeHtml(traffic.host || '--')}</span>
+                    <span class="station-map-popup-label">Mountpoint</span><span class="station-map-popup-value" translate="no">${escapeHtml(traffic.mountpoint || '--')}</span>
                     <span class="station-map-popup-label">Traffic out</span><span class="station-map-popup-value">${window.CorsUI.formatSpeed(traffic.bps)}</span>
                     ${ionoLine}
                 </div>
