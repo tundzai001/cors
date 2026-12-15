@@ -425,55 +425,115 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <h2 className="base-story-title" id="base-applications-title" data-i18n-en="From the map to the job site.">
                             Từ bản đồ đến công trường.
                         </h2>
-                        <p data-i18n-en="RTK corrections support field measurements, aerial mapping and guidance for compatible equipment.">
-                            Dữ liệu hiệu chỉnh RTK hỗ trợ đo đạc ngoài thực địa, lập bản đồ từ ảnh bay và dẫn đường cho thiết bị tương thích.
+                        <p data-i18n-en="Use RTK corrections for ground surveys, aerial mapping and tracking how structures move over time.">
+                            Ứng dụng dữ liệu hiệu chỉnh RTK vào đo đạc thực địa, lập bản đồ từ ảnh bay và quan trắc chuyển dịch công trình.
                         </p>
                     </div>
                 </div>
-                <div className="base-shell base-use-cases">
-                    <article data-base-reveal>
-                        <i className="bi bi-compass" aria-hidden="true" />
-                        <h3 data-i18n-en="Land surveying">Khảo sát địa hình</h3>
-                        <p data-i18n-en="Capture control points and elevation to build topographic maps.">
-                            Thu tọa độ điểm khống chế và cao độ để lập bản đồ địa hình.
-                        </p>
+                <div className="base-shell base-application-features">
+                    <article className="base-application-feature" data-base-reveal aria-labelledby="base-uav-title">
+                        <figure className="base-application-image">
+                            <img src="/assets/img/base-uav-mapping.webp" width="1440" height="960"
+                                alt="" loading="lazy" decoding="async" />
+                            <figcaption className="visually-hidden" data-i18n-en="Illustration of a mapping drone over a mountain construction site.">
+                                Ảnh minh họa UAV khảo sát trên một công trường miền núi.
+                            </figcaption>
+                        </figure>
+                        <div className="base-application-copy">
+                            <p className="base-eyebrow">UAV RTK</p>
+                            <h3 id="base-uav-title" data-i18n-en="Map from the air.">Lập bản đồ từ ảnh bay.</h3>
+                            <p data-i18n-en="Compatible UAVs receive RTK corrections over NTRIP from Aitogy Base to record each photo’s capture position. Photogrammetry software then processes the overlapping images.">
+                                UAV tương thích nhận hiệu chỉnh RTK từ Aitogy Base qua NTRIP để ghi vị trí chụp của từng ảnh. Phần mềm đo ảnh xử lý các ảnh chồng phủ để dựng bản đồ và mô hình.
+                            </p>
+                            <dl>
+                                <div>
+                                    <dt data-i18n-en="Outputs">Đầu ra</dt>
+                                    <dd data-i18n-en="Orthomosaics, point clouds and digital surface models.">
+                                        Ảnh trực giao, đám mây điểm và mô hình số bề mặt.
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n-en="Use cases">Ứng dụng</dt>
+                                    <dd data-i18n-en="Site surveys, topographic mapping and earthwork volume estimates.">
+                                        Khảo sát công trường, lập bản đồ địa hình và tính khối lượng đào đắp.
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
                     </article>
-                    <article data-base-reveal>
-                        <i className="bi bi-cone-striped" aria-hidden="true" />
-                        <h3 data-i18n-en="Construction layout">Bố trí thi công</h3>
-                        <p data-i18n-en="Stake out design points, alignments and elevations in the field.">
-                            Đưa tim tuyến, điểm thiết kế và cao độ ra thực địa.
-                        </p>
-                    </article>
-                    <article data-base-reveal>
-                        <i className="bi bi-layers" aria-hidden="true" />
-                        <h3 data-i18n-en="GIS data collection">Thu thập dữ liệu GIS</h3>
-                        <p data-i18n-en="Record the locations of roads, utilities and other field assets for your GIS.">
-                            Ghi nhận vị trí đường sá, hạ tầng và tài sản để cập nhật dữ liệu GIS.
-                        </p>
-                    </article>
-                    <article data-base-reveal>
-                        <i className="bi bi-camera" aria-hidden="true" />
-                        <h3 data-i18n-en="Drone mapping">Lập bản đồ bằng UAV</h3>
-                        <p data-i18n-en="Geotag aerial imagery using a drone that supports RTK corrections over NTRIP.">
-                            Gắn tọa độ cho ảnh bay bằng UAV hỗ trợ nhận hiệu chỉnh RTK qua NTRIP.
-                        </p>
-                    </article>
-                    <article data-base-reveal>
-                        <i className="bi bi-flower1" aria-hidden="true" />
-                        <h3 data-i18n-en="Precision agriculture">Nông nghiệp chính xác</h3>
-                        <p data-i18n-en="Guide compatible farm equipment along planned rows and repeat the same passes.">
-                            Dẫn đường cho máy nông nghiệp tương thích chạy theo luống và lặp lại tuyến đã thiết lập.
-                        </p>
-                    </article>
-                    <article data-base-reveal>
-                        <i className="bi bi-clipboard-check" aria-hidden="true" />
-                        <h3 data-i18n-en="As-built surveying">Đo hoàn công</h3>
-                        <p data-i18n-en="Record installed locations and elevations to compare with the design drawings.">
-                            Đo vị trí và cao độ sau thi công để đối chiếu với bản vẽ thiết kế.
-                        </p>
+                    <article className="base-application-feature" data-base-reveal aria-labelledby="base-monitoring-title">
+                        <figure className="base-application-image">
+                            <img src="/assets/img/base-gnss-monitoring.webp" width="1440" height="960"
+                                alt="" loading="lazy" decoding="async" />
+                            <figcaption className="visually-hidden" data-i18n-en="Illustration of a fixed GNSS antenna beside a dam.">
+                                Ảnh minh họa ăng-ten GNSS lắp cố định cạnh đập.
+                            </figcaption>
+                        </figure>
+                        <div className="base-application-copy">
+                            <p className="base-eyebrow" data-i18n-en="GNSS monitoring">Quan trắc GNSS</p>
+                            <h3 id="base-monitoring-title" data-i18n-en="Track structural movement.">Theo dõi chuyển dịch công trình.</h3>
+                            <p data-i18n-en="RTK corrections from Aitogy Base support GNSS measurements at monitoring points. Compare their coordinates across surveys against a stable reference to track movement over time.">
+                                Hiệu chỉnh RTK từ Aitogy Base hỗ trợ đo GNSS tại các mốc quan trắc. Đối chiếu tọa độ qua các kỳ đo với mốc tham chiếu ổn định để theo dõi chuyển dịch theo thời gian.
+                            </p>
+                            <dl>
+                                <div>
+                                    <dt data-i18n-en="Outputs">Đầu ra</dt>
+                                    <dd data-i18n-en="Coordinate time series and trends in horizontal and vertical displacement.">
+                                        Chuỗi tọa độ theo thời gian và xu hướng chuyển dịch theo phương ngang, phương đứng.
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n-en="Use cases">Ứng dụng</dt>
+                                    <dd data-i18n-en="Tracking movement at dams, slopes and structural foundations.">
+                                        Theo dõi chuyển dịch tại đập, mái dốc và nền công trình.
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
                     </article>
                 </div>
+                <section className="base-shell" aria-labelledby="base-more-applications">
+                    <h3 className="base-more-applications" id="base-more-applications" data-i18n-en="More RTK applications">
+                        Các ứng dụng RTK khác
+                    </h3>
+                    <div className="base-use-cases">
+                        <article data-base-reveal>
+                            <i className="bi bi-compass" aria-hidden="true" />
+                            <h4 data-i18n-en="Land surveying">Khảo sát địa hình</h4>
+                            <p data-i18n-en="Capture control points and elevation to build topographic maps.">
+                                Thu tọa độ điểm khống chế và cao độ để lập bản đồ địa hình.
+                            </p>
+                        </article>
+                        <article data-base-reveal>
+                            <i className="bi bi-cone-striped" aria-hidden="true" />
+                            <h4 data-i18n-en="Construction layout">Bố trí thi công</h4>
+                            <p data-i18n-en="Stake out design points, alignments and elevations in the field.">
+                                Đưa tim tuyến, điểm thiết kế và cao độ ra thực địa.
+                            </p>
+                        </article>
+                        <article data-base-reveal>
+                            <i className="bi bi-layers" aria-hidden="true" />
+                            <h4 data-i18n-en="GIS data collection">Thu thập dữ liệu GIS</h4>
+                            <p data-i18n-en="Record the locations of roads, utilities and other field assets for your GIS.">
+                                Ghi nhận vị trí đường sá, hạ tầng và tài sản để cập nhật dữ liệu GIS.
+                            </p>
+                        </article>
+                        <article data-base-reveal>
+                            <i className="bi bi-flower1" aria-hidden="true" />
+                            <h4 data-i18n-en="Precision agriculture">Nông nghiệp chính xác</h4>
+                            <p data-i18n-en="Guide compatible farm equipment along planned rows and repeat the same passes.">
+                                Dẫn đường cho máy nông nghiệp tương thích chạy theo luống và lặp lại tuyến đã thiết lập.
+                            </p>
+                        </article>
+                        <article data-base-reveal>
+                            <i className="bi bi-clipboard-check" aria-hidden="true" />
+                            <h4 data-i18n-en="As-built surveying">Đo hoàn công</h4>
+                            <p data-i18n-en="Record installed locations and elevations to compare with the design drawings.">
+                                Đo vị trí và cao độ sau thi công để đối chiếu với bản vẽ thiết kế.
+                            </p>
+                        </article>
+                    </div>
+                </section>
             </section>
 
             <section className="base-shell base-field-guide" aria-labelledby="base-field-guide-title">

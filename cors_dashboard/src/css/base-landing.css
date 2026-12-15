@@ -244,20 +244,84 @@
     text-wrap: balance;
 }
 .base-field-copy p { margin-bottom: 0; }
+
+.base-application-features {
+    display: grid;
+    gap: clamp(46px, 7vw, 118px);
+    padding-block: clamp(32px, 5.5vw, 80px) clamp(44px, 7vw, 112px);
+}
+.base-application-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(26px, 5.5vw, 98px);
+}
+.base-application-feature:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr); }
+.base-application-feature:nth-child(even) .base-application-image { grid-area: 1 / 2; }
+.base-application-feature:nth-child(even) .base-application-copy { grid-area: 1 / 1; }
+.base-application-image {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    aspect-ratio: 3 / 2;
+    margin: 0;
+    border: 1px solid var(--ops-line);
+    border-radius: 14px;
+    background: var(--ops-panel);
+}
+.base-application-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.base-application-copy { max-width: 38rem; }
+.base-application-copy .base-eyebrow { margin-bottom: 12px; }
+.base-application-copy h3 {
+    max-width: 15ch;
+    margin: 0 0 15px;
+    color: var(--ops-text);
+    font-size: clamp(2rem, 3.55vw, 4rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -.045em;
+    text-wrap: balance;
+}
+.base-application-copy > p:not(.base-eyebrow) {
+    max-width: 49ch;
+    margin-bottom: 19px;
+    color: #c6d4e4;
+    font-size: clamp(.9375rem, 1.2vw, 1.075rem);
+    line-height: 1.65;
+    text-wrap: pretty;
+}
+.base-application-copy dl { max-width: 52ch; margin: 0; border-top: 1px solid var(--ops-line); }
+.base-application-copy dl div {
+    display: grid;
+    grid-template-columns: minmax(5.25rem, .28fr) 1fr;
+    gap: 6px 14px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--ops-line);
+    font-size: .875rem;
+    line-height: 1.5;
+}
+.base-application-copy dt { color: var(--ops-cyan); font-weight: 700; }
+.base-application-copy dd { margin: 0; color: #c6d4e4; }
+.base-more-applications {
+    margin: 0 0 19px;
+    color: var(--ops-text);
+    font-size: clamp(1.4rem, 3vw, 2.5rem);
+    font-weight: 750;
+    letter-spacing: -.04em;
+}
 .base-use-cases {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     border-block: 1px solid var(--ops-line);
 }
-.base-use-cases article { padding: 30px clamp(18px, 3vw, 46px) 36px; }
-.base-use-cases article:nth-child(3n + 1) { padding-inline-start: 0; }
-.base-use-cases article:not(:nth-child(3n + 1)) { border-inline-start: 1px solid var(--ops-line); }
-.base-use-cases article:nth-child(n + 4) { border-top: 1px solid var(--ops-line); }
+.base-use-cases article { padding: 23px clamp(12px, 1.65vw, 31px) 29px; }
+.base-use-cases article:first-child { padding-inline-start: 0; }
+.base-use-cases article + article { border-inline-start: 1px solid var(--ops-line); }
 .base-use-cases i { display: inline-block; color: var(--ops-cyan); font-size: 1.4rem; }
-.base-use-cases h3 {
-    margin: 13px 0 8px;
+.base-use-cases h4 {
+    margin: 10px 0 8px;
     color: var(--ops-text);
-    font-size: clamp(1.15rem, 1.65vw, 1.65rem);
+    font-size: clamp(1rem, 1.4vw, 1.4rem);
     font-weight: 750;
     letter-spacing: -.025em;
 }
@@ -267,7 +331,7 @@
     color: var(--ops-muted);
     line-height: 1.6;
 }
-.base-use-cases p { max-width: 34ch; }
+.base-use-cases p { max-width: 42ch; font-size: .9375rem; }
 
 .base-journey {
     position: relative;
@@ -719,8 +783,14 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
     }
     .base-reveal-enabled .base-reveal-above { --reveal-offset: -32px; }
     .base-reveal-enabled [data-base-reveal]:focus-within > * { transition: none; }
+    .base-reveal-enabled .base-application-image img {
+        scale: 1.065;
+        transition: scale 1.08s cubic-bezier(.22, 1, .36, 1);
+    }
+    .base-reveal-enabled .base-application-feature.base-in-view .base-application-image img { scale: 1; }
 
     @media (min-width: 701px) {
+        .base-application-feature.base-in-view .base-application-copy { transition-delay: 70ms; }
         .base-use-cases article.base-in-view:nth-child(3n + 2) > * { transition-delay: 65ms; }
         .base-use-cases article.base-in-view:nth-child(3n) > * { transition-delay: 130ms; }
     }
@@ -756,7 +826,19 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
     .base-landing .base-button:not(:disabled):active { transform: none; }
 }
 
+@media (min-width: 701px) and (max-width: 1100px) {
+    .base-use-cases { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .base-use-cases article { grid-column: span 2; }
+    .base-use-cases article:nth-child(n + 4) { grid-column: span 3; border-top: 1px solid var(--ops-line); }
+    .base-use-cases article:nth-child(4) { padding-inline-start: 0; border-inline-start: 0; }
+}
+
 @media (max-width: 900px) {
+    .base-application-feature,
+    .base-application-feature:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
+    .base-application-feature:nth-child(even) :is(.base-application-image, .base-application-copy) { grid-area: auto; }
+    .base-application-copy { max-width: none; }
+
     .base-nav {
         grid-template-columns: auto minmax(0, 1fr);
         gap: 0 8px;
@@ -828,10 +910,9 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
     .base-field-copy { padding-block: 80px 32px; }
     .base-use-cases,
     .base-field-guide { grid-template-columns: minmax(0, 1fr); }
-    .base-use-cases article { padding: 20px 0 22px; }
-    .base-use-cases article:not(:nth-child(3n + 1)) { border-inline-start: 0; }
-    .base-use-cases article + article { border-top: 1px solid var(--ops-line); }
-    .base-use-cases h3 { margin-top: 7px; }
+    .base-use-cases article { padding: 17px 0 20px; }
+    .base-use-cases article + article { border-inline-start: 0; border-top: 1px solid var(--ops-line); }
+    .base-use-cases h4 { margin-top: 7px; }
     .base-journey { --journey-height: max(625px, calc(100svh - var(--journey-top))); }
     .base-journey-chapter { align-items: end; padding-block: 24px; }
     .base-journey-copy { width: 100%; }

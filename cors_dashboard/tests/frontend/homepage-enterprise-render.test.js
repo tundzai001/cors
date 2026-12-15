@@ -74,9 +74,24 @@ test('landing shows network totals and links only to fixed Base stations', () =>
     assert.equal(findAll(directory, node => node.type === 'li').length, 2);
     const chapters = findAll(tree, node => node.type === 'section' && node.props.id?.startsWith('base-'));
     assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-network', 'base-applications']);
-    assert.equal(findAll(chapters[1], node => node.type === 'article').length, 6);
-    assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
+    const [stats] = findAll(tree, node => node.props.className === 'base-stats');
+    assert.deepEqual(findAll(stats, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
     assert.deepEqual(findAll(tree, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
+});
+
+test('UAV mapping and GNSS monitoring pair imagery with their outputs and applications', () => {
+    const tree = loadHomepage().render();
+    const [showcase] = findAll(tree, node => node.props.className?.split(' ').includes('base-application-features'));
+    const features = findAll(showcase, node => node.type === 'article');
+    assert.deepEqual(features.map(feature => feature.props['aria-labelledby']), ['base-uav-title', 'base-monitoring-title']);
+    const images = findAll(showcase, node => node.type === 'img');
+    assert.deepEqual(images.map(image => image.props.src), [
+        '/assets/img/base-uav-mapping.webp', '/assets/img/base-gnss-monitoring.webp',
+    ]);
+    assert.ok(images.every(image => image.props.loading === 'lazy'));
+    assert.ok(features.every(feature => findAll(feature, node => node.type === 'dd').length === 2));
+    const [related] = findAll(tree, node => node.props.className === 'base-use-cases');
+    assert.equal(findAll(related, node => node.type === 'article').length, 5);
 });
 
 test('the public signal journey presents orbit, the Base network, and the rover in order', () => {
@@ -94,7 +109,8 @@ test('landing keeps map access available when the station list is empty', () => 
     const app = loadHomepage();
     const tree = app.render({ devices: [], networkSummary: { total_stations: 0, active_stations: 0, coverage_areas: 0 } });
     assert.equal(findAll(tree, node => node.type === 'ul').length, 0);
-    assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [0, 0]);
+    const [stats] = findAll(tree, node => node.props.className === 'base-stats');
+    assert.deepEqual(findAll(stats, node => node.type === 'dd').map(node => node.children[0]), [0, 0]);
     for (const mapButton of findAll(tree, node => node.type === 'button'
         && node.children.some(child => child === 'Xem bản đồ trạm' || child === 'Mở bản đồ '))) {
         mapButton.props.onClick({ currentTarget: {} });
