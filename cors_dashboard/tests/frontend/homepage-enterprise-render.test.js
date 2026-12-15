@@ -69,6 +69,11 @@ test('landing shows network totals and links only to fixed Base stations', () =>
     });
     const links = findAll(tree, node => node.type === 'a' && node.props.href?.startsWith('/station/'));
     assert.deepEqual(links.map(link => link.props.href), ['/station/tram.ha.noi.bac', '/station/station.two']);
+    const [directory] = findAll(tree, node => node.type === 'details');
+    assert.equal(directory.props.open, undefined);
+    assert.equal(findAll(directory, node => node.type === 'li').length, 2);
+    const chapters = findAll(tree, node => node.type === 'section' && node.props.id?.startsWith('base-'));
+    assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-applications', 'base-network']);
     assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
     assert.deepEqual(findAll(tree, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
 });
@@ -115,8 +120,11 @@ test('sections enter once when visible and skip observation in reduced motion', 
     const tree = app.render();
     const classes = new Set();
     const section = { classList: classes };
-    tree.props.ref.current = { querySelectorAll: () => [section] };
+    const landingClasses = new Set();
+    tree.props.ref.current = { classList: { add: name => landingClasses.add(name), remove: name => landingClasses.delete(name) },
+        querySelectorAll: () => [section] };
     const cleanup = app.effects[0]();
+    assert.ok(landingClasses.has('base-reveal-enabled'));
     const [observer] = app.observers;
     assert.equal(observer.observed.has(section), true);
     observer.callback([{ target: section, isIntersecting: false }]);
@@ -126,6 +134,7 @@ test('sections enter once when visible and skip observation in reduced motion', 
     assert.equal(observer.observed.has(section), false);
     cleanup();
     assert.equal(observer.observed.size, 0);
+    assert.equal(landingClasses.size, 0);
 
     const calm = loadHomepage({ reducedMotion: true });
     calm.render();

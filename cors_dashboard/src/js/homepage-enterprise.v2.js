@@ -194,6 +194,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
 
     React.useEffect(() => {
         if (!window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const landing = page.current;
         const observer = new IntersectionObserver(entries => {
             for (const entry of entries) {
                 if (!entry.isIntersecting) continue;
@@ -201,8 +202,12 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 observer.unobserve(entry.target);
             }
         }, { rootMargin: '0px 0px -32px 0px' });
-        page.current.querySelectorAll('[data-base-reveal]').forEach(section => observer.observe(section));
-        return () => observer.disconnect();
+        landing.classList.add('base-reveal-enabled');
+        landing.querySelectorAll('[data-base-reveal]').forEach(section => observer.observe(section));
+        return () => {
+            observer.disconnect();
+            landing.classList.remove('base-reveal-enabled');
+        };
     }, []);
 
     const systemHref = isLoggedIn ? '/' : '/login';
@@ -219,7 +224,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         : '—');
 
     return (
-        <div className="base-landing" ref={page} onFocusCapture={finishBaseEntrance}>
+        <div className="base-landing base-home" ref={page} onFocusCapture={finishBaseEntrance}>
             <nav className="landing-navbar" aria-label="Điều hướng chính">
                 <div className="base-shell base-nav">
                     <a href="/" className="landing-nav-brand base-enter">
@@ -227,10 +232,11 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <span>Base</span>
                     </a>
                     <div className="landing-nav-links">
-                        <a href="#base-network" className="base-enter" style={{ '--step': 1 }}>Mạng lưới</a>
-                        <a href="/blog" className="base-enter" style={{ '--step': 2 }}>Bài viết</a>
-                        <a href="/api/docs" className="base-enter" style={{ '--step': 3 }}>Tài liệu API</a>
-                        <a href="/coordinates" className="base-enter" style={{ '--step': 4 }}>Công cụ</a>
+                        <a href="#base-applications" className="base-enter" style={{ '--step': 1 }} data-i18n-en="Applications">Ứng dụng</a>
+                        <a href="#base-network" className="base-enter" style={{ '--step': 2 }}>Mạng lưới</a>
+                        <a href="/blog" className="base-enter" style={{ '--step': 3 }}>Bài viết</a>
+                        <a href="/api/docs" className="base-enter" style={{ '--step': 4 }} aria-label="Tài liệu API">API</a>
+                        <a href="/coordinates" className="base-enter" style={{ '--step': 5 }}>Công cụ</a>
                     </div>
                     <div className="landing-nav-actions base-enter" style={{ '--step': 2 }}>
                         <a href={systemHref} className="base-button base-button-outline btn-login-nav" onClick={openSystem}>
@@ -246,61 +252,120 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                     alt="" width="1920" height="654" decoding="async" fetchPriority="high" />
                 <div className="base-shell base-hero-layout">
                     <div className="base-hero-copy">
-                        <p className="base-eyebrow base-enter"><i className="bi bi-broadcast-pin" aria-hidden="true" /> Mạng lưới trạm Base Aitogy</p>
+                        <p className="base-eyebrow base-enter">Mạng lưới trạm Base Aitogy</p>
                         <h1 id="base-hero-title">
                             <span className="base-enter" style={{ '--step': 1 }} data-i18n-en="Precise RTK">Định vị RTK</span>
                             <span className="base-enter" style={{ '--step': 2 }} data-i18n-en="positioning">chính xác cao</span>
                         </h1>
-                        <p className="base-hero-description base-enter" style={{ '--step': 3 }}>
-                            Tra cứu trạm Base Aitogy và nhận dữ liệu hiệu chỉnh RTK qua NTRIP cho khảo sát, đo đạc.
+                        <p className="base-hero-description base-enter" style={{ '--step': 3 }}
+                            data-i18n-en="Find a reference station and connect your rover to Aitogy’s RTK corrections via NTRIP.">
+                            Tra cứu trạm tham chiếu và kết nối rover với nguồn hiệu chỉnh RTK của Aitogy qua NTRIP.
                         </p>
                         <div className="base-hero-actions">
                             <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 4 }}>
                                 <i className="bi bi-map" aria-hidden="true" />
                                 Xem bản đồ trạm
                             </button>
-                            <a href={systemHref} className="base-button base-button-ghost base-enter" onClick={openSystem} style={{ '--step': 5 }}>
-                                {isLoggedIn ? 'Vào bảng điều khiển' : 'Đăng nhập'}
-                                <i className="bi bi-arrow-right" aria-hidden="true" />
+                            <a href="#base-applications" className="base-button base-button-ghost base-enter" style={{ '--step': 5 }}>
+                                <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
+                                <i className="bi bi-arrow-down" aria-hidden="true" />
                             </a>
                         </div>
-                    </div>
-                    <div className="base-hero-map base-enter" style={{ '--step': 2 }}>
-                        <img className="base-hero-outline base-enter" src="/assets/img/vietnam-map.svg"
-                            alt="" width="634" height="875" decoding="async" style={{ '--step': 4 }} />
                     </div>
                 </div>
             </section>
 
-            <section id="base-network" className="base-directory base-shell" aria-labelledby="base-network-title">
-                <dl className="base-stats" data-base-reveal>
-                    <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
-                    <div><dt>Đang hoạt động</dt><dd>{activeTotal}</dd></div>
-                </dl>
-                <header className="base-section-heading" data-base-reveal>
-                    <div>
-                        <h2 id="base-network-title">Danh mục trạm Base</h2>
-                        <p>{fixedStations.length > 0 ? <>{fixedStations.length}{' '}<span>trạm cố định có tọa độ</span></>
-                            : 'Tra cứu các trạm Base cố định của Aitogy.'}</p>
+            <section id="base-applications" className="base-applications" aria-labelledby="base-applications-title">
+                <div className="base-field-scene">
+                    <img className="base-field-photo" src="/assets/img/base-field-survey.webp"
+                        width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                    <div className="base-shell base-field-copy" data-base-reveal>
+                        <h2 className="base-story-title" id="base-applications-title" data-i18n-en="From the map to the job site.">
+                            Từ bản đồ đến công trường.
+                        </h2>
+                        <p data-i18n-en="Bring RTK corrections to the field for surveying, construction layout and geospatial data collection.">
+                            Dùng dữ liệu hiệu chỉnh RTK cho khảo sát, bố trí thi công và thu thập dữ liệu không gian tại hiện trường.
+                        </p>
                     </div>
-                    <button type="button" className="base-button base-button-outline" onClick={openMap}>
-                        Mở bản đồ <i className="bi bi-arrow-up-right" aria-hidden="true" />
-                    </button>
-                </header>
-                {fixedStations.length > 0 && <ul className="base-stations" aria-label="Danh sách trạm Base cố định">
-                    {fixedStations.map(device => {
-                        const name = device.name || device.serial;
-                        const active = activeStatuses.has(device.status);
-                        return <li key={device.serial || name}>
-                            <a href={`/station/${encodeURIComponent(toStationSlug(name) || device.serial)}`}>
-                                <span className="base-station-name" data-no-translate>{name}</span>
-                                <small className={active ? 'base-station-active' : undefined}>
-                                    {active ? 'Đang hoạt động' : 'Ngoại tuyến'}
-                                </small>
-                            </a>
-                        </li>;
-                    })}
-                </ul>}
+                </div>
+                <div className="base-shell base-use-cases">
+                    <article data-base-reveal>
+                        <i className="bi bi-compass" aria-hidden="true" />
+                        <h3 data-i18n-en="Land surveying">Khảo sát địa hình</h3>
+                        <p data-i18n-en="Capture control points and elevation to build topographic maps.">
+                            Thu tọa độ điểm khống chế và cao độ để lập bản đồ địa hình.
+                        </p>
+                    </article>
+                    <article data-base-reveal>
+                        <i className="bi bi-cone-striped" aria-hidden="true" />
+                        <h3 data-i18n-en="Construction layout">Bố trí thi công</h3>
+                        <p data-i18n-en="Stake out design points, alignments and elevations in the field.">
+                            Đưa tim tuyến, điểm thiết kế và cao độ ra thực địa.
+                        </p>
+                    </article>
+                    <article data-base-reveal>
+                        <i className="bi bi-layers" aria-hidden="true" />
+                        <h3 data-i18n-en="GIS data collection">Thu thập dữ liệu GIS</h3>
+                        <p data-i18n-en="Record the locations of roads, utilities and other field assets for your GIS.">
+                            Ghi nhận vị trí đường sá, hạ tầng và tài sản để cập nhật dữ liệu GIS.
+                        </p>
+                    </article>
+                </div>
+            </section>
+
+            <section id="base-network" className="base-network-section" aria-labelledby="base-network-title">
+                <div className="base-shell base-network-layout">
+                    <div className="base-network-copy" data-base-reveal>
+                        <p className="base-eyebrow">Mạng lưới trạm Base Aitogy</p>
+                        <h2 id="base-network-title" className="base-story-title" data-i18n-en="From reference station to rover.">
+                            Từ trạm tham chiếu đến rover.
+                        </h2>
+                        <ol className="base-signal-path">
+                            <li><strong data-i18n-en="Base station">Trạm Base</strong>
+                                <span data-i18n-en="Tracks GNSS signals from a known position.">Thu tín hiệu GNSS tại vị trí đã biết.</span></li>
+                            <li><strong>NTRIP</strong>
+                                <span data-i18n-en="Streams RTCM corrections over the internet.">Truyền dữ liệu hiệu chỉnh RTCM qua Internet.</span></li>
+                            <li><strong>Rover</strong>
+                                <span data-i18n-en="Applies corrections to positions measured in the field.">Áp dụng hiệu chỉnh cho tọa độ đo tại hiện trường.</span></li>
+                        </ol>
+                        <button type="button" className="base-button base-button-outline" onClick={openMap}>
+                            Mở bản đồ <i className="bi bi-arrow-up-right" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <div className="base-network-visual" data-base-reveal>
+                        <img className="base-network-outline" src="/assets/img/vietnam-map.svg" alt="Bản đồ Việt Nam"
+                            width="634" height="875" loading="lazy" decoding="async" />
+                        <dl className="base-stats">
+                            <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
+                            <div><dt>Đang hoạt động</dt><dd>{activeTotal}</dd></div>
+                        </dl>
+                    </div>
+                </div>
+                <div className="base-shell base-directory" data-base-reveal>
+                    {fixedStations.length > 0 && <details>
+                        <summary>
+                            <span>
+                                <strong>Danh mục trạm Base</strong>
+                                <span>{fixedStations.length}{' '}<span>trạm cố định có tọa độ</span></span>
+                            </span>
+                            <i className="bi bi-chevron-down" aria-hidden="true" />
+                        </summary>
+                        <ul className="base-stations" aria-label="Danh sách trạm Base cố định">
+                            {fixedStations.map(device => {
+                                const name = device.name || device.serial;
+                                const active = activeStatuses.has(device.status);
+                                return <li key={device.serial || name}>
+                                    <a href={`/station/${encodeURIComponent(toStationSlug(name) || device.serial)}`}>
+                                        <span className="base-station-name" data-no-translate>{name}</span>
+                                        <small className={active ? 'base-station-active' : undefined}>
+                                            {active ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                        </small>
+                                    </a>
+                                </li>;
+                            })}
+                        </ul>
+                    </details>}
+                </div>
             </section>
 
             <footer className="base-footer base-shell" data-base-reveal>
@@ -312,6 +377,10 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                     <a href="tel:+84912844919"><i className="bi bi-telephone" aria-hidden="true" /> +84 912 844 919</a>
                     <a href="mailto:aitogyaitogy@gmail.com"><i className="bi bi-envelope" aria-hidden="true" /> aitogyaitogy@gmail.com</a>
                 </address>
+                <a href={systemHref} className="base-button base-button-outline" onClick={openSystem}>
+                    {isLoggedIn ? 'Vào bảng điều khiển' : 'Đăng nhập'}
+                    <i className="bi bi-arrow-up-right" aria-hidden="true" />
+                </a>
             </footer>
 
         </div>
