@@ -73,10 +73,21 @@ test('landing shows network totals and links only to fixed Base stations', () =>
     assert.equal(directory.props.open, undefined);
     assert.equal(findAll(directory, node => node.type === 'li').length, 2);
     const chapters = findAll(tree, node => node.type === 'section' && node.props.id?.startsWith('base-'));
-    assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-applications', 'base-network']);
-    assert.equal(findAll(chapters[0], node => node.type === 'article').length, 6);
+    assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-network', 'base-applications']);
+    assert.equal(findAll(chapters[1], node => node.type === 'article').length, 6);
     assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
     assert.deepEqual(findAll(tree, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
+});
+
+test('the public signal journey presents orbit, the Base network, and the rover in order', () => {
+    const tree = loadHomepage().render();
+    const [journey] = findAll(tree, node => node.props.id === 'base-journey');
+    const scenes = findAll(journey, node => node.type === 'img');
+    assert.deepEqual(scenes.map(scene => scene.props.src), [
+        '/assets/img/base-earth-orbit.webp', '/assets/img/vietnam-map.svg', '/assets/img/base-rover-field.webp',
+    ]);
+    const titles = findAll(journey, node => node.type === 'h2').map(heading => heading.props.id);
+    assert.deepEqual(titles, ['base-orbit-title', 'base-network-title', 'base-rover-title']);
 });
 
 test('landing keeps map access available when the station list is empty', () => {

@@ -191,6 +191,7 @@ const toStationSlug = (value) => String(value || '')
 const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     const isLoggedIn = !!(localStorage.getItem('access_token') || sessionStorage.getItem('access_token'));
     const page = React.useRef(null);
+    const journey = React.useRef(null);
 
     React.useEffect(() => {
         if (!window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -213,6 +214,73 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         return () => {
             observer.disconnect();
             landing.classList.remove('base-reveal-enabled');
+        };
+    }, []);
+
+    React.useEffect(() => {
+        const story = journey.current;
+        const stage = story.querySelector('.base-journey-stage');
+        const scenes = Array.from(stage.children);
+        const images = scenes.map(scene => scene.querySelector('img'));
+        const chapters = Array.from(story.querySelectorAll('[data-base-chapter]'));
+        const motion = window.matchMedia('(min-height: 640px) and (prefers-reduced-motion: no-preference)');
+        let frame = 0;
+
+        const draw = () => {
+            frame = 0;
+            const bounds = story.getBoundingClientRect();
+            if (bounds.top >= window.innerHeight || bounds.bottom <= 0) return;
+            const viewport = stage.getBoundingClientRect();
+            if (!viewport.height) return;
+
+            const enter = chapters.map((chapter, index) => {
+                if (index === 0) return 1;
+                if (!images[index].complete) return 0;
+                const distance = viewport.top + viewport.height * .7 - chapter.getBoundingClientRect().top;
+                return Math.min(1, Math.max(0, distance / (viewport.height * .52)));
+            });
+            scenes.forEach((scene, index) => {
+                const next = enter[index + 1] ?? 0;
+                const opacity = (next >= 1 ? 0 : enter[index]).toFixed(3);
+                const scale = (1 + (index > 0 ? enter[index] * .08 : 0) + next * .26).toFixed(3);
+                if (scene.style.getPropertyValue('--scene-opacity') !== opacity) {
+                    scene.style.setProperty('--scene-opacity', opacity);
+                }
+                if (scene.style.getPropertyValue('--scene-scale') !== scale) {
+                    scene.style.setProperty('--scene-scale', scale);
+                }
+            });
+        };
+        const schedule = () => {
+            if (motion.matches && !frame) frame = window.requestAnimationFrame(draw);
+        };
+        const syncMotion = () => {
+            story.classList.toggle('base-journey-scrubbed', motion.matches);
+            if (motion.matches) schedule();
+            else if (frame) {
+                window.cancelAnimationFrame(frame);
+                frame = 0;
+            }
+        };
+
+        images.forEach(img => {
+            img.addEventListener('load', schedule);
+            img.addEventListener('error', schedule);
+        });
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        motion.addEventListener('change', syncMotion);
+        syncMotion();
+
+        return () => {
+            images.forEach(img => {
+                img.removeEventListener('load', schedule);
+                img.removeEventListener('error', schedule);
+            });
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            motion.removeEventListener('change', syncMotion);
+            window.cancelAnimationFrame(frame);
         };
     }, []);
 
@@ -273,8 +341,8 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                                     <i className="bi bi-map" aria-hidden="true" />
                                     Xem bản đồ trạm
                                 </button>
-                                <a href="#base-applications" className="base-button base-button-ghost base-enter" style={{ '--step': 5 }}>
-                                    <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
+                                <a href="#base-journey" className="base-button base-button-ghost base-enter" style={{ '--step': 5 }}>
+                                    <span data-i18n-en="Follow the signal">Theo dấu tín hiệu</span>
                                     <i className="bi bi-arrow-down" aria-hidden="true" />
                                 </a>
                             </div>
@@ -282,6 +350,70 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                     </div>
                 </div>
             </section>
+
+            <div id="base-journey" className="base-journey" ref={journey}>
+                <div className="base-journey-stage">
+                    <div className="base-journey-scene base-journey-orbit">
+                        <img className="base-journey-photo" src="/assets/img/base-earth-orbit.webp"
+                            width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                    </div>
+                    <div className="base-journey-scene base-journey-network">
+                        <img className="base-network-outline" src="/assets/img/vietnam-map.svg"
+                            width="634" height="875" alt="Bản đồ Việt Nam" loading="lazy" decoding="async" />
+                    </div>
+                    <div className="base-journey-scene base-journey-rover">
+                        <img className="base-journey-photo" src="/assets/img/base-rover-field.webp"
+                            width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                    </div>
+                </div>
+                <div className="base-journey-script">
+                    <section className="base-shell base-journey-chapter base-orbit-chapter" data-base-chapter aria-labelledby="base-orbit-title">
+                        <div className="base-journey-copy">
+                            <p className="base-eyebrow" data-i18n-en="GNSS signals">Tín hiệu GNSS</p>
+                            <h2 className="base-story-title" id="base-orbit-title" data-i18n-en="It starts in orbit.">Bắt đầu từ quỹ đạo.</h2>
+                            <p data-i18n-en="Satellites transmit timing and orbital data. GNSS receivers use those signals to estimate where they are on Earth.">
+                                Vệ tinh phát dữ liệu thời gian và quỹ đạo. Máy thu GNSS dùng những tín hiệu đó để tính vị trí trên mặt đất.
+                            </p>
+                        </div>
+                    </section>
+                    <section id="base-network" className="base-shell base-journey-chapter base-network-chapter" data-base-chapter aria-labelledby="base-network-title">
+                        <div className="base-journey-copy">
+                            <p className="base-eyebrow">Mạng lưới trạm Base Aitogy</p>
+                            <h2 id="base-network-title" className="base-story-title" data-i18n-en="Corrections start at the Base.">
+                                Hiệu chỉnh từ trạm Base.
+                            </h2>
+                            <p data-i18n-en="At a known position, each Base station tracks GNSS signals and supplies RTCM corrections over NTRIP.">
+                                Tại vị trí đã biết, trạm Base thu tín hiệu GNSS và cung cấp dữ liệu hiệu chỉnh RTCM qua NTRIP.
+                            </p>
+                            <dl className="base-stats">
+                                <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
+                                <div><dt>Đang hoạt động</dt><dd>{activeTotal}</dd></div>
+                            </dl>
+                            <div className="base-hero-actions">
+                                <button type="button" className="base-button base-button-primary" onClick={openMap}>
+                                    Mở bản đồ <i className="bi bi-arrow-up-right" aria-hidden="true" />
+                                </button>
+                                {fixedStations.length > 0 && <a className="base-button base-button-ghost" href="#base-directory">
+                                    <span data-i18n-en="Station directory">Danh mục trạm</span>
+                                </a>}
+                            </div>
+                        </div>
+                    </section>
+                    <section className="base-shell base-journey-chapter base-rover-chapter" data-base-chapter aria-labelledby="base-rover-title">
+                        <div className="base-journey-copy">
+                            <p className="base-eyebrow" data-i18n-en="RTK rover">Rover RTK</p>
+                            <h2 className="base-story-title" id="base-rover-title" data-i18n-en="Measure in the field.">Đo ngay tại hiện trường.</h2>
+                            <p data-i18n-en="The rover combines the correction stream with its own GNSS observations to refine each measured point in real time.">
+                                Rover kết hợp luồng hiệu chỉnh với tín hiệu GNSS thu tại chỗ để cải thiện tọa độ điểm đo theo thời gian thực.
+                            </p>
+                            <a className="base-button base-button-ghost" href="#base-applications">
+                                <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
+                                <i className="bi bi-arrow-down" aria-hidden="true" />
+                            </a>
+                        </div>
+                    </section>
+                </div>
+            </div>
 
             <section id="base-applications" className="base-applications" aria-labelledby="base-applications-title">
                 <div className="base-field-scene">
@@ -344,38 +476,37 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 </div>
             </section>
 
-            <section id="base-network" className="base-network-section" aria-labelledby="base-network-title">
-                <div className="base-shell base-network-layout">
-                    <div className="base-network-copy" data-base-reveal>
-                        <p className="base-eyebrow">Mạng lưới trạm Base Aitogy</p>
-                        <h2 id="base-network-title" className="base-story-title" data-i18n-en="From reference station to rover.">
-                            Từ trạm tham chiếu đến rover.
-                        </h2>
-                        <ol className="base-signal-path">
-                            <li><strong data-i18n-en="Base station">Trạm Base</strong>
-                                <span data-i18n-en="Tracks GNSS signals from a known position.">Thu tín hiệu GNSS tại vị trí đã biết.</span></li>
-                            <li><strong>NTRIP</strong>
-                                <span data-i18n-en="Streams RTCM corrections over the internet.">Truyền dữ liệu hiệu chỉnh RTCM qua Internet.</span></li>
-                            <li><strong>Rover</strong>
-                                <span data-i18n-en="Applies corrections to positions measured in the field.">Áp dụng hiệu chỉnh cho tọa độ đo tại hiện trường.</span></li>
-                        </ol>
-                        <button type="button" className="base-button base-button-outline" onClick={openMap}>
-                            Mở bản đồ <i className="bi bi-arrow-up-right" aria-hidden="true" />
-                        </button>
-                    </div>
-                    <div data-base-reveal>
-                        <div className="base-network-visual">
-                            <img className="base-network-outline" src="/assets/img/vietnam-map.svg" alt="Bản đồ Việt Nam"
-                                width="634" height="875" loading="lazy" decoding="async" />
-                            <dl className="base-stats">
-                                <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
-                                <div><dt>Đang hoạt động</dt><dd>{activeTotal}</dd></div>
-                            </dl>
-                        </div>
-                    </div>
-                </div>
-                <div className="base-shell base-directory" data-base-reveal>
-                    {fixedStations.length > 0 && <details>
+            <section className="base-shell base-field-guide" aria-labelledby="base-field-guide-title">
+                <header data-base-reveal>
+                    <h2 id="base-field-guide-title" className="base-story-title" data-i18n-en="Prepare for an RTK survey.">
+                        Chuẩn bị một ca đo RTK.
+                    </h2>
+                </header>
+                <ol data-base-reveal>
+                    <li>
+                        <strong data-i18n-en="Find a reference station">Tra cứu trạm tham chiếu</strong>
+                        <span data-i18n-en="Use the station map to find a reference near your work area and check its status.">
+                            Mở bản đồ để tìm trạm gần khu vực đo và kiểm tra trạng thái hoạt động.
+                        </span>
+                    </li>
+                    <li>
+                        <strong data-i18n-en="Set up NTRIP on the rover">Cấu hình NTRIP trên rover</strong>
+                        <span data-i18n-en="Enter the server address, port, mountpoint and credentials on your compatible receiver.">
+                            Nhập địa chỉ máy chủ, cổng, mountpoint và thông tin đăng nhập trên thiết bị tương thích.
+                        </span>
+                    </li>
+                    <li>
+                        <strong data-i18n-en="Check the RTK solution">Kiểm tra nghiệm đo RTK</strong>
+                        <span data-i18n-en="Check the FIX status and the project coordinate system before recording points.">
+                            Kiểm tra trạng thái FIX và hệ tọa độ của dự án trước khi ghi điểm.
+                        </span>
+                    </li>
+                </ol>
+            </section>
+
+            {fixedStations.length > 0 &&
+                <div id="base-directory" className="base-shell base-directory" data-base-reveal>
+                    <details>
                         <summary>
                             <span>
                                 <strong>Danh mục trạm Base</strong>
@@ -397,9 +528,8 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                                 </li>;
                             })}
                         </ul>
-                    </details>}
-                </div>
-            </section>
+                    </details>
+                </div>}
 
             <footer className="base-footer base-shell" data-base-reveal>
                 <div>
