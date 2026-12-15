@@ -188,6 +188,56 @@ const toStationSlug = (value) => String(value || '')
     .replace(/^\.|\.$/g, '')
     .toLowerCase();
 
+// Paths and glints use the original photographs’ pixel coordinates.
+const photoSignals = {
+    satellite: {
+        paths: [['GNSS', 'M1080 491 C1060 590 1006 690 914 930', 0]],
+        points: [['GNSS', 1080, 491, 0]],
+    },
+    base: {
+        paths: [
+            ['GNSS', 'M914 -36 C937 74 1001 174 1063 242', 0],
+            ['RTCM', 'M1063 242 C1172 179 1284 194 1616 94', 1.36],
+        ],
+        points: [['GNSS', 1063, 242, 1.26], ['RTCM', 1063, 242, 1.36]],
+    },
+    rover: {
+        paths: [
+            ['GNSS', 'M838 -32 C943 9 1002 32 1056 61', 0],
+            ['RTCM', 'M710 944 C856 766 1044 727 1195 551', .48],
+        ],
+        points: [['GNSS', 1056, 61, 1.26], ['RTCM', 1195, 551, 1.74]],
+    },
+};
+
+function BasePhotoSignal({ shot }) {
+    const { paths, points } = photoSignals[shot];
+    return (
+        <svg className="base-photo-signal" viewBox="0 0 1599 900" preserveAspectRatio="none"
+            aria-hidden="true" focusable="false">
+            {paths.map(([kind, d, delay]) =>
+                <g key={kind} className={`base-photo-signal-${kind.toLowerCase()}`} style={{ '--signal-delay': `${delay}s` }}>
+                    <path className="base-photo-tail" d={d} pathLength="100" />
+                    <path className="base-photo-packet" d={d} pathLength="100" />
+                </g>
+            )}
+            {points.map(([kind, x, y, delay]) =>
+                <circle key={kind} className={`base-photo-glint base-photo-signal-${kind.toLowerCase()}`}
+                    cx={x} cy={y} r="23" style={{ '--signal-delay': `${delay}s` }} />
+            )}
+        </svg>
+    );
+}
+
+function BasePhotoReplay({ onReplay }) {
+    return (
+        <button type="button" className="base-button base-button-ghost base-photo-replay" onClick={onReplay}>
+            <i className="bi bi-arrow-repeat" aria-hidden="true" />
+            <span data-i18n-en="Replay signal">Phát lại tín hiệu</span>
+        </button>
+    );
+}
+
 const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     const isLoggedIn = !!(localStorage.getItem('access_token') || sessionStorage.getItem('access_token'));
     const page = React.useRef(null);
@@ -221,26 +271,39 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         const story = journey.current;
         const stage = story.querySelector('.base-journey-stage');
         const scenes = Array.from(stage.children);
-        const images = scenes.map(scene => scene.querySelector('img'));
+        const photos = scenes.map(scene => scene.querySelector('img'));
         const chapters = Array.from(story.querySelectorAll('[data-base-chapter]'));
         const motion = window.matchMedia('(min-height: 640px) and (prefers-reduced-motion: no-preference)');
         let frame = 0;
+        let signalScene = -1;
+
+        const activateSignal = index => {
+            if (signalScene === index) return;
+            scenes[signalScene]?.classList.remove('base-photo-signaling');
+            signalScene = index;
+            scenes[index]?.classList.add('base-photo-signaling');
+        };
 
         const draw = () => {
             frame = 0;
             const bounds = story.getBoundingClientRect();
-            if (bounds.top >= window.innerHeight || bounds.bottom <= 0) return;
+            if (bounds.top >= window.innerHeight || bounds.bottom <= 0) {
+                activateSignal(-1);
+                return;
+            }
             const viewport = stage.getBoundingClientRect();
             if (!viewport.height) return;
 
             const enter = chapters.map((chapter, index) => {
                 if (index === 0) return 1;
-                if (!images[index].complete) return 0;
+                if (!photos[index].complete) return 0;
                 const distance = viewport.top + viewport.height * .7 - chapter.getBoundingClientRect().top;
                 return Math.min(1, Math.max(0, distance / (viewport.height * .52)));
             });
+            let active = 0;
             scenes.forEach((scene, index) => {
                 const next = enter[index + 1] ?? 0;
+                if (enter[index] >= .68) active = index;
                 const opacity = (next >= 1 ? 0 : enter[index]).toFixed(3);
                 const scale = (1 + (index > 0 ? enter[index] * .08 : 0) + next * .26).toFixed(3);
                 if (scene.style.getPropertyValue('--scene-opacity') !== opacity) {
@@ -250,22 +313,64 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                     scene.style.setProperty('--scene-scale', scale);
                 }
             });
+            const visible = Math.min(viewport.bottom, window.innerHeight) - Math.max(viewport.top, 0);
+            activateSignal(visible >= viewport.height * .52 ? active : -1);
         };
+
+        // Match the effect to the same centered/sided crop used by object-fit: cover.
+        const resizeEffects = new ResizeObserver(entries => {
+            for (const { target: scene, contentRect } of entries) {
+                const { width, height } = contentRect;
+                if (!width || !height) continue;
+                const photo = scene.querySelector('img');
+                const effect = scene.querySelector('.base-photo-signal');
+                const sourceWidth = Number(photo.getAttribute('width'));
+                const sourceHeight = Number(photo.getAttribute('height'));
+                const [x, y] = getComputedStyle(photo).objectPosition.split(' ').map(value => parseFloat(value) / 100);
+                const fit = Math.max(width / sourceWidth, height / sourceHeight);
+                const viewWidth = width / fit;
+                const viewHeight = height / fit;
+                effect.setAttribute('viewBox', `${(sourceWidth - viewWidth) * x} ${(sourceHeight - viewHeight) * y} ${viewWidth} ${viewHeight}`);
+            }
+        });
+        const staticEffects = new IntersectionObserver(entries => {
+            if (motion.matches) return;
+            for (const entry of entries) {
+                entry.target.classList.toggle('base-photo-signaling', entry.intersectionRatio >= .55);
+            }
+        }, { threshold: .55 });
+
         const schedule = () => {
             if (motion.matches && !frame) frame = window.requestAnimationFrame(draw);
         };
+        const markPhotoReady = photo => {
+            if (photo.parentElement.dataset.baseShot) {
+                photo.parentElement.classList.toggle('base-photo-ready', photo.complete && photo.naturalWidth > 0);
+            }
+        };
+        const imageUpdated = event => {
+            markPhotoReady(event.currentTarget);
+            schedule();
+        };
         const syncMotion = () => {
             story.classList.toggle('base-journey-scrubbed', motion.matches);
+            activateSignal(-1);
+            for (const scene of scenes) scene.classList.remove('base-photo-signaling');
             if (motion.matches) schedule();
-            else if (frame) {
+            else {
                 window.cancelAnimationFrame(frame);
                 frame = 0;
             }
         };
 
-        images.forEach(img => {
-            img.addEventListener('load', schedule);
-            img.addEventListener('error', schedule);
+        scenes.filter(scene => scene.dataset.baseShot).forEach(scene => {
+            resizeEffects.observe(scene);
+            staticEffects.observe(scene);
+        });
+        photos.forEach(img => {
+            markPhotoReady(img);
+            img.addEventListener('load', imageUpdated);
+            img.addEventListener('error', imageUpdated);
         });
         window.addEventListener('scroll', schedule, { passive: true });
         window.addEventListener('resize', schedule);
@@ -273,9 +378,11 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         syncMotion();
 
         return () => {
-            images.forEach(img => {
-                img.removeEventListener('load', schedule);
-                img.removeEventListener('error', schedule);
+            resizeEffects.disconnect();
+            staticEffects.disconnect();
+            photos.forEach(img => {
+                img.removeEventListener('load', imageUpdated);
+                img.removeEventListener('error', imageUpdated);
             });
             window.removeEventListener('scroll', schedule);
             window.removeEventListener('resize', schedule);
@@ -283,6 +390,15 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
             window.cancelAnimationFrame(frame);
         };
     }, []);
+
+    const replaySignal = shot => {
+        const scene = journey.current.querySelector(`[data-base-shot="${shot}"]`);
+        scene.classList.add('base-photo-signaling');
+        for (const animation of scene.querySelector('.base-photo-signal').getAnimations({ subtree: true })) {
+            animation.currentTime = 0;
+            animation.play();
+        }
+    };
 
     const systemHref = isLoggedIn ? '/' : '/login';
     const openSystem = event => {
@@ -353,17 +469,24 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
 
             <div id="base-journey" className="base-journey" ref={journey}>
                 <div className="base-journey-stage">
-                    <div className="base-journey-scene base-journey-orbit">
-                        <img className="base-journey-photo" src="/assets/img/base-earth-orbit.webp"
+                    <div className="base-journey-scene base-journey-orbit" data-base-shot="satellite">
+                        <img className="base-journey-photo" src="/assets/img/base-gnss-satellite.webp"
                             width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                        <BasePhotoSignal shot="satellite" />
+                    </div>
+                    <div className="base-journey-scene base-journey-reference" data-base-shot="base">
+                        <img className="base-journey-photo" src="/assets/img/base-gnss-reference.webp"
+                            width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                        <BasePhotoSignal shot="base" />
+                    </div>
+                    <div className="base-journey-scene base-journey-rover" data-base-shot="rover">
+                        <img className="base-journey-photo" src="/assets/img/base-rover-field.webp"
+                            width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                        <BasePhotoSignal shot="rover" />
                     </div>
                     <div className="base-journey-scene base-journey-network">
                         <img className="base-network-outline" src="/assets/img/vietnam-map.svg"
                             width="634" height="875" alt="Bản đồ Việt Nam" loading="lazy" decoding="async" />
-                    </div>
-                    <div className="base-journey-scene base-journey-rover">
-                        <img className="base-journey-photo" src="/assets/img/base-rover-field.webp"
-                            width="1599" height="900" alt="" loading="lazy" decoding="async" />
                     </div>
                 </div>
                 <div className="base-journey-script">
@@ -371,19 +494,48 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <div className="base-journey-copy">
                             <p className="base-eyebrow" data-i18n-en="GNSS signals">Tín hiệu GNSS</p>
                             <h2 className="base-story-title" id="base-orbit-title" data-i18n-en="It starts in orbit.">Bắt đầu từ quỹ đạo.</h2>
-                            <p data-i18n-en="Satellites transmit timing and orbital data. GNSS receivers use those signals to estimate where they are on Earth.">
-                                Vệ tinh phát dữ liệu thời gian và quỹ đạo. Máy thu GNSS dùng những tín hiệu đó để tính vị trí trên mặt đất.
+                            <p data-i18n-en="Satellites broadcast timing and orbital data. Both the Base station and the rover receive these GNSS signals.">
+                                Vệ tinh phát dữ liệu thời gian và quỹ đạo. Cả trạm Base lẫn rover đều thu tín hiệu GNSS này.
                             </p>
+                            <BasePhotoReplay onReplay={() => replaySignal('satellite')} />
+                        </div>
+                    </section>
+                    <section className="base-shell base-journey-chapter" data-base-chapter aria-labelledby="base-reference-title">
+                        <div className="base-journey-copy">
+                            <p className="base-eyebrow" data-i18n-en="GNSS reference station">Trạm tham chiếu GNSS</p>
+                            <h2 className="base-story-title" id="base-reference-title" data-i18n-en="From GNSS to RTCM.">
+                                Từ tín hiệu GNSS đến gói RTCM.
+                            </h2>
+                            <p data-i18n-en="The Base station receives GNSS at a known position and supplies RTCM corrections to the rover over NTRIP.">
+                                Trạm Base thu tín hiệu GNSS tại vị trí đã biết, rồi cung cấp dữ liệu hiệu chỉnh RTCM cho rover qua NTRIP.
+                            </p>
+                            <BasePhotoReplay onReplay={() => replaySignal('base')} />
+                        </div>
+                    </section>
+                    <section className="base-shell base-journey-chapter base-rover-chapter" data-base-chapter aria-labelledby="base-rover-title">
+                        <div className="base-journey-copy">
+                            <p className="base-eyebrow" data-i18n-en="RTK rover">Rover RTK</p>
+                            <h2 className="base-story-title" id="base-rover-title" data-i18n-en="Measure in the field.">Đo ngay tại hiện trường.</h2>
+                            <p data-i18n-en="The rover combines the correction stream with its own GNSS observations to refine each measured point in real time.">
+                                Rover kết hợp luồng hiệu chỉnh với tín hiệu GNSS thu tại chỗ để cải thiện tọa độ điểm đo theo thời gian thực.
+                            </p>
+                            <div className="base-hero-actions">
+                                <BasePhotoReplay onReplay={() => replaySignal('rover')} />
+                                <a className="base-button base-button-ghost" href="#base-applications">
+                                    <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
+                                    <i className="bi bi-arrow-down" aria-hidden="true" />
+                                </a>
+                            </div>
                         </div>
                     </section>
                     <section id="base-network" className="base-shell base-journey-chapter base-network-chapter" data-base-chapter aria-labelledby="base-network-title">
                         <div className="base-journey-copy">
                             <p className="base-eyebrow">Mạng lưới trạm Base Aitogy</p>
-                            <h2 id="base-network-title" className="base-story-title" data-i18n-en="Corrections start at the Base.">
-                                Hiệu chỉnh từ trạm Base.
+                            <h2 id="base-network-title" className="base-story-title" data-i18n-en="Find a station for your survey.">
+                                Tìm trạm cho ca đo RTK.
                             </h2>
-                            <p data-i18n-en="At a known position, each Base station tracks GNSS signals and supplies RTCM corrections over NTRIP.">
-                                Tại vị trí đã biết, trạm Base thu tín hiệu GNSS và cung cấp dữ liệu hiệu chỉnh RTCM qua NTRIP.
+                            <p data-i18n-en="Check reference station locations and operating status before connecting your equipment.">
+                                Tra cứu vị trí và tình trạng hoạt động của trạm tham chiếu trước khi kết nối thiết bị.
                             </p>
                             <dl className="base-stats">
                                 <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
@@ -397,19 +549,6 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                                     <span data-i18n-en="Station directory">Danh mục trạm</span>
                                 </a>}
                             </div>
-                        </div>
-                    </section>
-                    <section className="base-shell base-journey-chapter base-rover-chapter" data-base-chapter aria-labelledby="base-rover-title">
-                        <div className="base-journey-copy">
-                            <p className="base-eyebrow" data-i18n-en="RTK rover">Rover RTK</p>
-                            <h2 className="base-story-title" id="base-rover-title" data-i18n-en="Measure in the field.">Đo ngay tại hiện trường.</h2>
-                            <p data-i18n-en="The rover combines the correction stream with its own GNSS observations to refine each measured point in real time.">
-                                Rover kết hợp luồng hiệu chỉnh với tín hiệu GNSS thu tại chỗ để cải thiện tọa độ điểm đo theo thời gian thực.
-                            </p>
-                            <a className="base-button base-button-ghost" href="#base-applications">
-                                <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
-                                <i className="bi bi-arrow-down" aria-hidden="true" />
-                            </a>
                         </div>
                     </section>
                 </div>
@@ -428,10 +567,19 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <p data-i18n-en="Use RTK corrections for ground surveys, aerial mapping and tracking how structures move over time.">
                             Ứng dụng dữ liệu hiệu chỉnh RTK vào đo đạc thực địa, lập bản đồ từ ảnh bay và quan trắc chuyển dịch công trình.
                         </p>
+                        <div className="base-application-links">
+                            <a className="base-button base-button-ghost" href="#base-uav">
+                                UAV RTK <i className="bi bi-arrow-down" aria-hidden="true" />
+                            </a>
+                            <a className="base-button base-button-ghost" href="#base-monitoring">
+                                <span data-i18n-en="GNSS monitoring">Quan trắc GNSS</span>
+                                <i className="bi bi-arrow-down" aria-hidden="true" />
+                            </a>
+                        </div>
                     </div>
                 </div>
                 <div className="base-shell base-application-features">
-                    <article className="base-application-feature" data-base-reveal aria-labelledby="base-uav-title">
+                    <article id="base-uav" className="base-application-feature" data-base-reveal aria-labelledby="base-uav-title">
                         <figure className="base-application-image">
                             <img src="/assets/img/base-uav-mapping.webp" width="1440" height="960"
                                 alt="" loading="lazy" decoding="async" />
@@ -442,26 +590,27 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <div className="base-application-copy">
                             <p className="base-eyebrow">UAV RTK</p>
                             <h3 id="base-uav-title" data-i18n-en="Map from the air.">Lập bản đồ từ ảnh bay.</h3>
-                            <p data-i18n-en="Compatible UAVs receive RTK corrections over NTRIP from Aitogy Base to record each photo’s capture position. Photogrammetry software then processes the overlapping images.">
-                                UAV tương thích nhận hiệu chỉnh RTK từ Aitogy Base qua NTRIP để ghi vị trí chụp của từng ảnh. Phần mềm đo ảnh xử lý các ảnh chồng phủ để dựng bản đồ và mô hình.
+                            <p data-i18n-en="Compatible UAVs use Aitogy Base corrections over NTRIP to record each capture position. Photogrammetry turns overlapping images into maps and surface models.">
+                                UAV tương thích nhận hiệu chỉnh từ Aitogy Base qua NTRIP để ghi tọa độ lúc chụp. Phần mềm đo ảnh dựng bản đồ và mô hình bề mặt từ các ảnh chồng phủ.
                             </p>
-                            <dl>
-                                <div>
-                                    <dt data-i18n-en="Outputs">Đầu ra</dt>
-                                    <dd data-i18n-en="Orthomosaics, point clouds and digital surface models.">
-                                        Ảnh trực giao, đám mây điểm và mô hình số bề mặt.
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt data-i18n-en="Use cases">Ứng dụng</dt>
-                                    <dd data-i18n-en="Site surveys, topographic mapping and earthwork volume estimates.">
-                                        Khảo sát công trường, lập bản đồ địa hình và tính khối lượng đào đắp.
-                                    </dd>
-                                </div>
-                            </dl>
                         </div>
+                        <dl className="base-application-results">
+                            <div>
+                                <dt data-i18n-en="Outputs">Đầu ra</dt>
+                                <dd data-i18n-en="Orthomosaics, point clouds and digital surface models.">
+                                    Ảnh trực giao, đám mây điểm và mô hình số bề mặt.
+                                </dd>
+                            </div>
+                            <div>
+                                <dt data-i18n-en="Use cases">Ứng dụng</dt>
+                                <dd data-i18n-en="Site surveys, topographic mapping and earthwork volume estimates.">
+                                    Khảo sát công trường, lập bản đồ địa hình và tính khối lượng đào đắp.
+                                </dd>
+                            </div>
+                        </dl>
                     </article>
-                    <article className="base-application-feature" data-base-reveal aria-labelledby="base-monitoring-title">
+                    <article id="base-monitoring" className="base-application-feature base-application-monitoring"
+                        data-base-reveal aria-labelledby="base-monitoring-title">
                         <figure className="base-application-image">
                             <img src="/assets/img/base-gnss-monitoring.webp" width="1440" height="960"
                                 alt="" loading="lazy" decoding="async" />
@@ -472,24 +621,24 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <div className="base-application-copy">
                             <p className="base-eyebrow" data-i18n-en="GNSS monitoring">Quan trắc GNSS</p>
                             <h3 id="base-monitoring-title" data-i18n-en="Track structural movement.">Theo dõi chuyển dịch công trình.</h3>
-                            <p data-i18n-en="RTK corrections from Aitogy Base support GNSS measurements at monitoring points. Compare their coordinates across surveys against a stable reference to track movement over time.">
-                                Hiệu chỉnh RTK từ Aitogy Base hỗ trợ đo GNSS tại các mốc quan trắc. Đối chiếu tọa độ qua các kỳ đo với mốc tham chiếu ổn định để theo dõi chuyển dịch theo thời gian.
+                            <p data-i18n-en="Use Aitogy Base corrections to measure GNSS monitoring points. Track movement by comparing coordinates from different survey epochs against a stable reference.">
+                                Dùng hiệu chỉnh từ Aitogy Base để đo các mốc quan trắc GNSS. Đối chiếu tọa độ giữa các kỳ đo trong cùng hệ tham chiếu ổn định để theo dõi chuyển dịch.
                             </p>
-                            <dl>
-                                <div>
-                                    <dt data-i18n-en="Outputs">Đầu ra</dt>
-                                    <dd data-i18n-en="Coordinate time series and trends in horizontal and vertical displacement.">
-                                        Chuỗi tọa độ theo thời gian và xu hướng chuyển dịch theo phương ngang, phương đứng.
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt data-i18n-en="Use cases">Ứng dụng</dt>
-                                    <dd data-i18n-en="Tracking movement at dams, slopes and structural foundations.">
-                                        Theo dõi chuyển dịch tại đập, mái dốc và nền công trình.
-                                    </dd>
-                                </div>
-                            </dl>
                         </div>
+                        <dl className="base-application-results">
+                            <div>
+                                <dt data-i18n-en="Outputs">Đầu ra</dt>
+                                <dd data-i18n-en="Coordinate time series and trends in horizontal and vertical displacement.">
+                                    Chuỗi tọa độ theo thời gian và xu hướng chuyển dịch theo phương ngang, phương đứng.
+                                </dd>
+                            </div>
+                            <div>
+                                <dt data-i18n-en="Use cases">Ứng dụng</dt>
+                                <dd data-i18n-en="Tracking movement at dams, slopes and structural foundations.">
+                                    Theo dõi chuyển dịch tại đập, mái dốc và nền công trình.
+                                </dd>
+                            </div>
+                        </dl>
                     </article>
                 </div>
                 <section className="base-shell" aria-labelledby="base-more-applications">

@@ -84,6 +84,9 @@ test('UAV mapping and GNSS monitoring pair imagery with their outputs and applic
     const [showcase] = findAll(tree, node => node.props.className?.split(' ').includes('base-application-features'));
     const features = findAll(showcase, node => node.type === 'article');
     assert.deepEqual(features.map(feature => feature.props['aria-labelledby']), ['base-uav-title', 'base-monitoring-title']);
+    const [navigation] = findAll(tree, node => node.props.className === 'base-application-links');
+    const links = findAll(navigation, node => node.type === 'a');
+    assert.deepEqual(links.map(link => link.props.href), features.map(feature => `#${feature.props.id}`));
     const images = findAll(showcase, node => node.type === 'img');
     assert.deepEqual(images.map(image => image.props.src), [
         '/assets/img/base-uav-mapping.webp', '/assets/img/base-gnss-monitoring.webp',
@@ -94,15 +97,33 @@ test('UAV mapping and GNSS monitoring pair imagery with their outputs and applic
     assert.equal(findAll(related, node => node.type === 'article').length, 5);
 });
 
-test('the public signal journey presents orbit, the Base network, and the rover in order', () => {
+test('the public signal journey follows the satellite, Base receiver, and rover before the network map', () => {
     const tree = loadHomepage().render();
     const [journey] = findAll(tree, node => node.props.id === 'base-journey');
     const scenes = findAll(journey, node => node.type === 'img');
     assert.deepEqual(scenes.map(scene => scene.props.src), [
-        '/assets/img/base-earth-orbit.webp', '/assets/img/vietnam-map.svg', '/assets/img/base-rover-field.webp',
+        '/assets/img/base-gnss-satellite.webp', '/assets/img/base-gnss-reference.webp',
+        '/assets/img/base-rover-field.webp', '/assets/img/vietnam-map.svg',
     ]);
     const titles = findAll(journey, node => node.type === 'h2').map(heading => heading.props.id);
-    assert.deepEqual(titles, ['base-orbit-title', 'base-network-title', 'base-rover-title']);
+    assert.deepEqual(titles, ['base-orbit-title', 'base-reference-title', 'base-rover-title', 'base-network-title']);
+});
+
+test('the photo effects keep GNSS and RTCM anchored to the photographed devices', () => {
+    const tree = loadHomepage().render();
+    const shots = findAll(tree, node => node.props['data-base-shot']);
+    assert.deepEqual(shots.map(scene => scene.props['data-base-shot']), ['satellite', 'base', 'rover']);
+    const signals = shots.map(scene => {
+        const [effect] = findAll(scene, node => node.type.name === 'BasePhotoSignal');
+        assert.equal(effect.props.shot, scene.props['data-base-shot']);
+        return effect.type(effect.props);
+    });
+    assert.equal(findAll(signals[0], node => node.props.className === 'base-photo-signal-rtcm').length, 0);
+    const [incoming, outgoing] = findAll(signals[1], node => node.props.className === 'base-photo-packet');
+    assert.ok(incoming.props.d.endsWith('1063 242'));
+    assert.ok(outgoing.props.d.startsWith('M1063 242'));
+    assert.ok(findAll(signals[2], node => node.props.className === 'base-photo-packet').some(path => path.props.d.endsWith('1195 551')));
+    assert.equal(findAll(tree, node => node.type.name === 'BasePhotoReplay').length, 3);
 });
 
 test('landing keeps map access available when the station list is empty', () => {
