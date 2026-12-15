@@ -74,6 +74,7 @@ test('landing shows network totals and links only to fixed Base stations', () =>
     assert.equal(findAll(directory, node => node.type === 'li').length, 2);
     const chapters = findAll(tree, node => node.type === 'section' && node.props.id?.startsWith('base-'));
     assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-applications', 'base-network']);
+    assert.equal(findAll(chapters[0], node => node.type === 'article').length, 6);
     assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
     assert.deepEqual(findAll(tree, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
 });
@@ -115,11 +116,14 @@ test('system access links to the login page and preserves signed-in dashboard ac
     assert.deepEqual(member.calls, ['dashboard']);
 });
 
-test('sections enter once when visible and skip observation in reduced motion', () => {
+test('sections replay from both edges and skip observation in reduced motion', () => {
     const app = loadHomepage();
     const tree = app.render();
     const classes = new Set();
-    const section = { classList: classes };
+    const section = { classList: {
+        contains: name => classes.has(name),
+        toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
+    } };
     const landingClasses = new Set();
     tree.props.ref.current = { classList: { add: name => landingClasses.add(name), remove: name => landingClasses.delete(name) },
         querySelectorAll: () => [section] };
@@ -127,11 +131,26 @@ test('sections enter once when visible and skip observation in reduced motion', 
     assert.ok(landingClasses.has('base-reveal-enabled'));
     const [observer] = app.observers;
     assert.equal(observer.observed.has(section), true);
-    observer.callback([{ target: section, isIntersecting: false }]);
+    const cross = (intersectionRatio, top) => observer.callback([{
+        target: section, isIntersecting: intersectionRatio > 0, intersectionRatio,
+        boundingClientRect: { top }, rootBounds: { top: 72 },
+    }]);
+    cross(0, 900);
     assert.equal(classes.size, 0);
-    observer.callback([{ target: section, isIntersecting: true }]);
+    cross(.3, 700);
     assert.equal(classes.has('base-in-view'), true);
-    assert.equal(observer.observed.has(section), false);
+    cross(.16, 20);
+    assert.equal(classes.has('base-in-view'), true);
+    cross(.08, 12);
+    assert.equal(classes.has('base-in-view'), false);
+    assert.equal(classes.has('base-reveal-above'), true);
+    cross(.4, 40);
+    assert.equal(classes.has('base-in-view'), true);
+    cross(.07, 830);
+    assert.equal(classes.size, 0);
+    cross(.31, 730);
+    assert.equal(classes.has('base-in-view'), true);
+    assert.equal(observer.observed.has(section), true);
     cleanup();
     assert.equal(observer.observed.size, 0);
     assert.equal(landingClasses.size, 0);

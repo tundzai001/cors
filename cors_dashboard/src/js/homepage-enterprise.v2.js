@@ -195,13 +195,19 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     React.useEffect(() => {
         if (!window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const landing = page.current;
+        const revealAt = .23;
+        const hideAt = .11;
         const observer = new IntersectionObserver(entries => {
             for (const entry of entries) {
-                if (!entry.isIntersecting) continue;
-                entry.target.classList.add('base-in-view');
-                observer.unobserve(entry.target);
+                const classes = entry.target.classList;
+                const threshold = classes.contains('base-in-view') ? hideAt : revealAt;
+                const visible = entry.isIntersecting && entry.intersectionRatio >= threshold;
+                if (!visible) {
+                    classes.toggle('base-reveal-above', entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0));
+                }
+                classes.toggle('base-in-view', visible);
             }
-        }, { rootMargin: '0px 0px -32px 0px' });
+        }, { rootMargin: '-72px 0px -38px 0px', threshold: [hideAt, revealAt] });
         landing.classList.add('base-reveal-enabled');
         landing.querySelectorAll('[data-base-reveal]').forEach(section => observer.observe(section));
         return () => {
@@ -251,25 +257,27 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 <img className="base-hero-backdrop" src="/assets/img/base-landing-satellite.webp"
                     alt="" width="1920" height="654" decoding="async" fetchPriority="high" />
                 <div className="base-shell base-hero-layout">
-                    <div className="base-hero-copy">
-                        <p className="base-eyebrow base-enter">Mạng lưới trạm Base Aitogy</p>
-                        <h1 id="base-hero-title">
-                            <span className="base-enter" style={{ '--step': 1 }} data-i18n-en="Precise RTK">Định vị RTK</span>
-                            <span className="base-enter" style={{ '--step': 2 }} data-i18n-en="positioning">chính xác cao</span>
-                        </h1>
-                        <p className="base-hero-description base-enter" style={{ '--step': 3 }}
-                            data-i18n-en="Find a reference station and connect your rover to Aitogy’s RTK corrections via NTRIP.">
-                            Tra cứu trạm tham chiếu và kết nối rover với nguồn hiệu chỉnh RTK của Aitogy qua NTRIP.
-                        </p>
-                        <div className="base-hero-actions">
-                            <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 4 }}>
-                                <i className="bi bi-map" aria-hidden="true" />
-                                Xem bản đồ trạm
-                            </button>
-                            <a href="#base-applications" className="base-button base-button-ghost base-enter" style={{ '--step': 5 }}>
-                                <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
-                                <i className="bi bi-arrow-down" aria-hidden="true" />
-                            </a>
+                    <div data-base-reveal>
+                        <div className="base-hero-copy">
+                            <p className="base-eyebrow base-enter">Mạng lưới trạm Base Aitogy</p>
+                            <h1 id="base-hero-title">
+                                <span className="base-enter" style={{ '--step': 1 }} data-i18n-en="Precise RTK">Định vị RTK</span>
+                                <span className="base-enter" style={{ '--step': 2 }} data-i18n-en="positioning">chính xác cao</span>
+                            </h1>
+                            <p className="base-hero-description base-enter" style={{ '--step': 3 }}
+                                data-i18n-en="Find a reference station and connect your rover to Aitogy’s RTK corrections via NTRIP.">
+                                Tra cứu trạm tham chiếu và kết nối rover với nguồn hiệu chỉnh RTK của Aitogy qua NTRIP.
+                            </p>
+                            <div className="base-hero-actions">
+                                <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 4 }}>
+                                    <i className="bi bi-map" aria-hidden="true" />
+                                    Xem bản đồ trạm
+                                </button>
+                                <a href="#base-applications" className="base-button base-button-ghost base-enter" style={{ '--step': 5 }}>
+                                    <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
+                                    <i className="bi bi-arrow-down" aria-hidden="true" />
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -277,14 +285,16 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
 
             <section id="base-applications" className="base-applications" aria-labelledby="base-applications-title">
                 <div className="base-field-scene">
-                    <img className="base-field-photo" src="/assets/img/base-field-survey.webp"
-                        width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                    <div className="base-field-media" aria-hidden="true">
+                        <img className="base-field-photo" src="/assets/img/base-field-survey.webp"
+                            width="1599" height="900" alt="" loading="lazy" decoding="async" />
+                    </div>
                     <div className="base-shell base-field-copy" data-base-reveal>
                         <h2 className="base-story-title" id="base-applications-title" data-i18n-en="From the map to the job site.">
                             Từ bản đồ đến công trường.
                         </h2>
-                        <p data-i18n-en="Bring RTK corrections to the field for surveying, construction layout and geospatial data collection.">
-                            Dùng dữ liệu hiệu chỉnh RTK cho khảo sát, bố trí thi công và thu thập dữ liệu không gian tại hiện trường.
+                        <p data-i18n-en="RTK corrections support field measurements, aerial mapping and guidance for compatible equipment.">
+                            Dữ liệu hiệu chỉnh RTK hỗ trợ đo đạc ngoài thực địa, lập bản đồ từ ảnh bay và dẫn đường cho thiết bị tương thích.
                         </p>
                     </div>
                 </div>
@@ -310,6 +320,27 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             Ghi nhận vị trí đường sá, hạ tầng và tài sản để cập nhật dữ liệu GIS.
                         </p>
                     </article>
+                    <article data-base-reveal>
+                        <i className="bi bi-camera" aria-hidden="true" />
+                        <h3 data-i18n-en="Drone mapping">Lập bản đồ bằng UAV</h3>
+                        <p data-i18n-en="Geotag aerial imagery using a drone that supports RTK corrections over NTRIP.">
+                            Gắn tọa độ cho ảnh bay bằng UAV hỗ trợ nhận hiệu chỉnh RTK qua NTRIP.
+                        </p>
+                    </article>
+                    <article data-base-reveal>
+                        <i className="bi bi-flower1" aria-hidden="true" />
+                        <h3 data-i18n-en="Precision agriculture">Nông nghiệp chính xác</h3>
+                        <p data-i18n-en="Guide compatible farm equipment along planned rows and repeat the same passes.">
+                            Dẫn đường cho máy nông nghiệp tương thích chạy theo luống và lặp lại tuyến đã thiết lập.
+                        </p>
+                    </article>
+                    <article data-base-reveal>
+                        <i className="bi bi-clipboard-check" aria-hidden="true" />
+                        <h3 data-i18n-en="As-built surveying">Đo hoàn công</h3>
+                        <p data-i18n-en="Record installed locations and elevations to compare with the design drawings.">
+                            Đo vị trí và cao độ sau thi công để đối chiếu với bản vẽ thiết kế.
+                        </p>
+                    </article>
                 </div>
             </section>
 
@@ -332,13 +363,15 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             Mở bản đồ <i className="bi bi-arrow-up-right" aria-hidden="true" />
                         </button>
                     </div>
-                    <div className="base-network-visual" data-base-reveal>
-                        <img className="base-network-outline" src="/assets/img/vietnam-map.svg" alt="Bản đồ Việt Nam"
-                            width="634" height="875" loading="lazy" decoding="async" />
-                        <dl className="base-stats">
-                            <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
-                            <div><dt>Đang hoạt động</dt><dd>{activeTotal}</dd></div>
-                        </dl>
+                    <div data-base-reveal>
+                        <div className="base-network-visual">
+                            <img className="base-network-outline" src="/assets/img/vietnam-map.svg" alt="Bản đồ Việt Nam"
+                                width="634" height="875" loading="lazy" decoding="async" />
+                            <dl className="base-stats">
+                                <div><dt>Tổng số trạm</dt><dd>{stationTotal}</dd></div>
+                                <div><dt>Đang hoạt động</dt><dd>{activeTotal}</dd></div>
+                            </dl>
+                        </div>
                     </div>
                 </div>
                 <div className="base-shell base-directory" data-base-reveal>
