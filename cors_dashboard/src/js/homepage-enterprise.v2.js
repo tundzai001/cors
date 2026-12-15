@@ -6,14 +6,19 @@ function finishBaseEntrance(event) {
     }
 }
 
-function BaseWelcome() {
+const welcomeArtwork = {
+    vi: '/assets/img/base-welcome-vi.svg',
+    en: '/assets/img/base-welcome-en.svg',
+};
+
+function BaseWelcome({ artworkReady }) {
     return (
         <h1 className="base-welcome-title" id="base-login-title">
-            <span className="visually-hidden">Chào mừng trở lại.</span>
-            <span className="base-welcome" aria-hidden="true" style={{
-                '--welcome-vi': 'url(/assets/img/base-welcome-vi.svg)',
-                '--welcome-en': 'url(/assets/img/base-welcome-en.svg)',
-            }} />
+            <span className={artworkReady ? 'visually-hidden' : undefined}>Chào mừng trở lại.</span>
+            {artworkReady && <span className="base-welcome" aria-hidden="true" style={{
+                '--welcome-vi': `url(${welcomeArtwork.vi})`,
+                '--welcome-en': `url(${welcomeArtwork.en})`,
+            }} />}
         </h1>
     );
 }
@@ -26,6 +31,37 @@ const BaseLogin = () => {
     const [remember, setRemember] = React.useState(false);
     const [error, setError] = React.useState('');
     const [loading, setLoading] = React.useState(false);
+    const [scene, setScene] = React.useState(null);
+    const page = React.useRef(null);
+
+    React.useEffect(() => {
+        const backdrop = page.current.querySelector('.base-login-backdrop');
+        const map = page.current.querySelector('.base-login-outline');
+        const brand = page.current.querySelector('.landing-nav-brand img');
+        const welcome = new Image();
+        welcome.src = welcomeArtwork[document.documentElement.lang.startsWith('en') ? 'en' : 'vi'];
+        const decoded = new Set();
+        const images = [backdrop, map, brand, welcome].map(image => image.decode().then(() => decoded.add(image)));
+
+        let finished = false;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timeout);
+            setScene({ backdrop: decoded.has(backdrop), map: decoded.has(map), welcome: decoded.has(welcome) });
+        };
+        const timeout = setTimeout(finish, 18000);
+        Promise.allSettled([...images, document.fonts.ready]).then(finish);
+
+        return () => {
+            finished = true;
+            clearTimeout(timeout);
+        };
+    }, []);
+
+    React.useEffect(() => {
+        if (scene) window.hideAppPreloader?.();
+    }, [scene]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -67,8 +103,9 @@ const BaseLogin = () => {
     };
 
     return (
-        <div className="base-landing base-auth-page">
-            <img className="base-login-backdrop" src="/assets/img/base-landing-satellite.webp"
+        <div className="base-landing base-auth-page" ref={page} aria-busy={!scene}>
+            <img className={scene?.backdrop ? 'base-login-backdrop is-ready' : 'base-login-backdrop'}
+                src="/assets/img/base-landing-satellite.webp"
                 alt="" width="1920" height="654" fetchPriority="high" />
             <nav className="landing-navbar" aria-label="Điều hướng chính">
                 <div className="base-shell base-nav">
@@ -86,7 +123,8 @@ const BaseLogin = () => {
             </nav>
             <div className="base-login base-shell">
                 <figure className="base-login-visual">
-                    <img className="base-login-outline" src="/assets/img/vietnam-map.svg"
+                    <img className={scene?.map ? 'base-login-outline is-ready' : 'base-login-outline'}
+                        src="/assets/img/vietnam-map.svg"
                         alt="Bản đồ Việt Nam" width="634" height="875" decoding="async" />
                     <figcaption className="base-eyebrow base-login-reveal">
                         Mạng lưới trạm Base Aitogy
@@ -94,7 +132,7 @@ const BaseLogin = () => {
                 </figure>
                 <section className="base-login-content" aria-labelledby="base-login-title">
                     <header className="base-login-header">
-                        <BaseWelcome />
+                        <BaseWelcome artworkReady={scene?.welcome} />
                         <p className="base-login-reveal">Dùng tài khoản của bạn để vào bảng điều khiển.</p>
                     </header>
                     <form onSubmit={handleSubmit} method="post" action="/api/auth/login">

@@ -75,6 +75,7 @@ test('the shared page opens the login view without requesting stations', async (
     context.loadInitialDevices = () => assert.fail('login should not load the station network');
     await context.initializeCorsApp();
     assert.deepEqual(calls.views, ['login']);
+    assert.equal(calls.dismissed, 0);
     assert.equal(calls.roots.find(root => root.element.id === 'base-login-root')?.element.id, 'base-login-root');
 
     storage.set('access_token', 'fixture-token');

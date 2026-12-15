@@ -342,7 +342,16 @@
     display: flex;
     flex-direction: column;
     --login-radius: 24px;
+    --login-photo-position: right center;
+    /* Inline preview uses the same crop while the full satellite image decodes. */
+    background-image: url("data:image/webp;base64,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");
+    background-position: var(--login-photo-position);
+    background-size: cover;
+    background-repeat: no-repeat;
 }
+.base-auth-page[aria-busy="true"],
+.base-login-outline:not(.is-ready) { visibility: hidden; }
+
 .base-login-backdrop,
 .base-auth-page::before {
     position: absolute;
@@ -351,7 +360,13 @@
     height: 100%;
     pointer-events: none;
 }
-.base-login-backdrop { z-index: -2; object-fit: cover; object-position: right center; }
+.base-login-backdrop {
+    z-index: -2;
+    object-fit: cover;
+    object-position: var(--login-photo-position);
+    opacity: 0;
+}
+.base-login-backdrop.is-ready { opacity: 1; }
 .base-auth-page::before {
     content: "";
     z-index: -1;
@@ -415,13 +430,24 @@
     justify-self: center;
     width: min(100%, 476px);
     padding: clamp(24px, 3.25vw, 50px);
-    border: 1px solid #87a9d048;
+    border: 1px solid;
+    border-color: #c5e3ff8a #a2c7f05c #84b6e33c #abdaf171;
     border-radius: var(--login-radius);
     background: linear-gradient(155deg, #141f30f5, #0b111df7 66%);
-    box-shadow: 0 24px 72px #02060d85, inset 0 1px #e4f4ff12;
+    box-shadow: 0 26px 70px #02060d85, inset 0 1px 2px #edf7ff42, inset 0 -1px 2px #85c7ff32;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .base-login-content {
+        background:
+            radial-gradient(ellipse at 12% -10%, #accff135, transparent 59%),
+            radial-gradient(ellipse at 103% 104%, #5ea8e028, transparent 50%),
+            linear-gradient(155deg, #16274080, #091528ac 75%);
+        -webkit-backdrop-filter: blur(15px) saturate(128%);
+        backdrop-filter: blur(15px) saturate(128%);
+    }
 }
 .base-login-header { margin-bottom: 26px; }
-.base-welcome-title { margin: 0 0 10px; }
+.base-welcome-title { margin: 0 0 10px; font-size: clamp(1.75rem, 3vw, 2.25rem); }
 .base-welcome {
     display: block;
     width: 100%;
@@ -430,7 +456,7 @@
 }
 html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
 
-.base-login-header p { margin: 0; color: var(--ops-muted); font-size: .9375rem; line-height: 1.55; }
+.base-login-header p { margin: 0; color: #bdcde0; font-size: .9375rem; line-height: 1.55; }
 .base-login-field { display: grid; gap: 8px; margin-bottom: 16px; font-size: .875rem; font-weight: 650; }
 .base-login-control { position: relative; }
 .base-login-field-icon {
@@ -451,7 +477,7 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
     padding: 10px 14px 10px 44px;
     border: 1px solid var(--base-control-line);
     border-radius: 11px;
-    background: var(--ops-bg);
+    background: #080f1cbe;
     color: var(--ops-text);
     box-shadow: none;
     font-size: 1rem;
@@ -523,8 +549,10 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
     .base-nav { --enter-offset: 14px; }
     .base-in-view { --enter-offset: 20px; }
 
-    .base-login-outline { animation: base-map-arrive .56s cubic-bezier(.22, 1, .36, 1); }
-    .base-login-reveal { animation: base-login-reveal .34s ease-out calc(var(--step, 0) * 45ms) backwards; }
+    .base-login-outline.is-ready { animation: base-map-arrive .56s cubic-bezier(.22, 1, .36, 1); }
+    .base-auth-page[aria-busy="false"] .base-login-reveal {
+        animation: base-login-reveal .34s ease-out calc(var(--step, 0) * 45ms) backwards;
+    }
 
     @keyframes base-map-arrive {
         from { opacity: 0; transform: translateX(-16px); }
@@ -581,7 +609,7 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
     .base-auth-page::before {
         background: linear-gradient(180deg, #070d187a, #09132240 25%, #080e1aba 68%, #080e1ade);
     }
-    .base-login-backdrop { object-position: 51% center; }
+    .base-auth-page { --login-photo-position: 51% center; }
     .base-login {
         grid-template-columns: minmax(0, 1fr);
         align-content: center;

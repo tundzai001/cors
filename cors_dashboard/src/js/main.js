@@ -1740,6 +1740,7 @@ async function initializePublicRoute(currentPath) {
     if (currentPath === '/login') {
         document.title = 'Đăng nhập | Aitogy Base';
         switchView('login');
+        return;
     } else if (currentPath === '/' || currentPath === '/network-status' || currentPath === '/coverage') {
         switchView('homepage');
         dismissAppPreloader();

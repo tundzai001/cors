@@ -91,6 +91,17 @@
             route === '/' ? currentPath === '/' : currentPath.startsWith(route)
         );
 
+        if (currentPath === '/login') {
+            for (const href of ['/assets/img/base-landing-satellite.webp', '/assets/img/vietnam-map.svg']) {
+                const image = document.createElement('link');
+                image.rel = 'preload';
+                image.as = 'image';
+                image.fetchPriority = 'high';
+                image.href = href;
+                document.head.append(image);
+            }
+        }
+
         if (currentPath !== '/login' && !isPublicRoute && !localStorage.getItem('access_token') && !sessionStorage.getItem('access_token')) {
             window.location.href = '/';
         }
@@ -118,7 +129,7 @@
     <link rel="stylesheet" href="/assets/css/dist/mapbox-gl-sdk.min.css?v=3.9.3">
     <link rel="stylesheet" href="/assets/css/dist/ops-ui.min.css?v=20261028-security-v2">
     <link rel="stylesheet" href="/assets/css/dist/responsive-layout.min.css?v=20260730-toggle-fix-v1">
-    <link rel="stylesheet" href="/assets/css/dist/base-landing.min.css?v=20261215-login-v3">
+    <link rel="stylesheet" href="/assets/css/dist/base-landing.min.css?v=20261215-login-glass">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" integrity="sha384-Gu3KVV2H9d+yA4QDpVB7VcOyhJlAVrcXd0thEjr4KznfaFPLe0xQJyonVxONa4ZC" crossorigin="anonymous" />
 
     <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -237,6 +248,8 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
+            #app-preloader { transition: none; }
+            .app-preloader__ring,
             .app-preloader__bar::before {
                 animation: none !important;
             }
@@ -268,7 +281,9 @@
         window.addEventListener('load', function () {
             window.setTimeout(function () {
                 const loader = document.getElementById('app-preloader');
-                if (loader) window.hideAppPreloader();
+                if (loader && !document.querySelector('.base-auth-page[aria-busy="true"]')) {
+                    window.hideAppPreloader();
+                }
             }, 2500);
         });
     </script>
@@ -456,7 +471,7 @@
     <script src="/assets/js/dist/stations-map-search.min.js?v=20261105-sonar-cleanup-v1"></script>
     <script src="/assets/js/dist/dashboard-detail.min.js?v=20261215-i18n-v2"></script>
     <script src="/assets/js/dist/stations-map.min.js?v=20261215-i18n-v2"></script>
-    <script src="/assets/js/dist/homepage-enterprise.v2.min.js?v=20261215-login-v3"></script>
+    <script src="/assets/js/dist/homepage-enterprise.v2.min.js?v=20261215-login-glass"></script>
     <script src="/assets/js/dist/enterprise-station-detail.min.js?v=20260731-precompiled-v1"></script>
     <script src="/assets/js/dist/blog-system.min.js?v=20261029-base-seo-v2"></script>
     <script src="/assets/js/dist/api-docs.min.js?v=20261024-base-domain-v1"></script>
@@ -464,7 +479,7 @@
 
     <script src="/assets/js/dist/i18n.min.js?v=20261215-login-v3"></script>
     <script src="/assets/js/dist/nav-manager.min.js?v=20261215-base-landing-v5"></script>
-    <script src="/assets/js/dist/main.min.js?v=20261215-base-landing-v5"></script>
+    <script src="/assets/js/dist/main.min.js?v=20261215-login-glass"></script>
 </body>
 
 </html>
