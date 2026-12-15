@@ -6,6 +6,18 @@ function finishBaseEntrance(event) {
     }
 }
 
+function BaseWelcome() {
+    return (
+        <h1 className="base-welcome-title" id="base-login-title">
+            <span className="visually-hidden">Chào mừng trở lại.</span>
+            <span className="base-welcome" aria-hidden="true" style={{
+                '--welcome-vi': 'url(/assets/img/base-welcome-vi.svg)',
+                '--welcome-en': 'url(/assets/img/base-welcome-en.svg)',
+            }} />
+        </h1>
+    );
+}
+
 /* Login Page Component */
 const BaseLogin = () => {
     const [username, setUsername] = React.useState('');
@@ -83,7 +95,7 @@ const BaseLogin = () => {
                 </section>
                 <section className="base-login-content" aria-labelledby="base-login-title">
                     <header className="base-login-header">
-                        <h1 className="base-enter" id="base-login-title">Chào mừng trở lại.</h1>
+                        <BaseWelcome />
                         <p className="base-enter" style={{ '--step': 1 }}>Dùng tài khoản của bạn để vào bảng điều khiển.</p>
                     </header>
                     <form onSubmit={handleSubmit} method="post" action="/api/auth/login">
@@ -187,6 +199,8 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
             </nav>
 
             <section className="base-hero" aria-labelledby="base-hero-title">
+                <img className="base-hero-backdrop" src="/assets/img/base-landing-satellite.webp"
+                    alt="" width="1920" height="654" decoding="async" fetchPriority="high" />
                 <div className="base-shell base-hero-layout">
                     <div className="base-hero-copy">
                         <p className="base-eyebrow base-enter"><i className="bi bi-broadcast-pin" aria-hidden="true" /> Mạng lưới trạm Base Aitogy</p>
@@ -209,8 +223,6 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         </div>
                     </div>
                     <div className="base-hero-map base-enter" style={{ '--step': 2 }}>
-                        <img className="base-hero-backdrop" src="/assets/img/base-landing-satellite.webp"
-                            alt="" width="1920" height="654" decoding="async" />
                         <img className="base-hero-outline base-enter" src="/assets/img/vietnam-map.svg"
                             alt="" width="634" height="875" decoding="async" style={{ '--step': 4 }} />
                     </div>
