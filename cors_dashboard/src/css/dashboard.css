@@ -17,6 +17,23 @@
     display: none;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .cors-dashboard :is(#admin-monitoring-widget, .dashboard-sidebar-head, .dashboard-list-toolbar,
+        .device-list-scroll, .dashboard-detail-header > .flex-grow-1,
+        .dashboard-detail-meta, .dashboard-tabs) {
+        animation: dashboard-enter 280ms var(--ease-butter, ease-out) var(--dashboard-enter-delay, 0ms) backwards;
+    }
+
+    .cors-dashboard :is(.dashboard-sidebar-head, .dashboard-detail-meta) { --dashboard-enter-delay: 35ms; }
+    .cors-dashboard :is(.dashboard-list-toolbar, .dashboard-tabs) { --dashboard-enter-delay: 70ms; }
+    .cors-dashboard .device-list-scroll { --dashboard-enter-delay: 105ms; }
+
+    @keyframes dashboard-enter {
+        from { opacity: .4; translate: 0 8px; }
+        to { opacity: 1; translate: 0; }
+    }
+}
+
 @media (max-width: 767.98px) {
     body.dashboard-fixed-layout {
         padding-bottom: calc(64px + env(safe-area-inset-bottom));

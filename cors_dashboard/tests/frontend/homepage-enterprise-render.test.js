@@ -107,6 +107,9 @@ test('the public signal journey follows the satellite, Base receiver, and rover 
     ]);
     const titles = findAll(journey, node => node.type === 'h2').map(heading => heading.props.id);
     assert.deepEqual(titles, ['base-orbit-title', 'base-reference-title', 'base-rover-title', 'base-network-title']);
+    const signalChapters = findAll(journey, node => node.type === 'section' && node.props['aria-labelledby'] !== 'base-network-title');
+    assert.equal(signalChapters.length, 3);
+    assert.equal(findAll(signalChapters, node => node.type === 'button' || node.props.onReplay).length, 0);
 });
 
 test('the photo effects keep GNSS and RTCM anchored to the photographed devices', () => {
@@ -123,7 +126,6 @@ test('the photo effects keep GNSS and RTCM anchored to the photographed devices'
     assert.ok(incoming.props.d.endsWith('1063 242'));
     assert.ok(outgoing.props.d.startsWith('M1063 242'));
     assert.ok(findAll(signals[2], node => node.props.className === 'base-photo-packet').some(path => path.props.d.endsWith('1195 551')));
-    assert.equal(findAll(tree, node => node.type.name === 'BasePhotoReplay').length, 3);
 });
 
 test('landing keeps map access available when the station list is empty', () => {

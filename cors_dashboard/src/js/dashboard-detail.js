@@ -1,6 +1,6 @@
 // ====================== Dashboard detail shell and management panels ======================
 (() => {
-const { useState, useEffect, memo, useRef } = React;
+const { useState, useEffect, useLayoutEffect, memo, useRef } = React;
 
 const STATUS_TEXT_MAP = {
     'online': 'ONLINE',
@@ -1348,6 +1348,30 @@ function DetailsPanelTabs(props) {
     const {device, currentUser, activeTab, isReadonly4g, canEdit, canEditService, canManageRovers,
         isAdmin, staleOffline, offlineInfo, nmeaData, showLicenseTab, showConfigTabs,
         showServiceAndDashboardTabs, showStationOperationsTab, showOverviewTab, onTabClick, handlers} = props;
+    const contentRef = useRef(null);
+    const visibleTab = isReadonly4g ? 'dashboard' : activeTab;
+
+    useLayoutEffect(() => {
+        const content = contentRef.current;
+        const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+        if (!visibleTab || !content?.animate || !motion.matches) return;
+
+        const summary = content.querySelector(':scope > .dashboard-master');
+        const groups = summary
+            ? Array.from(summary.querySelectorAll(':scope > :is(.dashboard-metric-grid, .stats-strip, .alert-info, .map-section)'))
+            : [content];
+        const animations = groups.map((group, index) => group.animate(
+            [{ opacity: .4, translate: '0 8px' }, { opacity: 1, translate: '0' }],
+            { duration: 280, delay: index * 35, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' }
+        ));
+        const cancel = () => animations.forEach(animation => animation.cancel());
+        motion.addEventListener('change', cancel);
+        return () => {
+            motion.removeEventListener('change', cancel);
+            cancel();
+        };
+    }, [device.serial, visibleTab]);
+
     const tab = (name, icon, label) => <li className="nav-item">
         <button className={'nav-link ' + (activeTab === name ? 'active' : '')} onClick={() => onTabClick(name)}>
             <i className={'bi ' + icon + ' me-1'}></i>{label}
@@ -1362,7 +1386,7 @@ function DetailsPanelTabs(props) {
             {showStationOperationsTab && tab('operations', 'bi-activity', 'Operations')}
             {showOverviewTab && tab('dashboard', 'bi-speedometer2', 'Overview')}
         </ul>
-        <div className="tab-content dashboard-tab-content pt-3">
+        <div className="tab-content dashboard-tab-content pt-3" ref={contentRef}>
             <DetailsPanelTabContent device={device} currentUser={currentUser} activeTab={activeTab}
                 isReadonly4g={isReadonly4g} canEdit={canEdit} canEditService={canEditService}
                 canManageRovers={canManageRovers} isAdmin={isAdmin} staleOffline={staleOffline}

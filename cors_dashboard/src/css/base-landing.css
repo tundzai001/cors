@@ -443,25 +443,24 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    /* Keep each pulse and endpoint glint in sync on every loop. */
+    .base-photo-signal { --signal-cycle: 3.2s; }
     .base-photo-ready.base-photo-signaling :is(.base-photo-tail, .base-photo-packet) {
-        animation: base-photo-flight 1.28s linear var(--signal-delay) both;
+        animation: base-photo-flight var(--signal-cycle) linear var(--signal-delay) infinite;
     }
     .base-photo-ready.base-photo-signaling .base-photo-glint {
-        animation: base-photo-glint .49s ease-out var(--signal-delay) forwards;
+        animation: base-photo-glint var(--signal-cycle) ease-out var(--signal-delay) infinite;
     }
 
     @keyframes base-photo-flight {
         from { opacity: 0; stroke-dashoffset: var(--signal-start); }
-        6%, 94% { opacity: var(--signal-opacity, 1); }
-        to { opacity: 0; stroke-dashoffset: var(--signal-end); }
+        2.4%, 37.6% { opacity: var(--signal-opacity, 1); }
+        40%, to { opacity: 0; stroke-dashoffset: var(--signal-end); }
     }
     @keyframes base-photo-glint {
         from { opacity: .85; scale: .38; }
-        to { opacity: 0; scale: 2; }
+        15.3%, to { opacity: 0; scale: 2; }
     }
-}
-@media (prefers-reduced-motion: reduce) {
-    .base-landing .base-photo-replay { display: none; }
 }
 
 .base-journey-scene {

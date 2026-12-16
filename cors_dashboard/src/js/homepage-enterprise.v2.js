@@ -229,15 +229,6 @@ function BasePhotoSignal({ shot }) {
     );
 }
 
-function BasePhotoReplay({ onReplay }) {
-    return (
-        <button type="button" className="base-button base-button-ghost base-photo-replay" onClick={onReplay}>
-            <i className="bi bi-arrow-repeat" aria-hidden="true" />
-            <span data-i18n-en="Replay signal">Phát lại tín hiệu</span>
-        </button>
-    );
-}
-
 const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     const isLoggedIn = !!(localStorage.getItem('access_token') || sessionStorage.getItem('access_token'));
     const page = React.useRef(null);
@@ -271,6 +262,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         const story = journey.current;
         const stage = story.querySelector('.base-journey-stage');
         const scenes = Array.from(stage.children);
+        const photoScenes = scenes.filter(scene => scene.dataset.baseShot);
         const photos = scenes.map(scene => scene.querySelector('img'));
         const chapters = Array.from(story.querySelectorAll('[data-base-chapter]'));
         const motion = window.matchMedia('(min-height: 640px) and (prefers-reduced-motion: no-preference)');
@@ -333,12 +325,12 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 effect.setAttribute('viewBox', `${(sourceWidth - viewWidth) * x} ${(sourceHeight - viewHeight) * y} ${viewWidth} ${viewHeight}`);
             }
         });
+        const staticVisibility = .4;
         const staticEffects = new IntersectionObserver(entries => {
-            if (motion.matches) return;
             for (const entry of entries) {
-                entry.target.classList.toggle('base-photo-signaling', entry.intersectionRatio >= .55);
+                entry.target.classList.toggle('base-photo-signaling', entry.intersectionRatio >= staticVisibility);
             }
-        }, { threshold: .55 });
+        }, { threshold: staticVisibility });
 
         const schedule = () => {
             if (motion.matches && !frame) frame = window.requestAnimationFrame(draw);
@@ -355,18 +347,17 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         const syncMotion = () => {
             story.classList.toggle('base-journey-scrubbed', motion.matches);
             activateSignal(-1);
-            for (const scene of scenes) scene.classList.remove('base-photo-signaling');
+            staticEffects.disconnect();
+            for (const scene of photoScenes) scene.classList.remove('base-photo-signaling');
             if (motion.matches) schedule();
             else {
+                photoScenes.forEach(scene => staticEffects.observe(scene));
                 window.cancelAnimationFrame(frame);
                 frame = 0;
             }
         };
 
-        scenes.filter(scene => scene.dataset.baseShot).forEach(scene => {
-            resizeEffects.observe(scene);
-            staticEffects.observe(scene);
-        });
+        photoScenes.forEach(scene => resizeEffects.observe(scene));
         photos.forEach(img => {
             markPhotoReady(img);
             img.addEventListener('load', imageUpdated);
@@ -390,15 +381,6 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
             window.cancelAnimationFrame(frame);
         };
     }, []);
-
-    const replaySignal = shot => {
-        const scene = journey.current.querySelector(`[data-base-shot="${shot}"]`);
-        scene.classList.add('base-photo-signaling');
-        for (const animation of scene.querySelector('.base-photo-signal').getAnimations({ subtree: true })) {
-            animation.currentTime = 0;
-            animation.play();
-        }
-    };
 
     const systemHref = isLoggedIn ? '/' : '/login';
     const openSystem = event => {
@@ -497,7 +479,6 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             <p data-i18n-en="Satellites broadcast timing and orbital data. Both the Base station and the rover receive these GNSS signals.">
                                 Vệ tinh phát dữ liệu thời gian và quỹ đạo. Cả trạm Base lẫn rover đều thu tín hiệu GNSS này.
                             </p>
-                            <BasePhotoReplay onReplay={() => replaySignal('satellite')} />
                         </div>
                     </section>
                     <section className="base-shell base-journey-chapter" data-base-chapter aria-labelledby="base-reference-title">
@@ -509,7 +490,6 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             <p data-i18n-en="The Base station receives GNSS at a known position and supplies RTCM corrections to the rover over NTRIP.">
                                 Trạm Base thu tín hiệu GNSS tại vị trí đã biết, rồi cung cấp dữ liệu hiệu chỉnh RTCM cho rover qua NTRIP.
                             </p>
-                            <BasePhotoReplay onReplay={() => replaySignal('base')} />
                         </div>
                     </section>
                     <section className="base-shell base-journey-chapter base-rover-chapter" data-base-chapter aria-labelledby="base-rover-title">
@@ -520,7 +500,6 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                                 Rover kết hợp luồng hiệu chỉnh với tín hiệu GNSS thu tại chỗ để cải thiện tọa độ điểm đo theo thời gian thực.
                             </p>
                             <div className="base-hero-actions">
-                                <BasePhotoReplay onReplay={() => replaySignal('rover')} />
                                 <a className="base-button base-button-ghost" href="#base-applications">
                                     <span data-i18n-en="Explore applications">Khám phá ứng dụng</span>
                                     <i className="bi bi-arrow-down" aria-hidden="true" />

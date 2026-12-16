@@ -1900,7 +1900,7 @@ function resizeDashboardSkyplot(backgroundCanvas, satelliteCanvas, drawBackgroun
 
 function DashboardMetricsSummary({metrics, fixInfo, isReadonly4g, quality, accuracy, baseCoords}) {
     return <>
-        {window.MetricCard && <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))',gap:'12px',marginBottom:'16px'}}>
+        {window.MetricCard && <div className="dashboard-metric-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))',gap:'12px',marginBottom:'16px'}}>
             <window.MetricCard title="Throughput" value={(metrics.throughput.value / 1024).toFixed(1)} unit="KB/s" trend={0} sparklineData={metrics.throughput.history} color="#51cf66" icon="⚡" />
             <window.MetricCard title="Vệ tinh RTCM" value={metrics.satellites.value ?? "—"} unit="" trend={0} sparklineData={metrics.satellites.history} color="#0d6efd" icon="🛰️" />
             <window.MetricCard title="hAcc (ước lượng)" value={accuracy.value} unit={accuracy.unit} trend={0} sparklineData={metrics.accuracy?.history || []} color={accuracy.color} icon="🎯" />
