@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from httpx import ASGITransport, AsyncClient
 
 from app.command_builder import build_base_survey_in_command
+from app.database import settings
 from app.license_manager import generate_device_token, is_device_token
 from app.mqtt import _decode_status_payload
 from app import auth, device_command_routes, lifecycle
@@ -390,7 +391,7 @@ class ServiceConfigRouteAuthorizationTests(unittest.IsolatedAsyncioTestCase):
             serial="OWN",
             name="Owned base",
             user_id=7,
-            version="V3.0.1",
+            version=settings.APP_VERSION,
             server_config_lock=None,
             service_config={
                 "server1_enabled": True,
