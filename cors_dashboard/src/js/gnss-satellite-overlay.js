@@ -28,30 +28,28 @@
     }[char]));
 
     class GnssSatelliteManager {
-        constructor() {
-            this.rawSatellites = [];
-            this.activeSatellites = new Map(); // key -> { meta, satrec, marker, currentPos }
-            this.mapInstance = null;
-            this.layerGroup = null;
-            this.rayLayerGroup = null;
-            this.rayLayersCache = new Map(); // satKey -> { rayToIpp, rayToSat, ippMarker }
-            this.tickTimer = null;
-            this.isPropagating = false;
-            this.listeners = new Set();
+        rawSatellites = [];
+        activeSatellites = new Map(); // key -> { meta, satrec, marker, currentPos }
+        mapInstance = null;
+        layerGroup = null;
+        rayLayerGroup = null;
+        rayLayersCache = new Map(); // satKey -> { rayToIpp, rayToSat, ippMarker }
+        tickTimer = null;
+        isPropagating = false;
+        listeners = new Set();
 
-            this.filters = {
-                gps: true,
-                galileo: true,
-                beidou: true,
-                glonass: true,
-                qzss: true,
-                showIpp: true,      // Show/hide 350km IPP diamond markers
-            };
+        filters = {
+            gps: true,
+            galileo: true,
+            beidou: true,
+            glonass: true,
+            qzss: true,
+            showIpp: true,      // Show/hide 350km IPP diamond markers
+        };
 
-            this.selectedStation = null; // { lat, lon, alt, name, serial, status }
-            this.stationRayMarkers = [];
-            this.stats = { total: 0, visible: 0, byConstellation: {}, isStationOffline: false, hasLiveRtcm: false, liveRtcmCount: 0, unmatchedRtcmCount: 0, unmatchedRtcmCodes: [] };
-        }
+        selectedStation = null; // { lat, lon, alt, name, serial, status }
+        stationRayMarkers = [];
+        stats = { total: 0, visible: 0, byConstellation: {}, isStationOffline: false, hasLiveRtcm: false, liveRtcmCount: 0, unmatchedRtcmCount: 0, unmatchedRtcmCodes: [] };
 
         subscribe(callback) {
             this.listeners.add(callback);

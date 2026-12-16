@@ -1848,23 +1848,23 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else queueMicrotask(startCorsApp);
 
 function publicMapStations(devices) {
-    const inVietnam = (lat, lon) => lat >= 8 && lat <= 24.5 && lon >= 102 && lon <= 110.5;
+    const inVietnam = ({ lat, lon }) => lat >= 8 && lat <= 24.5 && lon >= 102 && lon <= 110.5;
     const stations = [];
     for (const device of devices) {
-        let lat = Number(device.lat);
-        let lon = Number(device.lon);
-        if (!inVietnam(lat, lon) && inVietnam(lon, lat)) [lat, lon] = [lon, lat];
-        if (!inVietnam(lat, lon)) continue;
+        let coords = { lat: Number(device.lat), lon: Number(device.lon) };
+        if (!inVietnam(coords)) coords = { lat: coords.lon, lon: coords.lat };
+        if (!inVietnam(coords)) continue;
         const status = window.CorsDashboardShared?.getMapEffectiveStatus?.(device)
             || String(device.status || 'offline').toLowerCase();
-        stations.push({ device, coords: { lat, lon }, status });
+        stations.push({ device, coords, status });
     }
     return stations;
 }
 
 function publicStationPopup({ device, coords, status }) {
-    const online = ['online', 'streaming', 'starting'].includes(status);
-    const label = status === 'sleep' ? 'Chế độ ngủ' : online ? 'Đang hoạt động' : 'Ngoại tuyến';
+    let label = 'Ngoại tuyến';
+    if (status === 'sleep') label = 'Chế độ ngủ';
+    else if (['online', 'streaming', 'starting'].includes(status)) label = 'Đang hoạt động';
     return `<strong translate="no">${escapeHtmlMain(device.name || device.serial)}</strong>
         <p class="small mb-0 mt-2">${label}</p>
         <p class="small text-secondary mb-0">${coords.lat.toFixed(5)}°, ${coords.lon.toFixed(5)}°</p>`;
@@ -1883,7 +1883,8 @@ window.openPublicMap = function(trigger) {
         let renderer;
         let opener;
         const showStatus = (message, failed = false) => {
-            status.setAttribute('role', failed ? 'alert' : 'status');
+            if (failed) status.setAttribute('role', 'alert');
+            else status.removeAttribute('role');
             status.textContent = message;
             status.hidden = false;
         };

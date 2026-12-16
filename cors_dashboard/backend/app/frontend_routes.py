@@ -7,6 +7,7 @@ from .runtime_config import _get_env_preferring_dotenv
 
 
 router = APIRouter()
+SPA_INDEX_PATH = "../frontend/index.html"
 
 
 @router.get("/favicon.ico", include_in_schema=False)
@@ -24,7 +25,7 @@ async def get_public_map_config(response: Response):
 
 @router.get("/login", include_in_schema=False)
 async def serve_login():
-    return FileResponse("../frontend/index.html", headers={
+    return FileResponse(SPA_INDEX_PATH, headers={
         "Cache-Control": "no-store",
         "X-Robots-Tag": "noindex",
     })
@@ -76,7 +77,7 @@ async def serve_rovers_global():
 @router.get("/blog", include_in_schema=False)
 @router.get("/api/docs", include_in_schema=False)
 async def serve_spa():
-    return FileResponse("../frontend/index.html")
+    return FileResponse(SPA_INDEX_PATH)
 
 # === STATIC FILES ===
 class PublicAssetFiles(StaticFiles):
@@ -93,7 +94,7 @@ class PublicAssetFiles(StaticFiles):
 
 @router.get("/", include_in_schema=False)
 async def serve_index():
-    return FileResponse("../frontend/index.html")
+    return FileResponse(SPA_INDEX_PATH)
 
 
 @router.get("/index.html", include_in_schema=False)

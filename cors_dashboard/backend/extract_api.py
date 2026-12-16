@@ -1,19 +1,15 @@
-import os
 import ast
+from pathlib import Path
 
-backend_dir = r'c:\Users\len\Desktop\other_projects\cors\cors_dashboard\backend\app'
+backend_dir = Path(__file__).resolve().parent
+app_dir = backend_dir / 'app'
 
-files_to_parse = [os.path.join(backend_dir, 'main.py')]
-routers_dir = os.path.join(backend_dir, 'routers')
-for f in os.listdir(routers_dir):
-    if f.endswith('.py'):
-        files_to_parse.append(os.path.join(routers_dir, f))
+files_to_parse = [app_dir / 'main.py', *sorted((app_dir / 'routers').glob('*.py'))]
 
 apis = []
 
 for filepath in files_to_parse:
-    with open(filepath, 'r', encoding='utf-8') as f:
-        source = f.read()
+    source = filepath.read_text(encoding='utf-8')
     
     try:
         tree = ast.parse(source)
@@ -35,7 +31,7 @@ for filepath in files_to_parse:
                                 auth_dep = 'Requires Authentication'
                                 
                         apis.append({
-                            'file': os.path.basename(filepath),
+                            'file': filepath.name,
                             'method': method,
                             'path': path,
                             'func': node.name,
@@ -56,6 +52,6 @@ for api in sorted(apis, key=lambda x: (x['file'], x['path'])):
         output += f'- **Description**: {api["doc"]}\n'
     output += '\n'
 
-with open(r'c:\Users\len\Desktop\other_projects\cors\cors_dashboard\backend\api_docs.md', 'w', encoding='utf-8') as f:
-    f.write(output)
-print('API documentation generated at c:\\Users\\len\\Desktop\\other_projects\\cors\\cors_dashboard\\backend\\api_docs.md')
+output_path = backend_dir / 'api_docs.md'
+output_path.write_text(output, encoding='utf-8')
+print(f'API documentation generated at {output_path}')

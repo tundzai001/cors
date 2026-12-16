@@ -135,7 +135,7 @@ test('landing keeps map access available when the station list is empty', () => 
     const [stats] = findAll(tree, node => node.props.className === 'base-stats');
     assert.deepEqual(findAll(stats, node => node.type === 'dd').map(node => node.children[0]), [0, 0]);
     for (const mapButton of findAll(tree, node => node.type === 'button'
-        && node.children.some(child => child === 'Xem bản đồ trạm' || child === 'Mở bản đồ '))) {
+        && node.children.some(child => child === 'Mở bản đồ ' || child?.children?.includes('Xem bản đồ trạm')))) {
         mapButton.props.onClick({ currentTarget: {} });
     }
     assert.deepEqual(app.calls, ['map', 'map']);

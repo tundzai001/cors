@@ -1542,17 +1542,21 @@
     }
 
     const plans = Object.fromEntries(['en', 'vi'].map(language => [language, buildTranslationPlan(language)]));
-    const URL_OR_HOST = /\b(?:https?|wss?|ntrips?|mqtts?|ftp):\/\/[^\s<>"']+|(?<![\p{L}\p{N}])\/[\w.%-]+(?:\/[\w.%-]+)*(?:\?[^\s<>"']*)?|\b[\w.+%-]+@[\w.-]+\.[a-z]{2,}\b|\b(?:[a-z\d-]+\.)+[a-z]{2,}(?::\d+)?\b/giu;
-    const TECHNICAL_ID = /\b[A-Z0-9]+(?:[-_][A-Z0-9]+)+\b|\b[\w\d]+(?:_[\w\d]+)+\b/gu;
+    const ABSOLUTE_URL = /\b(?:https?|wss?|ntrips?|mqtts?|ftp):\/\/[^\s<>"']+/giu;
+    const ROOT_PATH = /(?<![\p{L}\p{N}])\/[\w.%-]+(?:\/[\w.%-]+)*(?:\?[^\s<>"']*)?/gu;
+    const EMAIL_ADDRESS = /\b[\w.+%-]{1,64}@(?:[\w-]{1,63}\.){1,126}[a-z]{2,63}\b/giu;
+    const HOST_NAME = /\b(?:[a-z\d-]{1,63}\.){1,126}[a-z]{2,63}(?::\d{1,5})?\b/giu;
+    const UPPERCASE_ID = /\b[A-Z\d]+(?:[-_][A-Z\d]+)+\b/gu;
 
     function exactLabel(value, labels) {
         const content = value.trim();
         const match = labels.get(content.toLowerCase());
         if (match !== undefined) return value.replace(content, () => match);
-        const withoutPunctuation = content.replace(/[.!?]+$/u, '');
-        const base = labels.get(withoutPunctuation.toLowerCase());
+        let end = content.length;
+        while (end > 0 && '.!?'.includes(content[end - 1])) end--;
+        const base = labels.get(content.slice(0, end).toLowerCase());
         if (base === undefined) return value;
-        const punctuation = content.slice(withoutPunctuation.length);
+        const punctuation = content.slice(end);
         return value.replace(content, () => /[.!?]$/u.test(base) ? base : base + punctuation);
     }
 
@@ -1568,7 +1572,12 @@
         const { labels, pattern } = plans[direction];
         const exact = exactLabel(result, labels);
         if (exact !== result) return exact;
-        result = result.replace(URL_OR_HOST, protect).replace(TECHNICAL_ID, protect);
+        result = result.replace(ABSOLUTE_URL, protect)
+            .replace(ROOT_PATH, protect)
+            .replace(EMAIL_ADDRESS, protect)
+            .replace(HOST_NAME, protect)
+            .replace(UPPERCASE_ID, protect)
+            .replace(/\b\w+\b/g, word => word.includes('_') ? protect(word) : word);
         result = result.replace(/\bNTRIP Server\s+[1-9]\d*\b/giu, protect);
         if (direction === 'en') {
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+điểm\s+vị trí(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} position point${Number(count) === 1 ? '' : 's'}`);
@@ -1647,8 +1656,8 @@
         const current = node.nodeValue;
         const previousOutput = TEXT_OUTPUTS.get(node);
         if (!TEXT_SOURCES.has(node) || current !== previousOutput) TEXT_SOURCES.set(node, current);
-        const english = node.parentElement?.getAttribute('data-i18n-en');
-        const output = currentLanguage === 'en' && english !== null && english !== undefined
+        const english = node.parentElement?.dataset.i18nEn;
+        const output = currentLanguage === 'en' && english !== undefined
             ? english
             : translateText(TEXT_SOURCES.get(node));
         TEXT_OUTPUTS.set(node, output);

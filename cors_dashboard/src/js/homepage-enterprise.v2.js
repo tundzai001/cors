@@ -51,7 +51,7 @@ const BaseLogin = () => {
             setScene({ backdrop: decoded.has(backdrop), map: decoded.has(map), welcome: decoded.has(welcome) });
         };
         const timeout = setTimeout(finish, 18000);
-        Promise.allSettled([...images, document.fonts.ready]).then(finish);
+        void Promise.allSettled([...images, document.fonts.ready]).then(finish);
 
         return () => {
             finished = true;
@@ -162,7 +162,7 @@ const BaseLogin = () => {
                         </div>
                         <label className="base-login-remember base-login-reveal" style={{ '--step': 3 }}>
                             <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
-                            Ghi nhớ đăng nhập
+                            <span>Ghi nhớ đăng nhập</span>
                         </label>
                         {error && <p className="login-error" role="alert">{error}</p>}
                         <button type="submit" className="base-button base-button-primary base-login-submit base-login-reveal"
@@ -318,7 +318,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 const effect = scene.querySelector('.base-photo-signal');
                 const sourceWidth = Number(photo.getAttribute('width'));
                 const sourceHeight = Number(photo.getAttribute('height'));
-                const [x, y] = getComputedStyle(photo).objectPosition.split(' ').map(value => parseFloat(value) / 100);
+                const [x, y] = getComputedStyle(photo).objectPosition.split(' ').map(value => Number.parseFloat(value) / 100);
                 const fit = Math.max(width / sourceWidth, height / sourceHeight);
                 const viewWidth = width / fit;
                 const viewHeight = height / fit;
@@ -437,7 +437,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             <div className="base-hero-actions">
                                 <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 4 }}>
                                     <i className="bi bi-map" aria-hidden="true" />
-                                    Xem bản đồ trạm
+                                    <span>Xem bản đồ trạm</span>
                                 </button>
                                 <a href="#base-journey" className="base-button base-button-ghost base-enter" style={{ '--step': 5 }}>
                                     <span data-i18n-en="Follow the signal">Theo dấu tín hiệu</span>

@@ -12,7 +12,10 @@ function publicMapContext(loadStations) {
     const calls = { fetch: [], attach: [], fitBounds: [], detach: 0, focus: 0 };
     const modal = { addEventListener: (event, listener) => listeners.set(event, listener) };
     const host = {};
-    const status = { setAttribute(key, value) { this[key] = value; } };
+    const status = {
+        setAttribute(key, value) { this[key] = value; },
+        removeAttribute(key) { delete this[key]; },
+    };
     const window = {
         createMapboxGlobeView: () => ({
             async attach(target, options) {
