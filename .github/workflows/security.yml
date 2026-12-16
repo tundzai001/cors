@@ -164,34 +164,49 @@ jobs:
         id: sonar-scope
         run: |
           case "$SONAR_SCOPE" in
-            all) args='' ;;
+            all) included=() ;;
             frontend)
-              args='-Dsonar.sources=cors_dashboard/frontend,cors_dashboard/src/js -Dsonar.inclusions=cors_dashboard/frontend/*.html,cors_dashboard/src/js/**/*.js' ;;
+              included=(':(exclude,glob)cors_dashboard/frontend/*.html' ':(exclude,glob)cors_dashboard/src/js/**/*.js') ;;
             frontend-css)
-              args='-Dsonar.sources=cors_dashboard/src/css -Dsonar.inclusions=**/*.css' ;;
+              included=(':(exclude,glob)cors_dashboard/src/css/**/*.css') ;;
             backend-agent)
-              args='-Dsonar.sources=cors_dashboard/backend,geodetic,tools -Dsonar.inclusions=**/*.py,**/*.sql,**/requirements.txt' ;;
+              included=(':(exclude,glob)cors_dashboard/backend/**/*.py'
+                        ':(exclude,glob)cors_dashboard/backend/**/*.sql'
+                        ':(exclude,glob)cors_dashboard/backend/requirements.txt'
+                        ':(exclude,glob)geodetic/**/*.py'
+                        ':(exclude,glob)geodetic/requirements.txt'
+                        ':(exclude,glob)tools/**/*.py') ;;
             firmware)
-              args='-Dsonar.sources=geodetic/esp32/src,geodetic/esp32/include,geodetic/esp32/variants' ;;
+              included=(':(exclude)geodetic/esp32/src' ':(exclude)geodetic/esp32/include' ':(exclude)geodetic/esp32/variants') ;;
             *) exit 1 ;;
           esac
-          if [[ "$SONAR_SCOPE" != all && "$SONAR_SCOPE" != firmware ]]; then
-            args="$args -Dsonar.cfamily.compile-commands= -Dsonar.coverageReportPaths="
+          config=.sonarcloud.properties
+          if [[ "$SONAR_SCOPE" != all ]]; then
+            config="$RUNNER_TEMP/cors-sonar.properties"
+            # SonarCloud's current scope settings honor exclusions and ignore inclusions.
+            filters=(-e '/^sonar.exclusions=/d')
+            if [[ "$SONAR_SCOPE" != firmware ]]; then
+              filters+=(-e '/^sonar.cfamily.compile-commands=/d' -e '/^sonar.coverageReportPaths=/d')
+            fi
+            if [[ "$SONAR_SCOPE" != backend-agent ]]; then
+              filters+=(-e '/^sonar.python.coverage.reportPaths=/d')
+            fi
+            if [[ "$SONAR_SCOPE" != frontend ]]; then
+              filters+=(-e '/^sonar.javascript.lcov.reportPaths=/d')
+            fi
+            sed "${filters[@]}" .sonarcloud.properties > "$config"
+            exclusions=$(git -c core.quotePath=false ls-files -- . "${included[@]}" | paste -sd, -)
+            existing=$(sed -n 's/^sonar.exclusions=//p' .sonarcloud.properties)
+            printf '\nsonar.exclusions=%s,%s\n' "$existing" "$exclusions" >> "$config"
           fi
-          if [[ "$SONAR_SCOPE" != all && "$SONAR_SCOPE" != backend-agent ]]; then
-            args="$args -Dsonar.python.coverage.reportPaths="
-          fi
-          if [[ "$SONAR_SCOPE" != all && "$SONAR_SCOPE" != frontend ]]; then
-            args="$args -Dsonar.javascript.lcov.reportPaths="
-          fi
+          printf 'config=%s\n' "$config" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF_NAME" != main ]]; then
-            args="$args -Dsonar.branch.name=$GITHUB_REF_NAME"
+            printf 'branch_arg=-Dsonar.branch.name=%s\n' "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           fi
-          printf 'args=%s\n' "$args" >> "$GITHUB_OUTPUT"
       - name: Scan source and resolved dependencies (${{ env.SONAR_SCOPE }})
         uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8
         with:
           args: >-
-            -Dproject.settings=.sonarcloud.properties
-            ${{ steps.sonar-scope.outputs.args }}
+            -Dproject.settings=${{ steps.sonar-scope.outputs.config }}
+            ${{ steps.sonar-scope.outputs.branch_arg }}
             -Dsonar.sca.pythonBinary=${{ steps.python.outputs.python-path }}
