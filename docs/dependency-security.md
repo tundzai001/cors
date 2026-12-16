@@ -25,6 +25,17 @@ CORS is analyzed in the free OSS organization `tundzai001-oss`, where custom
 quality profiles are available. This repository's security workflow analyzes
 only CORS. The old Sonar project retains its analysis history.
 
+### Run one source scope
+
+In the workflow's **Run workflow** menu, select `frontend` for JavaScript and
+HTML, `frontend-css` for CSS, `backend-agent` for Python and SQL, or `firmware`
+for ESP32. Wait for each run to finish before starting the next one. Each run
+checks the Python dependency manifests, then prepares coverage for the selected
+scope. Pushes and pull requests still use the full scan.
+
+Use a review branch for scoped runs when the main branch's Sonar dashboard
+needs to keep showing the latest full analysis.
+
 ## Updating dependencies
 
 Update the pinned versions, resolve both complete dependency graphs, run
