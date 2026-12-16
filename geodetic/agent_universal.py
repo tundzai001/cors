@@ -5981,11 +5981,6 @@ class AgentManager:
                 antenna_state = "FAULT"
                 antenna_message = "Không bắt được vệ tinh nào (0 Sats). Vui lòng kiểm tra cáp ăng-ten hoặc nguồn cấp."
 
-        status["antenna_status"] = {
-            "state": antenna_state,
-            "message": antenna_message
-        }
-
         # Throttled local logging for antenna fault
         if antenna_state == "FAULT":
             now_ts = time.time()
@@ -6002,7 +5997,7 @@ class AgentManager:
             datum_1021 = AUTO_BASE_DATUM.rtcm1021_update
             datum_1023 = AUTO_BASE_DATUM.rtcm1023_update
             datum_1025 = AUTO_BASE_DATUM.rtcm1025_update
-        status["auto_base_datum"] = {
+        return {
             "rtcm1021_update": datum_1021,
             "rtcm1023_update": datum_1023,
             "rtcm1025_update": datum_1025,

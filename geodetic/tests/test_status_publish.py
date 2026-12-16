@@ -4,8 +4,10 @@ import asyncio
 import copy
 import json
 import logging
+import math
 from pathlib import Path
-from types import SimpleNamespace
+from threading import Lock
+from types import MethodType, SimpleNamespace
 import time
 import unittest
 from unittest.mock import AsyncMock, Mock
@@ -123,13 +125,21 @@ class StatusPublishTests(unittest.IsolatedAsyncioTestCase):
         log.warning.assert_called_once()
 
     def test_status_aggregator_combines_receiver_transport_and_savings_state(self):
-        scope = self._compile_agent_code(set(), {'get_full_status'})
-        scope['_snapshot_agent_telemetry'] = lambda: {'transport': {'mqtt': True}}
+        scope = self._compile_agent_code(set(), {'get_full_status', '_antenna_status', '_auto_base_datum_status'})
+        scope.update(
+            time=SimpleNamespace(time=lambda: 1000),
+            LAST_RTCM_SATELLITES_TS=999,
+            DATUM_LOCK=Lock(),
+            AUTO_BASE_DATUM=SimpleNamespace(
+                l0=math.pi / 2, k0=0.9999, rtcm1021_update=True,
+                rtcm1023_update=False, rtcm1025_update=True,
+            ),
+            math=math,
+            _snapshot_agent_telemetry=lambda: {'transport': {'mqtt': True}},
+        )
         agent = SimpleNamespace(
             _resolve_reported_status=lambda: 'online',
             _build_base_status_payload=lambda status: {'status': status},
-            _antenna_status=lambda status: {'state': 'OK'},
-            _auto_base_datum_status=lambda: {'datum': 'ellipsoid'},
             _add_receiver_status=lambda status: 100,
             _nmea_health_status=lambda now: {'last_update': now},
             _add_ntrip_status=lambda status: status.update(ntrip={'connected': True}),
@@ -137,11 +147,17 @@ class StatusPublishTests(unittest.IsolatedAsyncioTestCase):
             _serial_health_status=lambda: {'serial': 'healthy'},
             _update_savings_status=lambda: {'is_sleeping': False},
         )
+        agent._antenna_status = MethodType(scope['_antenna_status'], agent)
+        agent._auto_base_datum_status = MethodType(scope['_auto_base_datum_status'], agent)
 
         status = scope['get_full_status'](agent)
 
         self.assertEqual(status['status'], 'online')
-        self.assertEqual(status['antenna_status'], {'state': 'OK'})
+        self.assertEqual(status['antenna_status'], {'state': 'OK', 'message': None})
+        self.assertEqual(status['auto_base_datum'], {
+            'rtcm1021_update': True, 'rtcm1023_update': False,
+            'rtcm1025_update': True, 'l0_deg': 90, 'k0': 0.9999,
+        })
         self.assertEqual(status['nmea_health'], {'last_update': 100})
         self.assertEqual(status['ntrip'], {'connected': True})
         self.assertEqual(status['transport'], {'mqtt': True})
