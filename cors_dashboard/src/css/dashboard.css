@@ -2084,7 +2084,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 }
 
 .cors-dashboard .dashboard-device-card .server-indicators {
-    margin-top: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
@@ -2292,7 +2291,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
 .cors-dashboard .dashboard-device-card {
     display: flex;
     flex-direction: column;
-    margin-bottom: 8px;
     background: #0f1726;
     box-shadow: none;
     position: relative;
@@ -2385,7 +2383,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
 .cors-dashboard .dashboard-tabs {
     margin-bottom: 14px !important;
     padding: 4px;
-    border-color: var(--workspace-line);
     background: var(--app-surface);
     border: 0;
     border-bottom: 1px solid var(--app-line);
