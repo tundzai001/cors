@@ -235,10 +235,30 @@ function getDeviceListMetrics(device, offlineNow) {
 // === DEVICE LIST COMPONENTS
 // ===============================================================================
 
+function renderStationOutput({ id, status, speed, showRtcm, sourceOffline, host }) {
+    const slot = `S${id}`;
+    return (
+        <div key={id} className={`server-status-item ${status}`}
+            title={sourceOffline ? `${slot} đã cấu hình nhưng trạm offline; không có dữ liệu trực tiếp.` : undefined}>
+            <div className="dashboard-output-line">
+                <span className="server-label">
+                    <i className={`bi ${showRtcm ? 'bi-cpu-fill' : 'bi-hdd-network-fill'}`} aria-hidden="true" />
+                    {showRtcm ? `${slot} RTCM` : slot}
+                </span>
+                <span className="dashboard-output-speed">
+                    <span className="server-bps">{speed.value}</span>{' '}
+                    <span className="server-bps-unit">{speed.unit}</span>
+                </span>
+            </div>
+            {host && <span className="dashboard-output-host" title={host} translate="no">{host}</span>}
+        </div>
+    );
+}
+
 const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelected, onSelect, onDelete, currentUser, offlineNow = null }) {
     const isAdmin = currentUser?.role === 'admin';
-    const canDelete = !isReadonly4gBase(device) && (currentUser?.role === 'admin' ||
-        (currentUser?.role === 'coordinator' && device.user_id === currentUser?.id));
+    const canManage = isAdmin || (currentUser?.role === 'coordinator' && device.user_id === currentUser?.id);
+    const canDelete = !isReadonly4gBase(device) && canManage;
 
     // ============================================================
     // STATE MANAGEMENT
@@ -296,7 +316,6 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                 aria-label={device.name || device.serial} aria-pressed={isSelected}
                 onClick={() => onSelect(device.serial)} />
 
-
             <div className="dashboard-device-card__top d-flex justify-content-between align-items-start mb-1 ps-2">
                 <div className="flex-grow-1 pe-2">
                     <span className="device-name" title={device.name || device.serial} translate="no">
@@ -338,37 +357,14 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
 
             {(metrics.s1Enabled || metrics.s2Enabled) && (
                 <div className="server-indicators">
-                    {metrics.s1Enabled && (
-                        <div
-                            className={`server-status-item ${metrics.s1StatusClass}`}
-                            title={metrics.sourceOffline ? 'S1 đã cấu hình nhưng trạm offline; không có dữ liệu trực tiếp.' : undefined}
-                        >
-                            <div className="server-label">
-                                <i className={`bi ${metrics.s1UseRtcmSleepUi ? 'bi-cpu-fill' : 'bi-hdd-network-fill'}`}></i>
-                                {metrics.s1UseRtcmSleepUi ? 'S1 RTCM' : 'S1'}
-                            </div>
-                            <div className="d-flex align-items-baseline gap-1">
-                                <span className="server-bps">{metrics.s1Speed.value}</span>
-                                <span className="server-bps-unit">{metrics.s1Speed.unit}</span>
-                            </div>
-                        </div>
-                    )}
-
-                    {metrics.s2Enabled && (
-                        <div
-                            className={`server-status-item ${metrics.s2StatusClass}`}
-                            title={metrics.sourceOffline ? 'S2 đã cấu hình nhưng trạm offline; không có dữ liệu trực tiếp.' : undefined}
-                        >
-                            <div className="server-label">
-                                <i className={`bi ${metrics.s2UseRtcmSleepUi ? 'bi-cpu-fill' : 'bi-hdd-network-fill'}`}></i>
-                                {metrics.s2UseRtcmSleepUi ? 'S2 RTCM' : 'S2'}
-                            </div>
-                            <div className="d-flex align-items-baseline gap-1">
-                                <span className="server-bps">{metrics.s2Speed.value}</span>
-                                <span className="server-bps-unit">{metrics.s2Speed.unit}</span>
-                            </div>
-                        </div>
-                    )}
+                    {[1, 2].map(id => metrics[`s${id}Enabled`] && renderStationOutput({
+                        id,
+                        status: metrics[`s${id}StatusClass`],
+                        speed: metrics[`s${id}Speed`],
+                        showRtcm: metrics[`s${id}UseRtcmSleepUi`],
+                        sourceOffline: metrics.sourceOffline,
+                        host: canManage ? device.service_config?.[`serverhost${id}`] : undefined,
+                    }))}
                 </div>
             )}
 
