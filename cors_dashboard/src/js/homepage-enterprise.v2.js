@@ -764,7 +764,7 @@ function BaseNetwork({ devices, networkSummary, pending }) {
                     <input type="search" aria-label="Tìm trạm" placeholder="Tìm theo tên hoặc serial" value={query} onChange={event => setQuery(event.target.value)} />
                 </div>
                 {visible.length > 0 ? <BaseStationList stations={visible} /> :
-                    <p className="public-muted mb-0" role="status">{pending ? 'Đang tải danh sách trạm…' : 'Không tìm thấy trạm.'}</p>}
+                    <output className="public-muted d-block mb-0">{pending ? 'Đang tải danh sách trạm…' : 'Không tìm thấy trạm.'}</output>}
             </section>
         </div>
     );

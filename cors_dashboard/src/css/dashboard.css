@@ -802,11 +802,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     --ops-red: #fb7185;
 }
 
-.cors-dashboard {
-    min-height: 0;
-    gap: 0;
-}
-
 .cors-dashboard.dashboard-layout.row {
     margin-left: 0;
     margin-right: 0;
@@ -839,21 +834,9 @@ body.dashboard-fixed-layout > main.container-fluid {
     margin-bottom: 0 !important;
 }
 
-.cors-dashboard #admin-monitoring-widget .card {
-    border: 1px solid var(--ops-line) !important;
-    border-radius: 8px;
-    background: linear-gradient(180deg, #121c2e 0%, #0d1422 100%) !important;
-    box-shadow: none;
-}
-
 .cors-dashboard #admin-monitoring-widget .card:hover {
     transform: none;
     box-shadow: none;
-}
-
-.cors-dashboard #admin-monitoring-widget .card-body {
-    min-height: 60px;
-    padding: 12px !important;
 }
 
 .cors-dashboard #admin-monitoring-widget h6 {
@@ -868,12 +851,6 @@ body.dashboard-fixed-layout > main.container-fluid {
 .cors-dashboard .dashboard-sidebar-head {
     margin-bottom: 0 !important;
     padding: 0 2px;
-}
-
-.cors-dashboard .dashboard-sidebar-head h4 {
-    color: var(--ops-text);
-    font-size: 0.84rem;
-    font-weight: 800;
 }
 
 .cors-dashboard .dashboard-sidebar-head .badge {
@@ -895,22 +872,8 @@ body.dashboard-fixed-layout > main.container-fluid {
     color: var(--ops-muted);
 }
 
-.cors-dashboard .dashboard-list-root {
-    min-height: 0;
-    border: 1px solid var(--ops-line);
-    border-radius: 8px;
-    background: var(--ops-panel);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
-}
-
 .cors-dashboard .device-list-container {
     background: transparent;
-}
-
-.cors-dashboard .dashboard-list-toolbar {
-    padding: 12px !important;
-    border-bottom: 1px solid var(--ops-line);
-    background: #0b1220 !important;
 }
 
 .cors-dashboard .dashboard-list-toolbar h6 {
@@ -961,45 +924,9 @@ body.dashboard-fixed-layout > main.container-fluid {
     padding: 8px !important;
 }
 
-.cors-dashboard .dashboard-station-types {
-    display: flex;
-    background: rgba(15, 23, 42, 0.6);
-    border: 1px solid var(--ops-line, rgba(255, 255, 255, 0.1));
-    border-radius: 8px;
-    padding: 3px;
-    gap: 3px;
-    margin-bottom: 10px;
-}
-
-.cors-dashboard .dashboard-station-type {
-    flex: 1 1 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 6px 10px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--ops-text-muted, #94a3b8);
-    font: inherit;
-    font-size: .8rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease;
-}
-
 .cors-dashboard .dashboard-station-type:hover {
     background: rgba(255, 255, 255, 0.06);
     color: var(--ops-text, #fff);
-}
-
-.cors-dashboard .dashboard-station-type.active {
-    background: var(--ops-accent, #38bdf8);
-    color: #04101e;
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .cors-dashboard .dashboard-station-type:active {
@@ -1018,37 +945,13 @@ body.dashboard-fixed-layout > main.container-fluid {
     background: rgba(255, 255, 255, 0.1);
 }
 
-.cors-dashboard .dashboard-station-type.active strong {
-    background: #e0f2fe;
-    color: #04101e;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .cors-dashboard .dashboard-station-type { transition: none; }
-}
-
-.cors-dashboard .dashboard-device-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-height: 86px;
-    margin-bottom: 8px;
-    padding: 11px 10px 10px 13px;
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    border-radius: 8px;
-    background: #0f1726;
-    box-shadow: none;
 }
 
 .cors-dashboard .dashboard-device-card:hover {
     border-color: rgba(34, 211, 238, 0.32);
     background: #121e31;
-}
-
-.cors-dashboard .dashboard-device-card.active {
-    border-color: rgba(34, 211, 238, 0.62);
-    background: linear-gradient(180deg, #11243a 0%, #101b2c 100%);
-    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.18);
 }
 
 .cors-dashboard .dashboard-device-card .status-bar,
@@ -1083,24 +986,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     background: var(--ops-amber);
 }
 
-.cors-dashboard .dashboard-device-card__top {
-    padding-left: 4px !important;
-    margin-bottom: 0 !important;
-}
-
-.cors-dashboard .dashboard-device-card .device-name {
-    color: var(--ops-text);
-    font-size: 0.86rem;
-    font-weight: 800;
-    line-height: 1.25;
-}
-
-.cors-dashboard .dashboard-device-card .device-meta {
-    color: var(--ops-faint);
-    font-size: 0.64rem;
-    margin-top: 3px;
-}
-
 .cors-dashboard .dashboard-device-card .badge {
     min-height: 21px;
     padding: 3px 8px;
@@ -1109,34 +994,8 @@ body.dashboard-fixed-layout > main.container-fluid {
     box-shadow: none !important;
 }
 
-.cors-dashboard .dashboard-device-card__top > .badge:not(.bg-primary) {
-    border: 1px solid rgba(148, 163, 184, 0.32);
-    background: #1e293b;
-    color: #cbd5e1;
-}
-
-.cors-dashboard .dashboard-device-card .server-indicators {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 0;
-}
-
-.cors-dashboard .dashboard-device-card .server-status-item {
-    min-height: 39px;
-    padding: 7px 8px;
-    border-radius: 7px;
-    border: 1px solid rgba(34, 211, 238, 0.18);
-    background: rgba(8, 17, 31, 0.88);
-}
-
 .cors-dashboard .dashboard-device-card .server-status-item:hover {
     transform: none;
-}
-
-.cors-dashboard .dashboard-device-card .server-label {
-    color: #8fd8e8;
-    font-size: 0.64rem;
 }
 
 .cors-dashboard .dashboard-device-card .server-bps {
@@ -1158,25 +1017,9 @@ body.dashboard-fixed-layout > main.container-fluid {
     box-shadow: none;
 }
 
-.cors-dashboard .dashboard-detail-header {
-    min-height: 66px;
-    padding: 13px 14px;
-    border-bottom: 1px solid var(--ops-line) !important;
-    background:
-        linear-gradient(90deg, rgba(34, 211, 238, 0.08), transparent 36%),
-        #0b1220 !important;
-}
-
 .cors-dashboard .dashboard-detail-header > .d-flex {
     min-width: 0;
     gap: 12px;
-}
-
-.cors-dashboard .dashboard-detail-header h4 {
-    max-width: 260px !important;
-    color: var(--ops-text);
-    font-size: 1.02rem;
-    font-weight: 850;
 }
 
 .cors-dashboard .dashboard-detail-header .btn-link {
@@ -1206,52 +1049,15 @@ body.dashboard-fixed-layout > main.container-fluid {
     background: #7f1d1d;
 }
 
-.cors-dashboard .dashboard-detail-body {
-    padding: 14px !important;
-    background: #0d1422;
-}
-
-.cors-dashboard .dashboard-detail-meta {
-    min-height: 35px;
-    margin-bottom: 12px !important;
-    padding: 7px 10px;
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    border-radius: 7px;
-    background: #0a111e;
-}
-
 .cors-dashboard .dashboard-detail-meta p {
     color: var(--ops-muted) !important;
     font-family: Consolas, Monaco, monospace;
     font-size: 0.72rem;
 }
 
-.cors-dashboard .dashboard-tabs {
-    gap: 4px;
-    margin-bottom: 14px !important;
-    padding: 4px;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 8px;
-    background: #08111f;
-}
-
-.cors-dashboard .dashboard-tabs .nav-link {
-    min-height: 34px;
-    padding: 8px 12px;
-    border-radius: 6px;
-    color: var(--ops-muted);
-    font-size: 0.74rem;
-    font-weight: 800;
-}
-
 .cors-dashboard .dashboard-tabs .nav-link:hover {
     color: var(--ops-text);
     background: rgba(148, 163, 184, 0.08);
-}
-
-.cors-dashboard .dashboard-tabs .nav-link.active {
-    color: #06111c;
-    background: var(--ops-cyan);
 }
 
 .cors-dashboard .dashboard-tab-content {
@@ -1282,12 +1088,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     color: var(--ops-text);
     font-size: 0.9rem;
     font-weight: 850;
-}
-
-.cors-dashboard .dashboard-tab-content .form-label {
-    color: #cbd5e1;
-    font-size: 0.76rem;
-    font-weight: 750;
 }
 
 .cors-dashboard .dashboard-tab-content .form-control,
@@ -1600,7 +1400,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     }
 
     .cors-dashboard .dashboard-device-card .device-name {
-        line-height: 1.28;
         overflow-wrap: anywhere;
     }
 
@@ -1638,7 +1437,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     }
 
     .cors-dashboard .dashboard-detail-header {
-        min-height: 0;
         padding: 10px 12px !important;
         gap: 10px;
         flex-wrap: wrap;
@@ -1654,7 +1452,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     }
 
     .cors-dashboard .dashboard-detail-header h4 {
-        max-width: calc(100vw - 92px) !important;
         min-width: 0;
         overflow-wrap: anywhere;
     }
@@ -1790,11 +1587,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     .cors-dashboard .dashboard-detail-header h4 {
         font-size: 0.95rem !important;
     }
-
-    .cors-dashboard .dashboard-tabs .nav-link {
-        padding-inline: 10px;
-        font-size: 0.72rem;
-    }
 }
 
 @media (max-width: 767.98px) and (orientation: landscape) and (max-height: 520px) {
@@ -1844,7 +1636,6 @@ body.dashboard-fixed-layout > main.container-fluid {
 .esp-nvs-dialog button:focus-visible, .esp-nvs-dialog [tabindex]:focus-visible { outline: 2px solid var(--bs-primary, #0d6efd); outline-offset: 3px; }
 
 /* The native button covers the row. Delete stays above it as a separate control. */
-.cors-dashboard .dashboard-device-card { position: relative; }
 .dashboard-device-card__select {
     position: absolute;
     inset: 0;
@@ -1867,7 +1658,7 @@ body.dashboard-fixed-layout > main.container-fluid {
 
 @media (max-width: 767.98px) {
     .cors-dashboard :is(.dashboard-device-card, .device-list-scroll) { animation: none !important; }
-    .cors-dashboard .device-list-container { border: 0; background: transparent; box-shadow: none; }
+    .cors-dashboard .device-list-container { background: transparent; box-shadow: none; }
     .cors-dashboard .dashboard-list-toolbar { position: static; border: 0; border-radius: 8px; }
     .cors-dashboard .dashboard-list-toolbar-heading:not(:has(.dashboard-active-filter)) { display: none; }
     .cors-dashboard .dashboard-list-toolbar .form-control { font-size: 16px !important; }
@@ -1943,18 +1734,6 @@ body.dashboard-fixed-layout > main.container-fluid {
 }
 
 /* Station workspace */
-.cors-dashboard {
-    --workspace-canvas: var(--app-canvas);
-    --workspace-surface: var(--app-surface);
-    --workspace-raised: var(--app-raised);
-    --workspace-line: var(--app-line);
-    --workspace-text: var(--app-ink);
-    --workspace-muted: var(--app-muted);
-    --workspace-accent: var(--app-accent);
-    --ops-line: var(--workspace-line);
-    --ops-muted: var(--workspace-muted);
-}
-
 body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
     background: var(--app-canvas);
 }
@@ -1974,12 +1753,8 @@ body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
     padding: 6px 10px;
 }
 
-.cors-dashboard .dashboard-list-toolbar {
-    background: var(--workspace-canvas) !important;
-    border-bottom: 1px solid var(--workspace-line);
-}
-
 .cors-dashboard .dashboard-station-type.active {
+    font-weight: 600;
     color: var(--workspace-accent);
     background: var(--app-selection);
     box-shadow: none;
@@ -1998,20 +1773,11 @@ body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
     box-shadow: none;
 }
 
-.cors-dashboard .dashboard-device-card.active {
-    background: var(--app-selection) !important;
-    border-color: var(--app-selection-line);
-}
-
-.cors-dashboard .dashboard-device-card .status-bar {
-    width: 3px;
-    box-shadow: none;
-}
-
-.cors-dashboard .detail-section,
-.cors-dashboard .dashboard-detail-meta { border-radius: 10px; }
+.cors-dashboard .detail-section { border-radius: 10px; }
 
 .cors-dashboard .dashboard-detail-header {
+    min-height: 66px;
+    border-bottom: 1px solid var(--ops-line) !important;
     padding: 18px 20px !important;
     background: var(--workspace-surface) !important;
     border-color: var(--workspace-line);
@@ -2027,6 +1793,7 @@ body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
 }
 
 .cors-dashboard .dashboard-detail-header h4 {
+    max-width: 260px !important;
     color: var(--workspace-text);
     font-size: clamp(1.25rem, 2.5vw, 1.85rem);
     font-weight: 750;
@@ -2040,13 +1807,6 @@ body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
     background: var(--app-warning-bg);
     color: var(--app-warning);
     border: 1px solid var(--app-warning-line);
-}
-
-.cors-dashboard .dashboard-tabs {
-    gap: 4px;
-    padding: 4px;
-    background: var(--workspace-canvas);
-    border-color: var(--workspace-line);
 }
 
 .cors-dashboard .dashboard-tabs .nav-link.active {
@@ -2091,11 +1851,6 @@ body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
 .dashboard-station-controls > summary:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: -3px; }
 .dashboard-station-commands { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
 .dashboard-station-commands .btn { min-height: 44px; }
-
-.dashboard-detail-empty {
-    display: none;
-    margin: 0;
-}
 
 @media (min-width: 768px) {
     body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
@@ -2261,6 +2016,17 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 }
 
 .cors-dashboard {
+    min-height: 0;
+    gap: 0;
+    --workspace-canvas: var(--app-canvas);
+    --workspace-surface: var(--app-surface);
+    --workspace-raised: var(--app-raised);
+    --workspace-line: var(--app-line);
+    --workspace-text: var(--app-ink);
+    --workspace-muted: var(--app-muted);
+    --workspace-accent: var(--app-accent);
+    --ops-line: var(--workspace-line);
+    --ops-muted: var(--workspace-muted);
     --ops-text: var(--workspace-text);
     --ops-faint: var(--workspace-muted);
     --ops-panel: var(--workspace-surface);
@@ -2268,8 +2034,15 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     color: var(--workspace-text);
 }
 
-.cors-dashboard .dashboard-list-root { background: var(--app-surface); box-shadow: none; }
+.cors-dashboard .dashboard-list-root {
+    min-height: 0;
+    border: 1px solid var(--ops-line);
+    border-radius: 8px;
+    background: var(--app-surface);
+    box-shadow: none;
+}
 .cors-dashboard .dashboard-list-toolbar {
+    border-bottom: 1px solid var(--workspace-line);
     background: var(--app-surface) !important;
     border: 0;
     padding: 12px !important;
@@ -2284,29 +2057,17 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 }
 
 .cors-dashboard .dashboard-list-toolbar .form-control::placeholder { color: var(--app-muted); }
-.cors-dashboard .dashboard-station-types,
 .cors-dashboard .dashboard-filter-menu { background: var(--app-raised); border-color: var(--app-line); }
 .cors-dashboard .dashboard-station-type:not(.active) { color: var(--app-muted); }
 
 /* Keep the station rail and both output tiles visible at every width. */
-.cors-dashboard .dashboard-device-card {
-    --output-ink: var(--app-muted);
-    --output-live: #4ade80;
-    --output-idle: #67e8f9;
-    min-height: 0;
-    margin: 0 0 6px;
-    padding: 7px 8px 8px 12px !important;
-    gap: 4px;
-    border: 1px solid var(--app-line);
-    border-radius: 9px;
-}
-
 :root[data-bs-theme="light"] .cors-dashboard .dashboard-device-card {
     --output-live: #166b43;
     --output-idle: #097184;
 }
 
 .cors-dashboard .dashboard-device-card.active {
+    background: var(--app-selection) !important;
     border-color: var(--app-selection-line);
     box-shadow: none;
 }
@@ -2315,19 +2076,15 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     background: var(--app-subtle) !important;
 }
 
-.cors-dashboard .dashboard-device-card .status-bar {
-    inset: 0 auto 0 0;
-    width: 4px;
-    height: auto;
-    border-radius: 8px 0 0 8px;
-    box-shadow: none;
+.cors-dashboard .dashboard-device-card__top > .badge:not(.bg-primary) {
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    background: var(--app-subtle);
+    color: var(--app-muted);
+    border-color: var(--app-line);
 }
-.cors-dashboard .dashboard-device-card .device-name { color: var(--app-ink); font-size: .95rem; }
-.cors-dashboard .dashboard-device-card .device-meta { color: var(--app-muted); }
-.cors-dashboard .dashboard-device-card__top { align-items: center !important; min-height: 44px; }
-.cors-dashboard .dashboard-device-card__top > .badge:not(.bg-primary) { background: var(--app-subtle); color: var(--app-muted); border-color: var(--app-line); }
 
 .cors-dashboard .dashboard-device-card .server-indicators {
+    margin-top: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px;
@@ -2336,16 +2093,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     border: 0;
 }
 
-.cors-dashboard .dashboard-device-card .server-status-item {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-height: 0;
-    padding: 4px 5px;
-    border: 1px solid color-mix(in srgb, var(--output-ink) 25%, transparent);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--output-ink) 8%, var(--app-surface));
-}
 .cors-dashboard .dashboard-device-card .server-status-item:only-child { grid-column: 1 / -1; }
 .cors-dashboard .dashboard-device-card .server-status-item:is(.online,.connected) { --output-ink: var(--output-live); }
 .cors-dashboard .dashboard-device-card .server-status-item.sleep { --output-ink: var(--output-idle); }
@@ -2425,11 +2172,19 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     }
 }
 
-.cors-dashboard .dashboard-detail-body { background: var(--app-surface); }
-.cors-dashboard .dashboard-detail-meta { border: 0; background: var(--app-subtle); }
+.cors-dashboard .dashboard-detail-body {
+    padding: 14px !important;
+    background: var(--app-surface);
+}
+.cors-dashboard .dashboard-detail-meta {
+    min-height: 35px;
+    margin-bottom: 12px !important;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 0;
+    background: var(--app-subtle);
+}
 .cors-dashboard .dashboard-detail-meta .badge { color: var(--app-ink) !important; background: var(--app-raised) !important; border-color: var(--app-line) !important; }
-.cors-dashboard .dashboard-tabs { background: var(--app-surface); border: 0; border-bottom: 1px solid var(--app-line); border-radius: 0; }
-.cors-dashboard .dashboard-tabs .nav-link { color: var(--app-muted); }
 .cors-dashboard .dashboard-station-controls { background: var(--app-subtle); }
 .cors-dashboard .dashboard-tab-content :is(fieldset,.bg-dark,.bg-dark-subtle,.bg-dark-tertiary) {
     background: var(--app-subtle) !important;
@@ -2459,8 +2214,16 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 .cors-dashboard .dashboard-receiver-summary .stat-item { background: var(--app-subtle); border-color: var(--app-line); box-shadow: none; }
 .cors-dashboard .dashboard-receiver-summary .stat-label { color: var(--app-muted); }
 .cors-dashboard .dashboard-receiver-summary .stat-value { color: var(--app-ink) !important; text-shadow: none; }
-.cors-dashboard #admin-monitoring-widget .card { background: var(--app-surface) !important; }
-.cors-dashboard #admin-monitoring-widget .card-body { min-height: 0; }
+.cors-dashboard #admin-monitoring-widget .card {
+    border: 1px solid var(--ops-line) !important;
+    border-radius: 8px;
+    box-shadow: none;
+    background: var(--app-surface) !important;
+}
+.cors-dashboard #admin-monitoring-widget .card-body {
+    padding: 12px !important;
+    min-height: 0;
+}
 
 @media (max-width: 991.98px) {
     .cors-dashboard .dashboard-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2495,11 +2258,28 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
 
 /* Redesigned dashboard polish & language-switch layout stability */
 .cors-dashboard .dashboard-station-types {
+    background: var(--app-raised);
+    border: 1px solid var(--app-line);
+    border-radius: 8px;
+    padding: 3px;
+    margin-bottom: 10px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
 }
 .cors-dashboard .dashboard-station-type {
+    flex: 1 1 0;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ops-text-muted, #94a3b8);
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2510,24 +2290,47 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
     text-overflow: ellipsis;
 }
 .cors-dashboard .dashboard-device-card {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 8px;
+    background: #0f1726;
+    box-shadow: none;
+    position: relative;
+    --output-ink: var(--app-muted);
+    --output-live: #4ade80;
+    --output-idle: #67e8f9;
+    min-height: 0;
+    margin: 0 0 6px;
+    gap: 4px;
+    border: 1px solid var(--app-line);
     padding: 9px 10px 9px 13px !important;
     border-radius: 10px;
     transition: background-color 160ms ease, border-color 160ms ease;
 }
 .cors-dashboard .dashboard-device-card .status-bar {
+    inset: 0 auto 0 0;
+    height: auto;
+    box-shadow: none;
     width: 3.5px;
     border-radius: 10px 0 0 10px;
 }
 .cors-dashboard .dashboard-device-card__top {
+    padding-left: 4px !important;
+    margin-bottom: 0 !important;
+    align-items: center !important;
     min-height: 34px !important;
     gap: 8px;
 }
 .cors-dashboard .dashboard-device-card .device-name {
+    line-height: 1.25;
+    color: var(--app-ink);
     font-size: 0.92rem;
     font-weight: 700;
     letter-spacing: -0.01em;
 }
 .cors-dashboard .dashboard-device-card .device-meta {
+    margin-top: 3px;
+    color: var(--app-muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.7rem;
     opacity: 0.8;
@@ -2543,10 +2346,18 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
     font-weight: 600;
 }
 .cors-dashboard .dashboard-device-card .server-status-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    border: 1px solid color-mix(in srgb, var(--output-ink) 25%, transparent);
+    background: color-mix(in srgb, var(--output-ink) 8%, var(--app-surface));
     padding: 5px 8px;
     border-radius: 7px;
 }
 .cors-dashboard .dashboard-device-card .server-label {
+    color: #8fd8e8;
+    font-size: 0.64rem;
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -2554,8 +2365,9 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
     font-weight: 600;
 }
 .dashboard-detail-empty {
-    background:
-        radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--app-accent) 10%, transparent), transparent 22rem),
+    display: none;
+    margin: 0;
+    background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--app-accent) 10%, transparent), transparent 22rem),
         var(--workspace-surface);
 }
 .dashboard-detail-empty > i {
@@ -2571,6 +2383,13 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
 
 /* Prevent CSS / form / tab stretching when switching VI <-> EN */
 .cors-dashboard .dashboard-tabs {
+    margin-bottom: 14px !important;
+    padding: 4px;
+    border-color: var(--workspace-line);
+    background: var(--app-surface);
+    border: 0;
+    border-bottom: 1px solid var(--app-line);
+    border-radius: 0;
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -2580,6 +2399,11 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
 .cors-dashboard .dashboard-tabs::-webkit-scrollbar { display: none; }
 .cors-dashboard .dashboard-tabs .nav-item { flex: 0 0 auto; }
 .cors-dashboard .dashboard-tabs .nav-link {
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--app-muted);
     white-space: nowrap;
     min-height: 40px;
 }
@@ -2588,6 +2412,9 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
     min-width: 0;
 }
 .cors-dashboard .dashboard-tab-content .form-label {
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 750;
     line-height: 1.35;
     margin-bottom: 0.375rem;
 }
@@ -2607,4 +2434,18 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
 .cors-dashboard .dashboard-receiver-summary .stat-item,
 .cors-dashboard .gnss-output-policy__grid > * {
     min-width: 0;
+}
+
+@media (max-width: 767.98px) {
+    .cors-dashboard .device-list-container { border: 0; }
+    .cors-dashboard .dashboard-device-card .device-name { line-height: 1.28; }
+    .cors-dashboard .dashboard-detail-header { min-height: 0; }
+    .cors-dashboard .dashboard-detail-header h4 { max-width: calc(100vw - 92px) !important; }
+}
+
+@media (max-width: 380px) {
+    .cors-dashboard .dashboard-tabs .nav-link {
+        padding-inline: 10px;
+        font-size: 0.72rem;
+    }
 }

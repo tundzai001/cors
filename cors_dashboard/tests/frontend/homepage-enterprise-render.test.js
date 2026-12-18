@@ -262,8 +262,8 @@ test('network directory distinguishes loading from an empty search', () => {
     const loading = app.renderNetwork({ devices: [], pending: true });
     const empty = app.renderNetwork({ devices: [], pending: false });
     assert.deepEqual(findAll(loading, node => node.type === 'dd').map(node => node.children[0]), ['—', '—', '—']);
-    assert.equal(findAll(loading, node => node.props.role === 'status')[0].children[0], 'Đang tải danh sách trạm…');
-    assert.equal(findAll(empty, node => node.props.role === 'status')[0].children[0], 'Không tìm thấy trạm.');
+    assert.equal(findAll(loading, node => node.type === 'output')[0].children[0], 'Đang tải danh sách trạm…');
+    assert.equal(findAll(empty, node => node.type === 'output')[0].children[0], 'Không tìm thấy trạm.');
 });
 
 test('landing animation follows visible chapters and cleans up when motion is disabled', () => {
