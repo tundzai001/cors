@@ -5,17 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      sonar_scope:
-        description: SonarCloud source scope
-        type: choice
-        default: all
-        options:
-          - all
-          - frontend
-          - frontend-css
-          - backend-agent
-          - firmware
 
 permissions:
   contents: read
@@ -55,14 +44,22 @@ jobs:
       - name: Audit every declared pin including build tools
         run: pip-audit --strict --no-deps --disable-pip --progress-spinner off --requirement '${{ matrix.manifest }}'
 
+  frontend-dependencies:
+    name: Audit frontend tooling and transitive dependencies
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Audit the npm lockfile
+        run: npm audit --audit-level=high
+
   sonar:
     name: SonarCloud with full Python dependency resolution
-    needs: dependencies
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      SONAR_SCOPE: ${{ inputs.sonar_scope || 'all' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -78,23 +75,17 @@ jobs:
             echo '::error::Add SONAR_TOKEN as a repository Actions secret, then rerun this job.'
             exit 1
           fi
-      - name: Install frontend coverage tool and audit its dependencies
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'frontend'
-        run: |
-          npm ci --ignore-scripts
-          npm audit --audit-level=high
+      - name: Install frontend coverage tool
+        run: npm ci --ignore-scripts
       - name: Run frontend security regression tests with coverage
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'frontend'
         run: npm run test:frontend:coverage
       - name: Run agent protocol compatibility tests
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'backend-agent'
         run: |
           python -m unittest discover -s geodetic/tests -p test_protocol_compatibility.py
           python -m unittest discover -s geodetic/tests -p test_mqtt_credentials_probe.py
           python -m unittest discover -s geodetic/tests -p test_ntrip_header_limits.py
           cd cors_dashboard/backend && python -m unittest tests.test_ntrip_control_legacy_peer
       - name: Run backend regression tests with coverage
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'backend-agent'
         working-directory: cors_dashboard/backend
         env:
           MQTT_HOST: localhost
@@ -127,7 +118,6 @@ jobs:
             tests.test_zalo_conversation_runtime tests.test_zalo_cors_report tests.test_zalo_intent_matching tests.test_zalo_public_cors tests.test_zalo_routes_wiring tests.test_zalo_two_bots
           python -m coverage xml -o coverage.xml
       - name: Run agent regression tests with coverage
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'backend-agent'
         run: |
           PYTHONPATH=geodetic/tests python -m coverage run --data-file=/tmp/agent.coverage --source=geodetic,tools -m unittest \
             test_automatic_rf_monitor test_control_plane_failover test_interference_config test_mqtt_credentials_probe test_debug_rtcm_flow \
@@ -141,18 +131,38 @@ jobs:
             --include='geodetic/agent_universal.py,geodetic/geotek_daithanh_aitogy.py,geodetic/rtcm_raw_recorder.py,geodetic/track_rtcm_mqtt.py,tools/diagnostics/probe_mqtt_credentials.py,tools/diagnostics/debug_rtcm_flow.py,tools/diagnostics/rtcm_mqtt_analyzer.py' \
             -o geodetic/coverage.xml
       - name: Install PlatformIO
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'firmware'
         run: |
           python -m venv /tmp/platformio
           /tmp/platformio/bin/pip install platformio==6.2.0
       - name: Build firmware and compilation database
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'firmware'
         working-directory: geodetic/esp32
         run: |
           /tmp/platformio/bin/pio run -e tdm240x_dev_general
           /tmp/platformio/bin/pio run -e tdm240x_dev_general -t compiledb
+      - name: Verify every tracked firmware source has a compile command
+        working-directory: geodetic/esp32
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          entries = json.loads(Path("compile_commands.json").read_text())
+          compiled = {(Path(entry["directory"]) / entry["file"]).resolve() for entry in entries}
+          tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "src"])
+          sources = {
+              Path(path.decode())
+              for path in tracked.split(b"\0")
+              if Path(path.decode()).suffix in {".c", ".cc", ".cpp", ".cxx", ".c++"}
+          }
+          if not sources:
+              raise SystemExit("No tracked firmware translation units found")
+          missing = sorted(path for path in sources if path.resolve() not in compiled)
+          if missing:
+              raise SystemExit("Missing compile commands:\n" + "\n".join(map(str, missing)))
+          print(f"Verified compile commands for {len(sources)} tracked firmware translation units")
+          PY
       - name: Measure native firmware coverage
-        if: env.SONAR_SCOPE == 'all' || env.SONAR_SCOPE == 'firmware'
         working-directory: geodetic/esp32
         env:
           CXX: clang++-18
@@ -160,53 +170,10 @@ jobs:
           LLVM_COV: llvm-cov-18
           SONAR_PROJECT_ROOT: ${{ github.workspace }}
         run: python3 -B test/host/run_coverage.py
-      - name: Select SonarCloud sources
-        id: sonar-scope
-        run: |
-          case "$SONAR_SCOPE" in
-            all) included=() ;;
-            frontend)
-              included=(':(exclude,glob)cors_dashboard/frontend/*.html' ':(exclude,glob)cors_dashboard/src/js/**/*.js') ;;
-            frontend-css)
-              included=(':(exclude,glob)cors_dashboard/src/css/**/*.css') ;;
-            backend-agent)
-              included=(':(exclude,glob)cors_dashboard/backend/**/*.py'
-                        ':(exclude,glob)cors_dashboard/backend/**/*.sql'
-                        ':(exclude,glob)cors_dashboard/backend/requirements.txt'
-                        ':(exclude,glob)geodetic/**/*.py'
-                        ':(exclude,glob)geodetic/requirements.txt'
-                        ':(exclude,glob)tools/**/*.py') ;;
-            firmware)
-              included=(':(exclude)geodetic/esp32/src' ':(exclude)geodetic/esp32/include' ':(exclude)geodetic/esp32/variants') ;;
-            *) exit 1 ;;
-          esac
-          config=.sonarcloud.properties
-          if [[ "$SONAR_SCOPE" != all ]]; then
-            config="$RUNNER_TEMP/cors-sonar.properties"
-            # SonarCloud's current scope settings honor exclusions and ignore inclusions.
-            filters=(-e '/^sonar.exclusions=/d')
-            if [[ "$SONAR_SCOPE" != firmware ]]; then
-              filters+=(-e '/^sonar.cfamily.compile-commands=/d' -e '/^sonar.coverageReportPaths=/d')
-            fi
-            if [[ "$SONAR_SCOPE" != backend-agent ]]; then
-              filters+=(-e '/^sonar.python.coverage.reportPaths=/d')
-            fi
-            if [[ "$SONAR_SCOPE" != frontend ]]; then
-              filters+=(-e '/^sonar.javascript.lcov.reportPaths=/d')
-            fi
-            sed "${filters[@]}" .sonarcloud.properties > "$config"
-            exclusions=$(git -c core.quotePath=false ls-files -- . "${included[@]}" | paste -sd, -)
-            existing=$(sed -n 's/^sonar.exclusions=//p' .sonarcloud.properties)
-            printf '\nsonar.exclusions=%s,%s\n' "$existing" "$exclusions" >> "$config"
-          fi
-          printf 'config=%s\n' "$config" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF_NAME" != main ]]; then
-            printf 'branch_arg=-Dsonar.branch.name=%s\n' "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Scan source and resolved dependencies (${{ env.SONAR_SCOPE }})
+      - name: Scan full repository scope
         uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8
         with:
           args: >-
-            -Dproject.settings=${{ steps.sonar-scope.outputs.config }}
-            ${{ steps.sonar-scope.outputs.branch_arg }}
+            -Dproject.settings=.sonarcloud.properties
+            ${{ github.event_name == 'workflow_dispatch' && github.ref_name != 'main' && format('-Dsonar.branch.name={0}', github.ref_name) || '' }}
             -Dsonar.sca.pythonBinary=${{ steps.python.outputs.python-path }}

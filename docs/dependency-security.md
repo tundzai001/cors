@@ -7,9 +7,10 @@ The backend and receiver agent use separate Python 3.12 dependency environments:
 
 `.github/workflows/security.yml` resolves and audits both complete dependency
 graphs on pushes to main, pull requests and manual runs. Any known vulnerability
-or resolution failure fails its audit job. The SonarCloud scan runs after both
-audits pass and resolves transitive Python dependencies with the same runtime.
-Action versions are pinned to immutable revisions.
+or resolution failure fails its audit job. The npm lockfile audit and the
+SonarCloud job run independently, so an audit failure does not prevent source
+analysis. SonarCloud resolves transitive Python dependencies with the same
+runtime. Action versions are pinned to immutable revisions.
 
 ## SonarCloud setup
 
@@ -25,16 +26,23 @@ CORS is analyzed in the free OSS organization `tundzai001-oss`, where custom
 quality profiles are available. This repository's security workflow analyzes
 only CORS. The old Sonar project retains its analysis history.
 
-### Run one source scope
+### Repository-wide analysis
 
-In the workflow's **Run workflow** menu, select `frontend` for JavaScript and
-HTML, `frontend-css` for CSS, `backend-agent` for Python and SQL, or `firmware`
-for ESP32. Wait for each run to finish before starting the next one. Each run
-checks the Python dependency manifests, then prepares coverage for the selected
-scope. Pushes and pull requests still use the full scan.
+Pushes to main, same-repository pull requests and manual runs all use the same
+repository-wide scope. The scanner starts at the repository root; backend,
+dashboard, agent, firmware, tools, and supported configuration files are in
+scope. Python and JavaScript test code is indexed as tests, not production code.
+The two generated SQL data dumps listed in `.sonarcloud.properties` are excluded.
+SCM-ignored build files are not analyzed and SonarCloud can skip binary assets,
+generated bundles or unsupported file types.
 
-Use a review branch for scoped runs when the main branch's Sonar dashboard
-needs to keep showing the latest full analysis.
+The firmware build produces the compilation database. CI verifies that every
+tracked C/C++ translation unit under `geodetic/esp32/src` appears in it. SonarCloud
+does not analyze C/C++ tests as test sources, and the standalone third-party
+`geodetic/rtcm3.c` is not part of the build: its `rtklib.h` is not in this checkout.
+Runtime coverage still comes from the existing test suites, not from static
+analysis of every file. Quality Gate and existing documented rule exceptions
+are unchanged.
 
 ## Updating dependencies
 
