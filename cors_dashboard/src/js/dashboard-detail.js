@@ -840,7 +840,7 @@ const ConfiguredRelayPowerControl = memo(function ConfiguredRelayPowerControl({ 
     };
 
     return (
-        <div className="d-flex align-items-center gap-2 ms-2 flex-shrink-0" aria-label="Điều khiển nguồn trạm Relay">
+        <div className="dashboard-relay-power d-flex align-items-center flex-wrap gap-2 mb-3" aria-label="Điều khiển nguồn trạm Relay">
             <span className={`badge ${stationEnabled ? 'bg-success' : 'bg-secondary'}`}>
                 {stationEnabled ? 'RELAY BẬT' : 'RELAY ĐÃ TẮT'}
             </span>
@@ -1125,7 +1125,7 @@ function OfflineDashboardDetails({offlineInfo}) {
                 <i className="bi bi-wifi-off fs-3" aria-hidden="true"></i>
             </div>
             <div className="min-w-0">
-                <div className="d-flex align-items-center gap-2 mb-2"><span className="badge bg-danger">OFFLINE</span><strong>Station is offline</strong></div>
+                <div className="mb-1"><strong>Station is offline</strong></div>
                 <OfflineStationPanel offlineInfo={offlineInfo} />
             </div>
         </div>
@@ -1203,10 +1203,10 @@ function DetailsPanelStatusBadges({device, isReadonly4g, canEdit, displayStatusK
             <i className="bi bi-reception-4 me-1"></i>{isReadonly4g ? 'Base 4G · Chỉ xem' : 'LTE'}
         </span>}
         {!device.is_synced && canEdit && <div className="me-2 position-relative group-hover-target">
-            <button className="btn btn-warning btn-sm text-dark fw-bold"
+            <button className="btn btn-sm dashboard-sync-notice"
                 onClick={() => window.CorsUI.showToast('warning', syncErrorText)}
                 title={device.sync_errors ? device.sync_errors.join('\n') : 'Click để xem chi tiết'}>
-                <i className="bi bi-exclamation-triangle-fill me-1"></i>Không đồng bộ (Click xem)
+                <i className="bi bi-exclamation-triangle-fill me-1"></i>Không đồng bộ
             </button>
         </div>}
         <div className="d-flex align-items-center gap-1">
@@ -1256,23 +1256,23 @@ async function factoryResetStation(device) {
 
 function DetailsPanelActions({device, canEdit, isAdmin, isEditingName, onReset}) {
     return <>
-        {canEdit && !isEditingName && <button className="btn btn-sm btn-outline-danger ms-2"
+        {canEdit && !isEditingName && <button className="btn btn-sm btn-outline-secondary"
             title="Khởi động lại nguồn trạm" onClick={() => rebootStation(device, onReset)}>
             <i className="bi bi-power"></i> Khởi động lại
         </button>}
-        {isAdmin && !isEditingName && <button className="btn btn-sm btn-outline-danger ms-2"
+        {isAdmin && !isEditingName && <button className="btn btn-sm btn-outline-danger"
             title="Khôi phục cài đặt gốc" onClick={() => factoryResetStation(device)}>
-            <i className="bi bi-eraser-fill"></i> Reset Mới Cứng
+            <i className="bi bi-eraser-fill"></i> Khôi phục cài đặt gốc
         </button>}
     </>;
 }
 
 function DetailsPanelHeader(props) {
-    const {device, currentUser, isAdmin, isReadonly4g, role, canEdit, isEditingName, setIsEditingName,
+    const {device, isReadonly4g, role, canEdit, isEditingName, setIsEditingName,
         tempName, setTempName, nameInputRef, onSaveName,
-        displayStatusKey, staleOffline, lifecycleStatus, isDeviceLocked, lockedServers, lockApplied, onReset} = props;
+        displayStatusKey, staleOffline, lifecycleStatus, isDeviceLocked, lockedServers, lockApplied} = props;
     return <div className="card-header dashboard-detail-header d-flex justify-content-between align-items-center bg-dark flex-shrink-0">
-        <div className="d-flex align-items-center flex-grow-1">
+        <div className="dashboard-station-identity">
             <DetailsPanelName device={device} role={role} canEdit={canEdit} isEditingName={isEditingName}
                 setIsEditingName={setIsEditingName} tempName={tempName} setTempName={setTempName}
                 nameInputRef={nameInputRef} onSave={onSaveName} />
@@ -1280,8 +1280,6 @@ function DetailsPanelHeader(props) {
                 displayStatusKey={displayStatusKey} staleOffline={staleOffline} lifecycleStatus={lifecycleStatus}
                 isDeviceLocked={isDeviceLocked} lockedServers={lockedServers} lockApplied={lockApplied} />
         </div>
-        {!isReadonly4g && <ConfiguredRelayPowerControl device={device} currentUser={currentUser} />}
-        <DetailsPanelActions device={device} canEdit={canEdit} isAdmin={isAdmin} isEditingName={isEditingName} onReset={onReset} />
     </div>;
 }
 
@@ -1395,26 +1393,27 @@ function DetailsPanelTabs(props) {
     </>;
 }
 
-function DetailsPanelFooter({device, canEdit, isAdmin, isDeviceLocked, onLock}) {
-    if (!canEdit) return null;
-    return <div className="card-footer dashboard-detail-footer bg-dark border-top border-secondary p-3 mt-auto">
-        {isAdmin ? <div id="admin-actions-section">
-            <div className="d-flex align-items-center justify-content-between">
-                <span className="text-muted small">
-                    <i className="bi bi-shield-lock-fill me-2 text-danger"></i>{' '}
-                    Admin Control (Chỉ Admin)
-                </span>
-                <div style={{width: '60%'}}>
-                    <button onClick={() => onLock(device.serial)} className="btn btn-warning w-100 text-dark fw-bold">
-                        <i className="bi bi-shield-lock me-2"></i>{isDeviceLocked ? 'Sửa khoá host / server' : 'Khoá host / server'}
-                    </button>
-                </div>
+function DetailsPanelControls({device, currentUser, canEdit, isAdmin, isReadonly4g,
+    isEditingName, isDeviceLocked, onLock, onReset, onToggleMonitor}) {
+    if (isReadonly4g) return null;
+    const showActions = (canEdit || isAdmin) && !isEditingName;
+    return <>
+        <ConfiguredRelayPowerControl device={device} currentUser={currentUser} />
+        {(showActions || isAdmin) && <details className="dashboard-station-controls">
+            <summary><i className="bi bi-sliders" aria-hidden="true" /> Quản lý trạm</summary>
+            <div className="dashboard-station-commands">
+                {isAdmin && device.system_info && <button type="button" className="btn btn-sm btn-outline-secondary"
+                    onClick={onToggleMonitor}>
+                    <i className="bi bi-cpu" aria-hidden="true" /> Giám sát hệ thống
+                </button>}
+                {isAdmin && <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => onLock(device.serial)}>
+                    <i className="bi bi-shield-lock" aria-hidden="true" /> {isDeviceLocked ? 'Sửa khoá host / server' : 'Khoá host / server'}
+                </button>}
+                <DetailsPanelActions device={device} canEdit={canEdit} isAdmin={isAdmin}
+                    isEditingName={isEditingName} onReset={onReset} />
             </div>
-        </div> : <div className="text-center text-muted small">
-            <i className="bi bi-info-circle me-1"></i>{' '}
-            Bạn có quyền quản lý trạm này.
-        </div>}
-    </div>;
+        </details>}
+    </>;
 }
 
 function getDetailsPanelAccess(device, currentUser) {
@@ -1655,20 +1654,8 @@ const DetailsPanel = memo(function DetailsPanel({
 
     return (
         <div className="card dashboard-detail-card bg-dark-tertiary h-100 d-flex flex-column" style={{ position: 'relative', overflowX: 'hidden' }}>
-            {isAdmin && device?.system_info && (
-                <button
-                    className="btn-system-toggle"
-                    onClick={() => setIsSystemPanelOpen(!isSystemPanelOpen)}
-                    title="System Monitor"
-                >
-                    <i className="bi bi-cpu"></i>
-                </button>
-            )}
-            {/* CARD-HEADER */}
             <DetailsPanelHeader
                 device={device}
-                currentUser={currentUser}
-                isAdmin={isAdmin}
                 isReadonly4g={isReadonly4g}
                 role={role}
                 canEdit={canEdit}
@@ -1684,12 +1671,14 @@ const DetailsPanel = memo(function DetailsPanel({
                 isDeviceLocked={isDeviceLocked}
                 lockedServers={lockedServers}
                 lockApplied={lockApplied}
-                onReset={onReset}
             />
             <div className="details-panel-scroll dashboard-detail-body card-body overflow-auto flex-grow-1 p-3">
                 <DetailsPanelNotices device={device} staleOffline={staleOffline} tokenConfirmed={tokenConfirmed}
                     rawStatusKey={rawStatusKey} activeTab={activeTab} isReadonly4g={isReadonly4g} />
                 <DetailsPanelMetadata device={device} isAdmin={isAdmin} />
+                <DetailsPanelControls key={device.serial} device={device} currentUser={currentUser} canEdit={canEdit}
+                    isAdmin={isAdmin} isReadonly4g={isReadonly4g} isEditingName={isEditingName} isDeviceLocked={isDeviceLocked}
+                    onLock={onLock} onReset={onReset} onToggleMonitor={() => setIsSystemPanelOpen(open => !open)} />
                 <DetailsPanelTabs
                     device={device}
                     currentUser={currentUser}
@@ -1711,8 +1700,6 @@ const DetailsPanel = memo(function DetailsPanel({
                     handlers={{onDeployLicense,onProvision,onConfigureChip,onStopAutoBase,onReadBaseStatus,onConfigureService,onLock,onUnlock,onReset}}
                 />
             </div>
-            <DetailsPanelFooter device={device} canEdit={canEdit} isAdmin={isAdmin}
-                isDeviceLocked={isDeviceLocked} onLock={onLock} />
             {isAdmin && device && (
                 <SystemInfoPanel
                     device={device}

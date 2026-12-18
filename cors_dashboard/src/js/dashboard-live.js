@@ -640,7 +640,7 @@ const BaseLocationMap = memo(function BaseLocationMap({ coords, rtcmOnly = false
     }
     return (
         <div>
-            <div className="d-flex justify-content-between align-items-center mb-2">
+            <div className="dashboard-base-map-heading d-flex justify-content-between align-items-center mb-2">
                 <div className="d-flex align-items-center">
                     <h6 className="mb-0 me-3">{rtcmOnly ? 'Vị trí từ RTCM' : 'Vị trí trạm Base (Lưu cứng)'}</h6>
                 </div>
@@ -1900,23 +1900,22 @@ function resizeDashboardSkyplot(backgroundCanvas, satelliteCanvas, drawBackgroun
 
 function DashboardMetricsSummary({metrics, fixInfo, isReadonly4g, quality, accuracy, baseCoords}) {
     return <>
-        {window.MetricCard && <div className="dashboard-metric-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit, minmax(200px, 1fr))',gap:'12px',marginBottom:'16px'}}>
-            <window.MetricCard title="Throughput" value={(metrics.throughput.value / 1024).toFixed(1)} unit="KB/s" trend={0} sparklineData={metrics.throughput.history} color="#51cf66" icon="⚡" />
-            <window.MetricCard title="Vệ tinh RTCM" value={metrics.satellites.value ?? "—"} unit="" trend={0} sparklineData={metrics.satellites.history} color="#0d6efd" icon="🛰️" />
-            <window.MetricCard title="hAcc (ước lượng)" value={accuracy.value} unit={accuracy.unit} trend={0} sparklineData={metrics.accuracy?.history || []} color={accuracy.color} icon="🎯" />
-            <window.MetricCard title="C/N0 RTCM" value={metrics.signalStrength.value} unit="dB-Hz" trend={0} sparklineData={metrics.signalStrength.history} color="#fa5252" icon="📶" />
+        {window.MetricCard && <div className="dashboard-metric-grid">
+            <window.MetricCard title="Lưu lượng RTCM" value={(metrics.throughput.value / 1024).toFixed(1)} unit="KB/s" sparklineData={metrics.throughput.history} color="#16714d" />
+            <window.MetricCard title="Vệ tinh RTCM" value={metrics.satellites.value ?? "—"} unit="" sparklineData={metrics.satellites.history} color="#0d6efd" />
+            <window.MetricCard title="hAcc (ước lượng)" value={accuracy.value} unit={accuracy.unit} sparklineData={metrics.accuracy?.history || []} color={accuracy.color} />
+            <window.MetricCard title="C/N0 RTCM" value={metrics.signalStrength.value} unit="dB-Hz" sparklineData={metrics.signalStrength.history} color="#174ea6" />
         </div>}
-        <div className="stats-strip">
+        <div className="stats-strip dashboard-receiver-summary">
             <div className="stat-item">
-                <div className="stat-icon" style={{fontSize:'2rem'}}>{fixInfo.icon}</div>
                 <div className="stat-content">
-                    <div className="stat-label">{isReadonly4g ? 'Trạng thái RTCM' : 'Fix Status'}</div>
-                    <div className="stat-value" style={{color:fixInfo.color,textShadow:`0 0 10px ${fixInfo.color}`,fontWeight:'bold'}}>{fixInfo.label}</div>
+                    <div className="stat-label">{isReadonly4g ? 'Trạng thái RTCM' : 'Trạng thái định vị'}</div>
+                    <div className="stat-value" style={{color:fixInfo.color,fontWeight:'bold'}}>{fixInfo.label}</div>
                 </div>
             </div>
-            <div className="stat-item"><div className="stat-icon">🛰️</div><div className="stat-content"><div className="stat-label">Vệ tinh RTCM</div><div id="db-sats" className="stat-value">0</div></div></div>
-            <div className="stat-item"><div className="stat-icon">📡</div><div className="stat-content"><div className="stat-label">HDOP / PDOP</div><div id="db-dop" className="stat-value">— / —</div><div id="db-dop-source" className="small text-muted">Đang đọc DOP</div><div id="db-dop-raw" className="small text-muted"></div></div></div>
-            <div className="stat-item"><div className="stat-icon">📍</div><div className="stat-content"><div className="stat-label">Position</div><div className="stat-value stat-small"><span id="db-lat">—</span> / <span id="db-lon">—</span></div><div id="db-position-source" className="small text-muted"></div></div></div>
+            <div className="stat-item"><div className="stat-content"><div className="stat-label">Vệ tinh RTCM</div><div id="db-sats" className="stat-value">0</div></div></div>
+            <div className="stat-item"><div className="stat-content"><div className="stat-label">HDOP / PDOP</div><div id="db-dop" className="stat-value">— / —</div><div id="db-dop-source" className="small text-muted">Đang đọc DOP</div><div id="db-dop-raw" className="small text-muted"></div></div></div>
+            <div className="stat-item"><div className="stat-content"><div className="stat-label">Tọa độ</div><div className="stat-value stat-small"><span id="db-lat">—</span> / <span id="db-lon">—</span></div><div id="db-position-source" className="small text-muted"></div></div></div>
         </div>
         <div className="alert alert-info mt-3" aria-live="polite">
             {quality ? <div>Nguồn: {getGnssQualitySourceLabel(quality.source)}{' · '}Đọc cách đây {Math.floor(quality.age_seconds)} giây.{quality.hacc_m === null && ' Chip chưa báo độ chính xác hợp lệ.'}</div>

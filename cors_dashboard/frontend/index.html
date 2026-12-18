@@ -1,6 +1,6 @@
 <!--index.html-->
 <!DOCTYPE html>
-<html lang="vi" data-bs-theme="dark">
+<html lang="vi" data-bs-theme="light">
 
 <head>
     <!-- Google tag (gtag.js) -->
@@ -13,6 +13,7 @@
         gtag('config', 'G-G5RWFTRMJG');
     </script>
     <meta charset="UTF-8">
+    <script src="/assets/js/dist/app-theme.min.js?v=20261218-shared-theme"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover">
     <meta name="description" content="Hệ thống Base Aitogy: quản lý và giám sát mạng lưới trạm Base, tra cứu trạm và hỗ trợ định vị GNSS/RTK chính xác cao cho khảo sát, đo đạc tại Việt Nam.">
     <meta name="keywords"
@@ -125,11 +126,12 @@
     <!-- Local CSS -->
     <link rel="stylesheet" href="/assets/css/dist/style.min.css?v=20261015-3d-globe-v14">
     <link rel="stylesheet" href="/assets/css/dist/enterprise-theme.min.css?v=20260730-landing-perf-v1">
-    <link rel="stylesheet" href="/assets/css/dist/dashboard.min.css?v=20261216-dashboard-motion">
+    <link rel="stylesheet" href="/assets/css/dist/dashboard.min.css?v=20261218-shared-theme">
     <link rel="stylesheet" href="/assets/css/dist/mapbox-gl-sdk.min.css?v=3.9.3">
     <link rel="stylesheet" href="/assets/css/dist/ops-ui.min.css?v=20261028-security-v2">
     <link rel="stylesheet" href="/assets/css/dist/responsive-layout.min.css?v=20260730-toggle-fix-v1">
-    <link rel="stylesheet" href="/assets/css/dist/base-landing.min.css?v=20261216-photo-signal-autoplay">
+    <link rel="stylesheet" href="/assets/css/dist/base-landing.min.css?v=20261218-shared-theme">
+    <link rel="stylesheet" href="/assets/css/dist/app-theme.min.css?v=20261218-login-photo-header">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" integrity="sha384-Gu3KVV2H9d+yA4QDpVB7VcOyhJlAVrcXd0thEjr4KznfaFPLe0xQJyonVxONa4ZC" crossorigin="anonymous" />
 
     <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -314,9 +316,27 @@
                 </ul>
             </div>
 
+            <button id="dashboard-mobile-nav-toggle" class="btn dashboard-mobile-nav-toggle" type="button"
+                popovertarget="dashboard-mobile-nav">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+                <span>Mục khác</span>
+            </button>
+            <div id="dashboard-mobile-nav" popover aria-label="Điều hướng">
+                <ul id="dashboard-mobile-nav-items" class="list-unstyled mb-0"></ul>
+                <button type="button" class="app-theme-toggle app-theme-toggle-menu" data-app-theme-toggle aria-label="Đổi giao diện sáng tối">
+                    <i class="bi bi-moon-stars app-theme-moon" aria-hidden="true"></i>
+                    <i class="bi bi-sun app-theme-sun" aria-hidden="true"></i>
+                    <span>Đổi giao diện sáng tối</span>
+                </button>
+            </div>
+
             <div class="d-flex align-items-center"><span id="connection-status" class="navbar-text me-3 fs-5" title="Trạng thái kết nối WebSocket"></span>
                 <span id="user-info" translate="no" class="navbar-text me-3 d-none d-md-inline"></span>
                 <button id="login-btn" class="btn btn-sm btn-primary me-2 d-none">Đăng nhập</button>
+                <button type="button" class="app-theme-toggle app-theme-toggle-desktop" data-app-theme-toggle aria-label="Đổi giao diện sáng tối">
+                    <i class="bi bi-moon-stars app-theme-moon" aria-hidden="true"></i>
+                    <i class="bi bi-sun app-theme-sun" aria-hidden="true"></i>
+                </button>
                 <button id="logout-btn" class="btn btn-sm btn-outline-danger d-none">
                     <i class="bi bi-box-arrow-right"></i>
                     <span class="d-none d-md-inline ms-1">Đăng xuất</span>
@@ -372,6 +392,11 @@
                     <i class="bi bi-chevron-left" aria-hidden="true"></i>
                     <span>Danh sách trạm</span>
                 </button>
+                <section class="dashboard-detail-empty" aria-labelledby="station-empty-title">
+                    <i class="bi bi-broadcast-pin" aria-hidden="true"></i>
+                    <h2 id="station-empty-title">Chọn trạm để xem chi tiết</h2>
+                    <p>Xem tình trạng kết nối, dữ liệu GNSS và cấu hình của trạm.</p>
+                </section>
                 <div id="details-panel-root" class="h-100"></div>
             </div>
         </div>
@@ -466,19 +491,19 @@
     <script src="/assets/js/dist/coordinate-clipboard.min.js?v=20261023-exact-decimal-v2"></script>
     <script src="/assets/js/dist/receiver-coordinates.min.js?v=20261105-sonar-cleanup-v1"></script>
     <script src="/assets/js/dist/dashboard-forms.min.js?v=20261201-gnss-status-fix-v2"></script>
-    <script src="/assets/js/dist/dashboard-list.min.js?v=20261216-sonar-fixes"></script>
-    <script src="/assets/js/dist/dashboard-live.min.js?v=20261216-dashboard-motion"></script>
+    <script src="/assets/js/dist/dashboard-list.min.js?v=20261218-mobile-station-ui"></script>
+    <script src="/assets/js/dist/dashboard-live.min.js?v=20261218-shared-theme"></script>
     <script src="/assets/js/dist/stations-map-search.min.js?v=20261105-sonar-cleanup-v1"></script>
-    <script src="/assets/js/dist/dashboard-detail.min.js?v=20261216-dashboard-motion"></script>
+    <script src="/assets/js/dist/dashboard-detail.min.js?v=20261218-shared-theme"></script>
     <script src="/assets/js/dist/stations-map.min.js?v=20261215-i18n-v2"></script>
-    <script src="/assets/js/dist/homepage-enterprise.v2.min.js?v=20261216-sonar-fixes"></script>
+    <script src="/assets/js/dist/homepage-enterprise.v2.min.js?v=20261218-shared-theme"></script>
     <script src="/assets/js/dist/enterprise-station-detail.min.js?v=20260731-precompiled-v1"></script>
     <script src="/assets/js/dist/blog-system.min.js?v=20261029-base-seo-v2"></script>
     <script src="/assets/js/dist/api-docs.min.js?v=20261024-base-domain-v1"></script>
     <script src="/assets/js/dist/advanced-features.min.js?v=20261105-accessibility-v1"></script>
 
-    <script src="/assets/js/dist/i18n.min.js?v=20261216-sonar-fixes"></script>
-    <script src="/assets/js/dist/nav-manager.min.js?v=20261215-base-landing-v5"></script>
+    <script src="/assets/js/dist/i18n.min.js?v=20261218-shared-theme"></script>
+    <script src="/assets/js/dist/nav-manager.min.js?v=20261218-shared-theme"></script>
     <script src="/assets/js/dist/main.min.js?v=20261216-sonar-fixes"></script>
 </body>
 

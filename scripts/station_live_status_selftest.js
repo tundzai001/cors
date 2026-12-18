@@ -104,7 +104,7 @@ const controls = allNodes(window.DeviceListItem({
   device: {...live, timestamp: Date.now()/1000}, currentUser: {role: 'admin'}, isSelected: true,
   onSelect: serial => { selectedSerial = serial; }, onDelete: serial => { deletedSerial = serial; },
 }));
-const select = controls.find(node => node.type === 'button' && node.props.className.includes('stretched-link'));
+const select = controls.find(node => node.type === 'button' && node.props.className.includes('dashboard-device-card__select'));
 const remove = controls.find(node => node.type === 'button' && node.props.title === 'Xóa trạm');
 assert.equal(select.props['aria-pressed'], true);
 select.props.onClick();

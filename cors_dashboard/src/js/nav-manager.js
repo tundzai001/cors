@@ -62,6 +62,8 @@ const NavigationManager = {
         const navContainer = document.getElementById('main-nav') || document.querySelector('.navbar-nav');
         if (!navContainer) return;
         navContainer.innerHTML = '';
+        const mobileItems = document.getElementById('dashboard-mobile-nav-items');
+        mobileItems?.replaceChildren();
 
         if (!this.currentUser) {
             this.addNavItem(navContainer, { id: 'home', icon: 'bi-house', text: 'Trang chủ', href: '/' });
@@ -97,6 +99,16 @@ const NavigationManager = {
         }
 
         this.addTools(navContainer);
+        if (mobileItems) {
+            for (const link of navContainer.querySelectorAll('.nav-link:not(#nav-dashboard, #nav-map)')) {
+                const item = document.createElement('li');
+                const shortcut = link.cloneNode(true);
+                shortcut.removeAttribute('id');
+                item.appendChild(shortcut);
+                mobileItems.appendChild(item);
+            }
+            window.AppI18n?.apply?.(mobileItems);
+        }
         window.AppI18n?.apply?.(navContainer);
     },
 

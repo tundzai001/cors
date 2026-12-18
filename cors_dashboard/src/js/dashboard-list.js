@@ -287,20 +287,21 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
     ]);
     const opsFlags = React.useMemo(() => getDeviceOpsFlags(device), [device, device.ntrip_status, device.service_config]);
 
-    const handleDelete = (e) => {
-        e.stopPropagation();
-        onDelete(device.serial, device.name);
-    };
+    const handleDelete = () => onDelete(device.serial, device.name);
 
     return (
         <div className={`device-card dashboard-device-card animate-fade-in-up ${isSelected ? 'active' : ''}`} style={{ animationDelay: `${index * 0.05}s` }}>
             <div className={`status-bar ${metrics.statusColorClass}`}></div>
+            <button type="button" className="dashboard-device-card__select" translate="no"
+                aria-label={device.name || device.serial} aria-pressed={isSelected}
+                onClick={() => onSelect(device.serial)} />
+
 
             <div className="dashboard-device-card__top d-flex justify-content-between align-items-start mb-1 ps-2">
                 <div className="flex-grow-1 pe-2">
-                    <button type="button" className="device-name stretched-link bg-transparent border-0 p-0 text-start" title={device.name || device.serial} translate="no" aria-pressed={isSelected} onClick={() => onSelect(device.serial)}>
+                    <span className="device-name" title={device.name || device.serial} translate="no">
                         {device.name || device.serial}
-                    </button>
+                    </span>
                     {!metrics.hideStatusBadge && (
                         <div className="mt-1 d-flex align-items-center gap-1">
                             <span className={`badge ${metrics.statusBadgeClass}`}>
@@ -327,6 +328,7 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                             <i className="bi bi-reception-4 me-1"></i>4G
                         </span>
                     )}
+                    <i className="bi bi-chevron-right dashboard-device-card__chevron" aria-hidden="true" />
                     {canDelete && (
                         <button type="button" className="btn btn-delete dashboard-device-card__delete" onClick={handleDelete} title="Xóa trạm" aria-label={`Xóa trạm ${device.name || device.serial}`}>
                             <i className="bi bi-trash3" aria-hidden="true"></i>
@@ -385,6 +387,7 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [clockNow, setClockNow] = useState(Date.now());
     const searchTimeoutRef = useRef(null);
+    const listRef = useRef(null);
     const isAdmin = currentUser?.role === 'admin';
     const filterOptions = [
         ['all', 'All'], ['online', 'Online'], ['sleep', 'Sleep'],
@@ -436,6 +439,10 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
     }, [searchTerm]);
 
     useEffect(() => {
+        if (listRef.current) listRef.current.scrollTop = 0;
+    }, [searchTerm, stationType, statusFilter]);
+
+    useEffect(() => {
         const interval = setInterval(() => setClockNow(Date.now()), 30000);
         return () => clearInterval(interval);
     }, []);
@@ -453,18 +460,8 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
         <div className="d-flex flex-column h-100 device-list-container">
             {/* Header: Số lượng & Search */}
             <div className="dashboard-list-toolbar p-3">
-                <div className="d-flex justify-content-between align-items-center mb-2">
+                <div className="dashboard-list-toolbar-heading mb-2">
                     <h6 className="text-white mb-0 fw-bold">Trạm ({typeDevices.length}){statusFilter !== 'all' && <span className="dashboard-active-filter ms-2">{filterOptions.find(([key]) => key === statusFilter)?.[1]}</span>}</h6>
-                    <button
-                        className="btn btn-sm btn-link text-muted text-decoration-none p-0 dashboard-filter-toggle"
-                        type="button"
-                        aria-label="Bộ lọc danh sách trạm"
-                        aria-expanded={filtersOpen}
-                        aria-controls="dashboard-station-filters"
-                        onClick={() => setFiltersOpen(open => !open)}
-                    >
-                        <i className="bi bi-filter-right fs-5" aria-hidden="true"></i>
-                    </button>
                 </div>
                 {canViewMobile && (
                     <fieldset className="dashboard-station-types" aria-label="Loại trạm">
@@ -478,26 +475,43 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
                         ))}
                     </fieldset>
                 )}
-                <div className="input-group input-group-sm">
-                    <span className="input-group-text bg-dark border-secondary text-secondary">
-                        <i className="bi bi-search"></i>
-                    </span>
-                    <input
-                        type="text"
-                        className="form-control search-box-modern"
-                        placeholder="Tìm kiếm..."
-                        value={localSearchTerm}
-                        onChange={handleSearchChange}
-                    />
-                    {localSearchTerm && (
-                        <button
-                            className="btn btn-dark border-secondary text-muted"
-                            type="button"
-                            onClick={() => { setLocalSearchTerm(''); onSearch(''); }}
-                        >
-                            <i className="bi bi-x"></i>
-                        </button>
-                    )}
+                <div className="dashboard-list-toolbar-controls">
+                    <div className="input-group input-group-sm">
+                        <span className="input-group-text bg-dark border-secondary text-secondary">
+                            <i className="bi bi-search"></i>
+                        </span>
+                        <input
+                            type="text"
+                            className="form-control search-box-modern"
+                            placeholder="Tìm kiếm..."
+                            value={localSearchTerm}
+                            onChange={handleSearchChange}
+                        />
+                        {localSearchTerm && (
+                            <button
+                                className="btn btn-dark border-secondary text-muted"
+                                type="button"
+                                aria-label="Xóa tìm kiếm"
+                                onClick={() => {
+                                    clearTimeout(searchTimeoutRef.current);
+                                    setLocalSearchTerm('');
+                                    onSearch('');
+                                }}
+                            >
+                                <i className="bi bi-x"></i>
+                            </button>
+                        )}
+                    </div>
+                    <button
+                        className="btn btn-sm btn-link text-muted text-decoration-none p-0 dashboard-filter-toggle"
+                        type="button"
+                        aria-label="Bộ lọc danh sách trạm"
+                        aria-expanded={filtersOpen}
+                        aria-controls="dashboard-station-filters"
+                        onClick={() => setFiltersOpen(open => !open)}
+                    >
+                        <i className="bi bi-filter-right fs-5" aria-hidden="true"></i>
+                    </button>
                 </div>
                 {filtersOpen && <fieldset className="dashboard-status-chips dashboard-filter-menu" id="dashboard-station-filters" aria-label="Lọc trạm theo trạng thái">
                     {filterOptions.map(([key, label]) => (
@@ -516,7 +530,7 @@ const DeviceList = memo(function DeviceList({ devices, selectedDeviceSerial, onS
             </div>
 
             {/* List */}
-            <div className="device-list-scroll flex-grow-1 overflow-auto custom-scrollbar p-2">
+            <div className="device-list-scroll flex-grow-1 overflow-auto custom-scrollbar p-2" ref={listRef}>
                 {displayedDevices.length === 0 ? (
                     <div className="text-center mt-4 text-muted" aria-live="polite">
                         <i className="bi bi-search opacity-50" aria-hidden="true"></i>

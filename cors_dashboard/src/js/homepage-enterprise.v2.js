@@ -1,3 +1,10 @@
+function BaseThemeToggle() {
+    return <button type="button" className="app-theme-toggle" data-app-theme-toggle aria-label="Đổi giao diện sáng tối">
+        <i className="bi bi-moon-stars app-theme-moon" aria-hidden="true" />
+        <i className="bi bi-sun app-theme-sun" aria-hidden="true" />
+    </button>;
+}
+
 function finishBaseEntrance(event) {
     for (let element = event.target; element !== event.currentTarget && element; element = element.parentElement) {
         for (const animation of element.getAnimations?.() ?? []) {
@@ -114,6 +121,7 @@ const BaseLogin = () => {
                         <span>Base</span>
                     </a>
                     <div className="landing-nav-actions">
+                        <BaseThemeToggle />
                         <a className="base-button base-button-outline base-login-home" href="/">
                             <i className="bi bi-arrow-left" aria-hidden="true" />
                             <span>Về trang chủ</span>
@@ -411,6 +419,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <a href="/coordinates" className="base-enter" style={{ '--step': 5 }}>Công cụ</a>
                     </div>
                     <div className="landing-nav-actions base-enter" style={{ '--step': 2 }}>
+                        <BaseThemeToggle />
                         <a href={systemHref} className="base-button base-button-outline btn-login-nav" onClick={openSystem}>
                             {isLoggedIn ? 'Bảng điều khiển' : 'Đăng nhập'}
                             <i className="bi bi-arrow-up-right" aria-hidden="true" />
