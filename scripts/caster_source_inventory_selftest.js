@@ -2,6 +2,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+
+const [option, ...extraArgs] = process.argv.slice(2);
+if (extraArgs.length || (option !== undefined && option !== '--preview')) {
+  throw new Error('Only --preview is supported; file paths are not accepted.');
+}
+const preview = option === '--preview';
+const log = preview ? console.error : console.log;
 const source = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/rovers-global.js'), 'utf8');
 const events = {}, calls = [], messages = [];
 const button = { disabled: false, innerHTML: 'Đồng bộ caster',
@@ -28,7 +35,8 @@ const context = vm.createContext({ console, Date, Number, API_HEADERS: {}, caste
     return { ok: !failInventory, json: async () => inventory };
   },
 });
-vm.runInContext(source.slice(source.indexOf('    async function loadAndRenderMountpoints('), source.indexOf('    function showToast(')), context);
+vm.runInContext(source.slice(source.indexOf('    function showMountpointLoading('), source.indexOf('    function getRoverRowIcons(')), context);
+vm.runInContext(source.slice(source.indexOf('    function shouldSkipMountpointRefresh('), source.indexOf('    function showToast(')), context);
 (async () => {
   await context.loadAndRenderMountpoints();
   assert.equal(calls.length, 1);
@@ -94,15 +102,14 @@ vm.runInContext(source.slice(source.indexOf('    async function loadAndRenderMou
   await context.syncData();
   assert.equal(container.innerHTML, saved, 'Background failure preserves the visible saved table');
   failInventory = false;
-  if (process.argv[2]) {
-    const bootstrap = fs.readFileSync(process.argv[3], 'utf8');
+  if (preview) {
     const styles = fs.readFileSync(path.join(__dirname, '../cors_dashboard/frontend/css/dist/rovers-global.min.css'), 'utf8');
-    fs.writeFileSync(process.argv[2], `<!doctype html><html lang="vi" data-bs-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${bootstrap}\n${styles}</style><body class="ops-rovers-page"><main class="p-3"><div class="premium-table-card p-3"><h3 class="h5 text-white">Các mountpoint</h3>${container.innerHTML}</div></main></body></html>`);
+    process.stdout.write(`<!doctype html><html lang="vi" data-bs-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"><style>${styles}</style><body class="ops-rovers-page"><main class="p-3"><div class="premium-table-card p-3"><h3 class="h5 text-white">Các mountpoint</h3>${container.innerHTML}</div></main></body></html>`);
   }
   inventory = { all: [], by_host: { 'caster.test': [] }, by_domain: {}, last_synced_at: null };
   await context.loadAndRenderMountpoints();
   assert(container.innerHTML.includes('Chưa có mountpoint đã lưu'));
   assert(container.innerHTML.includes('Tạo mountpoint'));
   assert(container.innerHTML.includes('Đồng bộ caster'));
-  console.log('PASS: saved list, manual sync, automatic GET refresh, hidden/inactive guards, background failure preservation, empty state');
+  log('PASS: saved list, manual sync, automatic GET refresh, hidden/inactive guards, background failure preservation, empty state');
 })().catch(error => { console.error(error); process.exitCode = 1; });

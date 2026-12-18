@@ -3,11 +3,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+const [option, ...extraArgs] = process.argv.slice(2);
+if (extraArgs.length || (option !== undefined && option !== '--preview')) {
+  throw new Error('Only --preview is supported; file paths are not accepted.');
+}
+const preview = option === '--preview';
+const log = preview ? console.error : console.log;
+
 const window = {};
 const React = {
   memo: value => value,
   useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
   useEffect: () => {},
+  useLayoutEffect: () => {},
   useRef: value => ({ current: value }),
   useMemo: fn => fn(),
   createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
@@ -30,7 +38,11 @@ function collect(tree, result = []) {
   if (Array.isArray(tree)) tree.forEach(node => collect(node, result));
   else if (tree && typeof tree === 'object') {
     result.push(tree);
-    collect(tree.children, result);
+    if (typeof tree.type === 'function') {
+      collect(tree.type({ ...tree.props, children: tree.children }), result);
+    } else {
+      collect(tree.children, result);
+    }
   }
   return result;
 }
@@ -45,7 +57,7 @@ assert.equal(window.CorsDashboardShared.isAccessTokenSynced(device), true);
 assert.equal(window.CorsDashboardShared.getMapEffectiveStatus(device), 'awaiting_agent');
 const syncedTree = render(device);
 assert.equal(hasLicenseTab(syncedTree), false, 'Synced token must hide license tab');
-assert(JSON.stringify(syncedTree).includes('CHỜ AGENT'), 'Runtime wait must remain visible');
+assert(JSON.stringify(collect(syncedTree)).includes('CHỜ AGENT'), 'Runtime wait must remain visible');
 for (const change of [{ token_synced: false }, { token_deployment_pending: true },
                       { needs_token_deploy: true }, { agent_token_present: false }]) {
   const pending = { ...device, system_info: { auth_status: { ...device.system_info.auth_status, ...change } } };
@@ -58,7 +70,7 @@ const discovered = { ...device, status: 'awaiting_license', system_info: { auth_
   needs_token_deploy: true, token_check_available: true, license_bypass: false,
 } } };
 assert.equal(hasLicenseTab(render(discovered)), true, 'MQTT discovery with a local token must show server registration');
-if (process.argv[2]) {
+if (preview) {
   const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
   const html = tree => {
     if (Array.isArray(tree)) return tree.map(html).join('');
@@ -73,11 +85,11 @@ if (process.argv[2]) {
   const cssRoot = path.resolve(dist, '../../css/dist');
   const styles = ['style', 'enterprise-theme', 'dashboard'].map(name =>
     `<link rel="stylesheet" href="file://${cssRoot}/${name}.min.css">`).join('');
-  fs.writeFileSync(process.argv[2], `<!doctype html><html><head><meta charset="utf-8"><title>License UI verification</title>
+  process.stdout.write(`<!doctype html><html><head><meta charset="utf-8"><title>License UI verification</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">${styles}
     </head><body data-bs-theme="dark"><main style="max-width:1200px;margin:40px auto">${html(syncedTree)}</main></body></html>`);
 }
-console.log('PASS: confirmed token hides license tab; runtime wait, offline and token recovery preserved');
+log('PASS: confirmed token hides license tab; runtime wait, offline and token recovery preserved');
 
 vm.runInContext(fs.readFileSync(path.join(dist, 'dashboard-forms.min.js'), 'utf8'), context);
 (async () => {
@@ -90,5 +102,5 @@ vm.runInContext(fs.readFileSync(path.join(dist, 'dashboard-forms.min.js'), 'utf8
   const form = collect(tree).find(node => node.type === 'form');
   await assert.doesNotReject(form.props.onSubmit({ preventDefault() {} }));
   assert.equal(attempted, true);
-  console.log('PASS: provisioning error does not escape as an unhandled promise');
+  log('PASS: provisioning error does not escape as an unhandled promise');
 })().catch(error => { console.error(error); process.exitCode = 1; });

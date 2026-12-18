@@ -3,8 +3,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+
+const [option, ...extraArgs] = process.argv.slice(2);
+if (extraArgs.length || (option !== undefined && option !== '--fixtures')) {
+  throw new Error('Only --fixtures is supported; file paths are not accepted.');
+}
+const emitFixtures = option === '--fixtures';
+const log = emitFixtures ? console.error : console.log;
 const source = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/dashboard-live.js'),'utf8');
-const code = source.slice(source.indexOf('function getRfDiagnostic('), source.indexOf('function getLeaflet('));
+const code = source.slice(source.indexOf('function getRfDiagnostic('), source.indexOf('function renderSecurityLogEvents(')) +
+  source.slice(source.indexOf('function getRfBlockLabel('), source.indexOf('function getLeaflet('));
 const decode = vm.runInNewContext(`${code};getRfDiagnostic;`, {atob:s=>Buffer.from(s,'base64').toString('binary')});
 const rf=Buffer.alloc(52);rf[1]=2;
 for(let i=0;i<2;i++){const o=4+24*i;rf[o]=i;rf[o+1]=i+1;rf[o+2]=2;rf[o+3]=1;rf.writeUInt16LE(80+i,o+12);rf.writeUInt16LE(4000+i,o+14);rf[o+16]=12+i;}
@@ -23,8 +31,7 @@ const duplicate=Buffer.from(rf);duplicate[28]=0;
 const legacy=decode({...device,gnss_rf:{...device.gnss_rf,payload_b64:duplicate.toString('base64')}},'gnss_rf',true,102);
 assert.equal(legacy.blocks.length,2);assert.equal(legacy.blocks[1].id,0);assert.equal(legacy.blocks[1].index,1);
 const highAgc=Buffer.from(rf);highAgc.writeUInt16LE(9000,18);const high=decode({...device,gnss_rf:{...device.gnss_rf,payload_b64:highAgc.toString('base64')}},'gnss_rf',true,102);assert.equal(high.blocks[0].agc,9000);assert.equal(high.blocks[0].agc_valid,false);
-console.log('PASS: real RF decoder offsets, per-band states, spectrum bins/frequencies/PGA, stale/offline/invalid frames, legacy duplicate IDs and raw AGC preservation');
-if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(device));
+log('PASS: real RF decoder offsets, per-band states, spectrum bins/frequencies/PGA, stale/offline/invalid frames, legacy duplicate IDs and raw AGC preservation');
 
 const decodeUm=vm.runInNewContext(`${code};getUnicoreRfDiagnostic;`);
 const umDevice={serial:'UM_TEST',timestamp:100,gnss_rf:{source:'unicore_rf',agc:{source:'unicore_agca',age_seconds:0,values:[44,46,63,-1,-1,41,1,0,-1,-1]},jamming:{source:'unicore_freqjamstatusa',age_seconds:0,ratios:[255,10,0],flags:[2,1,0]}}};
@@ -37,8 +44,7 @@ assert.equal(decodeUm({...umDevice,gnss_rf:{...umDevice.gnss_rf,agc:{...umDevice
 const overall={...umDevice,gnss_rf:{source:'unicore_rf',jamming:{source:'unicore_jamstatusa',age_seconds:0,ratios:[0],flags:[0]}}};
 assert.equal(decodeUm(overall,true,102).jamming.flags.length,1);
 assert.equal(decodeUm({...overall,gnss_rf:{source:'unicore_rf',jamming:{...overall.gnss_rf.jamming,flags:[3]}}},true,102),null);
-console.log('PASS: UM AGC master/slave mapping, -1 invalid channels, per-band and overall CW, independent expiry and malformed rejection');
-if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(umDevice));
+log('PASS: UM AGC master/slave mapping, -1 invalid channels, per-band and overall CW, independent expiry and malformed rejection');
 
 const assess=vm.runInNewContext(`${code};getRfAssessment;`);
 const healthy={...reading,blocks:reading.blocks.map(b=>({...b,jamming:1}))};
@@ -57,7 +63,7 @@ const readError=vm.runInNewContext(`${code};getRfReadError;`);
 assert.equal(readError({...device,gnss_rf:{source:'ubx_mon_rf',state:'read_error',error_kind:'timeout',error:'timeout',age_seconds:0}},null,true,102).error_kind,'timeout');
 assert.equal(readError(device,null,true,102).error_kind,'invalid_response','data present but UI rejects must be distinguished');
 assert.equal(readError(device,null,true,146),null);
-console.log('PASS: evidence-based verdicts; missing/unknown/stale/error never clean; antenna fault, UM CW and MON-RF separated');
+log('PASS: evidence-based verdicts; missing/unknown/stale/error never clean; antenna fault, UM CW and MON-RF separated');
 
 const blockLabel=vm.runInNewContext(`${code};getRfBlockLabel;`);
 assert.equal(blockLabel(legacy.blocks[0],legacy.blocks),'RF 1 (ID 0)');
@@ -77,7 +83,7 @@ assert.match(assess({live:true,rf:unknownRf,receiver:{...receiver,itfm_enabled:t
 assert.match(assess({live:true,rf:unknownRf}).reason,/chưa đọc được/);
 assert.equal(decodeReceiver({...receiverDevice,gnss_receiver:{...receiverDevice.gnss_receiver,payload_b64:'bad',itfm_enabled:0}},true,102).itfm_enabled,null);
 assert.match(decodeReceiver({...receiverDevice,gnss_receiver:{...receiverDevice.gnss_receiver,payload_b64:Buffer.alloc(42).toString('base64')}},true,102).error,/không hợp lệ/);
-console.log('PASS: MON-VER firmware/hardware/protocol/model, TTL and independent ITFM off/on/unknown verdicts');
+log('PASS: MON-VER firmware/hardware/protocol/model, TTL and independent ITFM off/on/unknown verdicts');
 
 const configStatus=vm.runInNewContext(`${code};getInterferenceConfigStatus;`);
 const configDevice={base_config:{base_setup_method:'FIXED_LLA',gnss_options:{interference_detection_enabled:false}}};
@@ -87,7 +93,7 @@ assert.equal(configStatus(configDevice,null).label,'Chưa xác minh');
 assert.equal(configStatus(configDevice,{itfm_enabled:false,itfm_error:'timeout'}).label,'Lỗi đọc trạng thái chip');
 assert.equal(configStatus({base_config:{base_setup_method:'FIXED_LLA'}},{itfm_enabled:true}).label,'Khớp trạng thái đang chạy');
 assert.equal(configStatus({},receiver).desired,null);
-console.log('PASS: saved ITFM true/false/default vs running readback, mismatch, timeout, missing/stale and no saved config');
+log('PASS: saved ITFM true/false/default vs running readback, mismatch, timeout, missing/stale and no saved config');
 
 const versionRows=vm.runInNewContext(`${code};getReceiverVersionRows;`);
 const fullVer=Buffer.alloc(250);fullVer.write('EXT CORE 1.00 (abc123)');fullVer.write('00190000',30);
@@ -98,14 +104,14 @@ assert.equal(rows[0].value,'EXT CORE 1.00 (abc123)');assert.equal(rows[1].value,
 assert.equal(rows.length,10);assert.equal(rows[8].value,'CUSTOM=value');assert.equal(rows[9].value,'(trống)');
 assert.equal(versionRows(receiver)[2].value,'Chip không trả trường này');assert.equal(versionRows(null).length,0);
 assert.equal(blockLabel(reading.blocks[0],reading.blocks),'L1');assert.equal(blockLabel(reading.blocks[1],reading.blocks),'L2/L5');
-console.log('PASS: complete MON-VER software/hardware/ROM and every extension including unknown/empty; missing ROM never fabricated; duplicate RF IDs never assigned bands');
+log('PASS: complete MON-VER software/hardware/ROM and every extension including unknown/empty; missing ROM never fabricated; duplicate RF IDs never assigned bands');
 
 const modernVer=Buffer.from(ver);modernVer.fill(0,40,70);modernVer.write('FWVER=HPG 1.51',40);
 const modernReceiver=decodeReceiver({...receiverDevice,gnss_receiver:{...receiverDevice.gnss_receiver,payload_b64:modernVer.toString('base64')}},true,102);
 assert.equal(modernReceiver.itfm_supported,false);
 assert.equal(configStatus(configDevice,modernReceiver).desired,null);
 assert.match(assess({live:true,rf:unknownRf,receiver:modernReceiver}).next,/SEC-SIG/);
-console.log('PASS: HPG 1.51 removed ITFM is inapplicable; MON-RF zero never interpreted as clean');
+log('PASS: HPG 1.51 removed ITFM is inapplicable; MON-RF zero never interpreted as clean');
 
 const decodeSecurity=vm.runInNewContext(`${code};getSecurityDiagnostic;`,{atob:s=>Buffer.from(s,'base64').toString('binary')});
 const sec=Buffer.alloc(12);sec[0]=2;sec[1]=9|(2<<1)|(3<<4);sec[3]=2;sec.writeUInt32LE(1575420|0x1000000,4);sec.writeUInt32LE(1227600,8);
@@ -121,4 +127,5 @@ assert.match(assess({live:true,security:{...security,spoof_state:1}}).title,/nhi
 assert.equal(assess({live:true,security:{...security,jam_state:1,spoof_state:1}}).tone,'info');
 assert.equal(assess({live:true,security:{...security,jam_state:0,spoof_state:1}}).title,'Chưa đủ dữ liệu kết luận');
 assert.equal(assess({live:true,security:{...security,jam_enabled:false,spoof_state:1}}).title,'Chưa đủ dữ liệu kết luận');
-console.log('PASS: SEC-SIG v2 frequency flags, spoof/jamming verdicts, SIGLOG events, expiry, disabled and malformed states');
+log('PASS: SEC-SIG v2 frequency flags, spoof/jamming verdicts, SIGLOG events, expiry, disabled and malformed states');
+if (emitFixtures) process.stdout.write(JSON.stringify({ device, umDevice }) + '\n');

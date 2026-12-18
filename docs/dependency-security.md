@@ -31,8 +31,10 @@ only CORS. The old Sonar project retains its analysis history.
 Pushes to main, same-repository pull requests and manual runs all use the same
 repository-wide scope. The scanner starts at the repository root; backend,
 dashboard, agent, firmware, tools, and supported configuration files are in
-scope. Python and JavaScript test code is indexed as tests, not production code.
-The two generated SQL data dumps listed in `.sonarcloud.properties` are excluded.
+scope. SonarCloud's repository-wide mode statically analyzes test code too.
+Only test paths and standalone self-tests are excluded from the coverage
+denominator, not from static analysis. The two generated SQL data dumps
+listed in `.sonarcloud.properties` are excluded from static analysis.
 SCM-ignored build files are not analyzed and SonarCloud can skip binary assets,
 generated bundles or unsupported file types.
 
@@ -43,6 +45,15 @@ does not analyze C/C++ tests as test sources, and the standalone third-party
 Runtime coverage still comes from the existing test suites, not from static
 analysis of every file. Quality Gate and existing documented rule exceptions
 are unchanged.
+
+### Self-test artifacts
+
+Run the self-tests without arguments for the usual assertions. The five HTML
+preview scripts accept `--preview` and emit HTML to stdout; the GNSS RF
+self-test accepts `--fixtures` and emits both synthetic fixtures as JSON.
+Redirect stdout in the shell if you want a file. The map-search self-test checks
+the repository source by default or the fixed dashboard bundle with `--dist`.
+These scripts no longer accept input or output file paths.
 
 ## Updating dependencies
 

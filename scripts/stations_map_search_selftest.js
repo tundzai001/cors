@@ -1,8 +1,18 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 
-const file = process.argv[2] || 'cors_dashboard/src/js/stations-map-search.js';
+const [option, ...extraArgs] = process.argv.slice(2);
+if (extraArgs.length || (option !== undefined && option !== '--dist')) {
+  throw new Error('Only --dist is supported; file paths are not accepted.');
+}
+const useDist = option === '--dist';
+
+const dashboard = path.join(__dirname, '../cors_dashboard');
+const file = useDist
+    ? path.join(dashboard, 'frontend/js/dist/stations-map-search.min.js')
+    : path.join(dashboard, 'src/js/stations-map-search.js');
 const calls = [];
 let administrative = [], geocode = [];
 const window = {};
