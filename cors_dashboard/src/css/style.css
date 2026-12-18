@@ -1733,23 +1733,6 @@ animation: glowPulse 1.5s ease-in-out infinite;
 color: rgba(255, 255, 255, 0.4);
 }
 /* ==============================================================================
-CONNECTION STATUS
-============================================================================== */
-#connection-status {
-transition: background-color var(--duration-normal) var(--ease-butter), border-color var(--duration-normal) var(--ease-butter), color var(--duration-normal) var(--ease-butter), opacity var(--duration-normal) var(--ease-butter);
-border-radius: 50%;
-}
-#connection-status.spinner-border {
-animation: spin 1s linear infinite;
-}
-@keyframes spin {
-from { transform: rotate(0deg); }
-to { transform: rotate(360deg); }
-}
-#connection-status.bg-success {
-box-shadow: 0 0 12px var(--glow-success);
-}
-/* ==============================================================================
 SCROLLBAR
 ============================================================================== */
 .overflow-auto::-webkit-scrollbar,
@@ -2640,14 +2623,6 @@ contain-intrinsic-size: 100px;
 
 .modal.show .modal-dialog {
     transform: scale(1) translateY(0);
-}
-
-/* ============================================
-   CONNECTION STATUS PULSE
-   ============================================ */
-
-#connection-status.text-success {
-    animation: pulseGlow 2s infinite;
 }
 
 /* ============================================

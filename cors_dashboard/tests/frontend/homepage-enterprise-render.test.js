@@ -67,16 +67,19 @@ test('landing shows network totals and links only to fixed Base stations', () =>
         ],
         networkSummary: { total_stations: 12, active_stations: 7, coverage_areas: 5 },
     });
-    const links = findAll(tree, node => node.type === 'a' && node.props.href?.startsWith('/station/'));
-    assert.deepEqual(links.map(link => link.props.href), ['/station/tram.ha.noi.bac', '/station/station.two']);
     const [directory] = findAll(tree, node => node.type === 'details');
     assert.equal(directory.props.open, undefined);
-    assert.equal(findAll(directory, node => node.type === 'li').length, 2);
+    const [stationList] = findAll(directory, node => node.type.name === 'BaseStationList');
+    assert.ok(stationList, 'the directory renders its station list');
+    const renderedList = stationList.type(stationList.props);
+    const links = findAll(renderedList, node => node.type === 'a' && node.props.href?.startsWith('/station/'));
+    assert.deepEqual(links.map(link => link.props.href), ['/station/tram.ha.noi.bac', '/station/station.two']);
+    assert.equal(findAll(renderedList, node => node.type === 'li').length, 2);
     const chapters = findAll(tree, node => node.type === 'section' && node.props.id?.startsWith('base-'));
     assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-network', 'base-applications']);
     const [stats] = findAll(tree, node => node.props.className === 'base-stats');
     assert.deepEqual(findAll(stats, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
-    assert.deepEqual(findAll(tree, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
+    assert.deepEqual(findAll(renderedList, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
 });
 
 test('UAV mapping and GNSS monitoring pair imagery with their outputs and applications', () => {
@@ -143,9 +146,27 @@ test('landing keeps map access available when the station list is empty', () => 
 
 test('system access links to the login page and preserves signed-in dashboard access', () => {
     const visitor = loadHomepage();
-    const visitorTree = visitor.render();
-    const guestLinks = findAll(visitorTree, node => node.type === 'a' && node.props.href === '/login');
-    assert.equal(guestLinks.length, 2);
+    const [footer] = findAll(visitor.render(), node => node.type === 'footer');
+    const guestLinks = findAll(footer, node => node.type === 'a' && node.props.href === '/login');
+    assert.equal(guestLinks.length, 1);
+
+    const navSource = fs.readFileSync(path.join(path.dirname(sourcePath), 'nav-manager.js'), 'utf8');
+    const navHost = { innerHTML: '' };
+    const navWindow = { location: { pathname: '/' }, ApiClient: { hasToken: () => false } };
+    vm.runInNewContext(navSource, {
+        window: navWindow,
+        document: {
+            readyState: 'loading',
+            addEventListener() {},
+            getElementById: id => id === 'public-navigation' ? navHost : null,
+        },
+    });
+    navWindow.NavigationManager.renderPublicNavigation();
+    assert.match(navHost.innerHTML, /href="\/login" class="public-action btn-login-nav"/);
+    navWindow.ApiClient.hasToken = () => true;
+    navWindow.NavigationManager.renderPublicNavigation();
+    assert.match(navHost.innerHTML, /href="\/" class="public-action btn-login-nav"/);
+    assert.doesNotMatch(navHost.innerHTML, /href="\/login"/);
 
     const login = visitor.renderLogin();
     const [form] = findAll(login, node => node.type === 'form');

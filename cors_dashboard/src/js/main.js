@@ -1554,11 +1554,14 @@ function showError(message) {
 }
 
 function updateConnectionStatus(connected) {
-    const statusIndicator = document.getElementById('connection-status');
-    if (!statusIndicator) return;
-    statusIndicator.className = `navbar-text me-3 fs-5 ${connected ? 'text-success' : 'text-danger'}`;
-    statusIndicator.innerHTML = connected ? '<i class="bi bi-reception-4"></i>' : '<i class="bi bi-reception-0"></i>';
-    statusIndicator.title = connected ? 'Đã kết nối' : 'Mất kết nối';
+    const pill = document.getElementById('connection-status-pill');
+    if (!pill) return;
+    const dot = pill.querySelector('.ops-connection-dot');
+    if (dot) {
+        dot.classList.toggle('online', Boolean(connected));
+        dot.classList.toggle('offline', !connected);
+    }
+    pill.title = connected ? 'Đã kết nối' : 'Mất kết nối';
 }
 
 function hasPermission(permission) {

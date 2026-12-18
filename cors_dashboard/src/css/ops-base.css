@@ -72,12 +72,12 @@ body.ops-admin-page {
 
 @media (min-width: 992px) {
     .ops-admin-nav {
-        min-height: 106px;
+        min-height: 92px;
     }
 
     .ops-admin-nav .container-fluid {
         display: grid;
-        gap: 4px 16px;
+        gap: 6px 16px;
         grid-template-areas: "brand account" "navigation navigation";
         grid-template-columns: minmax(0, 1fr) auto;
         padding-bottom: 8px;
@@ -96,6 +96,7 @@ body.ops-admin-page {
     .ops-admin-nav .navbar-collapse::-webkit-scrollbar { display: none; }
     .ops-admin-nav .container-fluid > .d-flex {
         flex-wrap: nowrap;
+        gap: 6px;
         grid-area: account;
         justify-self: end;
         min-width: 0;
@@ -108,7 +109,24 @@ body.ops-admin-page {
         white-space: nowrap;
     }
 
-    .ops-admin-nav #logout-btn { flex: 0 0 auto; white-space: nowrap; }
+    .ops-admin-nav #connection-status-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 112px;
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+
+    .ops-admin-nav #logout-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 108px;
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
     .ops-admin-nav .navbar-nav {
         flex-wrap: nowrap;
         gap: 4px 6px;
@@ -116,9 +134,23 @@ body.ops-admin-page {
         width: max-content;
     }
     .ops-admin-nav .navbar-nav > .nav-item { flex: 0 0 auto; }
+    .ops-admin-nav .navbar-nav .ops-nav-group-label {
+        width: 1px;
+        height: 18px;
+        margin: 0 6px;
+        padding: 0;
+        font-size: 0;
+        line-height: 0;
+        overflow: hidden;
+        background: var(--app-line, var(--ops-border-soft));
+        align-self: center;
+    }
+    .ops-admin-nav .navbar-nav .ops-nav-group-label:first-child {
+        display: none;
+    }
 
     body.dashboard-fixed-layout > nav.ops-admin-nav ~ main.container-fluid {
-        height: calc(100vh - 106px);
+        height: calc(100vh - 92px);
     }
 }
 

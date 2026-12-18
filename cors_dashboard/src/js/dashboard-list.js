@@ -235,7 +235,7 @@ function getDeviceListMetrics(device, offlineNow) {
 // === DEVICE LIST COMPONENTS
 // ===============================================================================
 
-function renderStationOutput({ id, status, speed, showRtcm, sourceOffline, host }) {
+function renderStationOutput({ id, status, speed, showRtcm, sourceOffline }) {
     const slot = `S${id}`;
     return (
         <div key={id} className={`server-status-item ${status}`}
@@ -250,7 +250,6 @@ function renderStationOutput({ id, status, speed, showRtcm, sourceOffline, host 
                     <span className="server-bps-unit">{speed.unit}</span>
                 </span>
             </div>
-            {host && <span className="dashboard-output-host" title={host} translate="no">{host}</span>}
         </div>
     );
 }
@@ -316,34 +315,39 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                 aria-label={device.name || device.serial} aria-pressed={isSelected}
                 onClick={() => onSelect(device.serial)} />
 
-            <div className="dashboard-device-card__top d-flex justify-content-between align-items-start mb-1 ps-2">
-                <div className="flex-grow-1 pe-2">
-                    <span className="device-name" title={device.name || device.serial} translate="no">
-                        {device.name || device.serial}
-                    </span>
-                    {!metrics.hideStatusBadge && (
-                        <div className="mt-1 d-flex align-items-center gap-1">
+            <div className="dashboard-device-card__top d-flex justify-content-between align-items-center mb-1 ps-2">
+                <div className="flex-grow-1 min-w-0 pe-2">
+                    <div className="d-flex align-items-center gap-1 min-w-0">
+                        <span className="device-name text-truncate" title={device.name || device.serial} translate="no">
+                            {device.name || device.serial}
+                        </span>
+                        {!metrics.hideStatusBadge && (
+                            device.is_synced ? (
+                                <i className="bi bi-check-circle-fill text-success flex-shrink-0" title="Đã đồng bộ" style={{ fontSize: '0.82rem' }}></i>
+                            ) : (
+                                <i className="bi bi-exclamation-triangle-fill text-warning flex-shrink-0" title={device.sync_errors && device.sync_errors.length > 0 ? device.sync_errors.join('\n') : "Không đồng bộ"} style={{ fontSize: '0.82rem' }}></i>
+                            )
+                        )}
+                    </div>
+                    <div className="d-flex align-items-center gap-2 mt-1">
+                        {isAdmin && <div className="device-meta text-truncate">{device.serial}</div>}
+                        {!metrics.hideStatusBadge && (
                             <span className={`badge ${metrics.statusBadgeClass}`}>
                                 {metrics.statusText}
                             </span>
-                            {device.is_synced ? (
-                                <i className="bi bi-check-circle-fill text-success" title={`Đã đồng bộ`} style={{ fontSize: '0.9rem' }}></i>
-                            ) : (
-                                <i className="bi bi-exclamation-triangle-fill text-warning" title={device.sync_errors && device.sync_errors.length > 0 ? device.sync_errors.join('\n') : "Không đồng bộ"} style={{ fontSize: '0.9rem' }}></i>
-                            )}
-                        </div>
-                    )}
-                    {isAdmin && <div className="device-meta">{device.serial}</div>}
+                        )}
+                    </div>
                 </div>
 
+                <div className="dashboard-device-card__right d-flex align-items-center gap-1 flex-shrink-0">
                     {opsFlags.alert && (
                         <span className="device-ops-alert-badge" title={opsFlags.alertTitle}>
                             <i className="bi bi-exclamation-triangle-fill"></i>
                         </span>
                     )}
-                    <span className="badge">{device.detected_chip_type || 'UNK'}</span>
+                    <span className="badge dashboard-chip-badge">{device.detected_chip_type || 'UNK'}</span>
                     {device.is_lte && (
-                        <span className="badge bg-primary ms-1" title="Kết nối 4G/LTE">
+                        <span className="badge bg-primary" title="Kết nối 4G/LTE">
                             <i className="bi bi-reception-4 me-1"></i>4G
                         </span>
                     )}
@@ -353,6 +357,7 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                             <i className="bi bi-trash3" aria-hidden="true"></i>
                         </button>
                     )}
+                </div>
             </div>
 
             {(metrics.s1Enabled || metrics.s2Enabled) && (
@@ -363,7 +368,6 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                         speed: metrics[`s${id}Speed`],
                         showRtcm: metrics[`s${id}UseRtcmSleepUi`],
                         sourceOffline: metrics.sourceOffline,
-                        host: canManage ? device.service_config?.[`serverhost${id}`] : undefined,
                     }))}
                 </div>
             )}
