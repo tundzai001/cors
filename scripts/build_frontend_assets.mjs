@@ -17,7 +17,7 @@ const jsx = [
 const css = [
     'style.css', 'enterprise-theme.css', 'cinematic-cards.css',
     'cinematic-upgrade.css', 'dashboard.css', 'ops-ui.css',
-    'responsive-layout.css', 'base-landing.css', 'app-theme.css', 'zalo-bot.css', 'api-keys.css', 'coordinates.css',
+    'responsive-layout.css', 'base-landing.css', 'app-theme.css', 'public-pages.css', 'zalo-bot.css', 'api-keys.css', 'coordinates.css',
 ];
 const jsDist = `${publicRoot}/js/dist`;
 const cssDist = `${publicRoot}/css/dist`;

@@ -303,3 +303,87 @@ body.dashboard-fixed-layout > nav.navbar .nav-link.active {
         transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
     }
 }
+
+/* Native fieldset border opens around the floating text without covering the glass. */
+.base-auth-page .base-login-field:has(.base-floating-control) { margin-bottom: 22px; }
+.base-auth-page .base-floating-control {
+    --field-label: #e6f2ff;
+    --field-focus: #b1e0ff;
+    --field-line: #a0c2e093;
+}
+:root[data-bs-theme] .base-auth-page .base-floating-control .login-input {
+    display: block;
+    width: 100%;
+    margin: 0;
+    border-color: transparent;
+    box-shadow: none;
+    outline: none;
+}
+.base-auth-page .base-floating-label {
+    position: absolute;
+    z-index: 2;
+    inset-inline-start: 44px;
+    top: 50%;
+    transform: translateY(-50%);
+    transform-origin: left center;
+    color: var(--field-label);
+    font-size: .875rem;
+    line-height: 1;
+    pointer-events: none;
+    white-space: nowrap;
+}
+.base-auth-page .base-floating-border {
+    position: absolute;
+    z-index: 2;
+    inset: -7px 0 0;
+    display: block;
+    pointer-events: none;
+    padding: 0 10px;
+    margin: 0;
+    border: 1px solid var(--field-line);
+    border-radius: 11px;
+    min-width: 0;
+}
+.base-auth-page .base-floating-border legend {
+    float: none;
+    display: block;
+    width: auto;
+    height: 14px;
+    max-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    opacity: 0;
+    color: transparent;
+    font: inherit;
+    font-size: .7rem;
+    line-height: 14px;
+    white-space: nowrap;
+}
+.base-auth-page .login-input:is(:focus,:not(:placeholder-shown),:autofill) ~ .base-floating-label {
+    inset-inline-start: 14px;
+    top: 0;
+    transform: translateY(-50%) scale(.8);
+    color: var(--field-focus);
+}
+.base-auth-page .login-input:is(:focus,:not(:placeholder-shown),:autofill) ~ .base-floating-border legend {
+    max-width: 130px;
+    padding-inline: 4px;
+}
+.base-auth-page .login-input:focus ~ .base-floating-border {
+    border-color: var(--field-focus);
+    box-shadow: 0 0 0 2px #90caff26;
+}
+:root[data-bs-theme="light"] .base-auth-page .base-floating-control .base-floating-label {
+    text-shadow: 0 1px 2px #071528;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .base-auth-page .base-floating-label { transition: top 180ms cubic-bezier(.2,.75,.3,1), inset-inline-start 180ms cubic-bezier(.2,.75,.3,1), transform 180ms cubic-bezier(.2,.75,.3,1), color 160ms; }
+    .base-auth-page .base-floating-border { transition: border-color 160ms, box-shadow 160ms; }
+    .base-auth-page .base-floating-border legend { transition: max-width 180ms cubic-bezier(.2,.75,.3,1), padding-inline 150ms; }
+}
+
+:root[data-bs-theme="light"] .base-auth-page .base-floating-control .base-password-toggle:is(:hover,:focus-visible) {
+    background: #143454;
+    color: #fff;
+}

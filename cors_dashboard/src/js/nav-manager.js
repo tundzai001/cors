@@ -1,4 +1,4 @@
-// Unified admin navigation for CORS Control Center.
+// Shared public navigation and role-based dashboard navigation.
 const NavigationManager = {
     currentUser: null,
     currentPage: '',
@@ -10,7 +10,9 @@ const NavigationManager = {
 
     async init() {
         try {
+            this.renderPublicNavigation();
             this.detectCurrentPage();
+            if (document.body.classList.contains('coordinates-page')) return;
             if (!window.ApiClient?.hasToken?.()) {
                 if (!this.isPublicRoute()) this.forceLogout('missing_token');
                 if (this.currentPage === 'coordinates') this.renderNavigation();
@@ -56,6 +58,41 @@ const NavigationManager = {
         else if (path.includes('zalo')) this.currentPage = 'zalo';
         else if (path.includes('coordinates')) this.currentPage = 'coordinates';
         else this.currentPage = 'dashboard';
+    },
+
+    renderPublicNavigation() {
+        const host = document.getElementById('public-navigation');
+        if (!host) return;
+        const path = window.location.pathname;
+        const links = [
+            ['/network-status', 'Mạng lưới', path === '/network-status' || path === '/coverage' || path.startsWith('/station/')],
+            ['/blog', 'Bài viết', path === '/blog' || path.startsWith('/blog/')],
+            ['/api/docs', 'Tài liệu API', path === '/api/docs'],
+            ['/coordinates', 'Công cụ', path === '/coordinates' || path === '/coordinates.html'],
+        ];
+        const signedIn = Boolean(window.ApiClient?.hasToken?.());
+        host.innerHTML = `
+            <nav class="landing-navbar public-navbar" aria-label="Điều hướng chính">
+                <div class="public-navbar-inner">
+                    <a class="landing-nav-brand public-brand" href="/">
+                        <img src="/assets/img/aitogy.png" alt="Aitogy" width="74" height="32">
+                        <span>Base</span>
+                    </a>
+                    <div class="public-nav-links">
+                        ${links.map(([href, label, active]) => `<a href="${href}"${active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
+                    </div>
+                    <div class="landing-nav-actions public-nav-actions">
+                        <button type="button" class="app-theme-toggle" data-app-theme-toggle aria-label="Đổi giao diện sáng tối">
+                            <i class="bi bi-moon-stars app-theme-moon" aria-hidden="true"></i>
+                            <i class="bi bi-sun app-theme-sun" aria-hidden="true"></i>
+                        </button>
+                        <a href="${signedIn ? '/' : '/login'}" class="public-action btn-login-nav">
+                            ${signedIn ? 'Bảng điều khiển' : 'Đăng nhập'}
+                        </a>
+                    </div>
+                </div>
+            </nav>`;
+        window.AppI18n?.apply?.(host);
     },
 
     renderNavigation() {

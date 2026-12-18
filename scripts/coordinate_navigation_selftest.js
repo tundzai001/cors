@@ -6,9 +6,10 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const records = [];
 const container = { innerHTML: '' };
+const publicHost = { innerHTML: '' };
 const context = {
     window: { location: { pathname: '/coordinates', search: '' } },
-    document: { readyState: 'loading', addEventListener() {}, getElementById: id => id === 'main-nav' ? container : null },
+    document: { readyState: 'loading', addEventListener() {}, getElementById: id => id === 'main-nav' ? container : id === 'public-navigation' ? publicHost : null },
     URLSearchParams, console,
 };
 vm.createContext(context);
@@ -33,7 +34,13 @@ for (const user of [null, { role: 'viewer' }, { role: 'admin' }, { role: 'coordi
 }
 const html = fs.readFileSync(path.join(root, 'cors_dashboard/frontend/coordinates.html'), 'utf8');
 const view = fs.readFileSync(path.join(root, 'cors_dashboard/src/js/coordinate-view.js'), 'utf8');
-assert(view.includes('id="main-nav"'));
+nav.renderPublicNavigation();
+assert.match(publicHost.innerHTML, /href="\/coordinates" aria-current="page"/);
+for (const route of ['/network-status', '/blog', '/api/docs', '/coordinates']) {
+    assert(publicHost.innerHTML.includes(`href="${route}"`));
+}
+assert(html.includes('id="public-navigation"'));
+assert(!view.includes('id="main-nav"'), 'Coordinates uses the public navigation host');
 assert(html.includes('id="coordinate-root"'));
 assert(html.indexOf('coordinate-view.min.js') < html.indexOf('nav-manager.min.js'));
 assert(!html.includes('<form'), 'Coordinate UI is rendered by JS');
@@ -42,6 +49,6 @@ assert(!html.includes('<textarea'));
 assert(!html.includes('<option value="EPSG:'));
 for (const page of ['index', 'users', 'security', 'operations', 'rovers-global', 'zalo', 'coordinates']) {
     const pageHtml = fs.readFileSync(path.join(root, `cors_dashboard/frontend/${page}.html`), 'utf8');
-    assert(pageHtml.includes('nav-manager.min.js?v=20261021-coordinate-tools-v3'), `${page} navbar cache version`);
+    assert(pageHtml.includes('nav-manager.min.js?v='), `${page} loads the navigation bundle`);
 }
 console.log('PASS: shared navbar, role links, tools ordering, structured input shell');

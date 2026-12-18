@@ -3,27 +3,6 @@
  * Technical knowledge base for SEO and community authority.
  */
 const BlogSystem = ({ slug }) => {
-    React.useEffect(() => {
-        if (typeof gsap === 'undefined') return;
-        if (typeof ScrollTrigger !== 'undefined') gsap.registerPlugin(ScrollTrigger);
-
-        const ctx = gsap.context(() => {
-            gsap.from('.blog-hero', { y: 34, autoAlpha: 0, duration: 0.6, ease: 'power3.out' });
-            gsap.from('.blog-card', { y: 42, autoAlpha: 0, scale: 0.97, stagger: 0.08, duration: 0.55, ease: 'power3.out' });
-            gsap.utils.toArray('.blog-anim-block').forEach((el) => {
-                gsap.from(el, {
-                    y: 28,
-                    autoAlpha: 0,
-                    duration: 0.6,
-                    ease: 'power3.out',
-                    scrollTrigger: { trigger: el, start: 'top 86%', toggleActions: 'play none none none', once: true }
-                });
-            });
-        });
-
-        return () => ctx.revert();
-    }, [slug]);
-
     const posts = [
         {
             slug: 'ntrip-caster-la-gi',
@@ -108,18 +87,18 @@ const BlogSystem = ({ slug }) => {
 
     if (slug && currentPost) {
         return (
-            <div className="container py-5 blog-shell">
-                <nav aria-label="breadcrumb" className="mb-4 blog-hero">
+            <div className="base-resource blog-shell">
+                <nav aria-label="breadcrumb" className="mb-4 blog-hero public-enter">
                     <ol className="breadcrumb">
                         <li className="breadcrumb-item"><a href="/blog" className="text-primary text-decoration-none">Bài viết</a></li>
-                        <li className="breadcrumb-item active text-light">{currentPost.title}</li>
+                        <li className="breadcrumb-item active">{currentPost.title}</li>
                     </ol>
                 </nav>
 
-                <article className="blog-article blog-anim-block">
+                <article className="blog-article public-panel public-enter">
                     <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
                         <span className="badge bg-primary">{currentPost.category}</span>
-                        <span className="badge bg-secondary bg-opacity-25 text-light">{currentPost.readTime}</span>
+                        <span className="badge blog-read-time">{currentPost.readTime}</span>
                     </div>
                     <h1 className="display-5 fw-bold mb-3">{currentPost.title}</h1>
                     <div className="text-muted small mb-4">Đăng ngày {currentPost.date} by Aitogy Engineering Team</div>
@@ -128,19 +107,19 @@ const BlogSystem = ({ slug }) => {
                     <div className="blog-cta glass-card mt-5 p-4 text-center border-primary">
                         <h4>Tư vấn kiến trúc Base theo khu vực triển khai</h4>
                         <p className="text-muted">Đội kỹ thuật Aitogy hỗ trợ dựng luồng NTRIP, mountpoint và phương án giám sát theo tải thực tế.</p>
-                        <a href="https://aitogy.com" target="_blank" className="btn btn-enterprise">Làm việc với đội triển khai</a>
+                        <a href="https://aitogy.com" target="_blank" rel="noopener noreferrer" className="public-action">Làm việc với đội triển khai</a>
                     </div>
                 </article>
 
                 <div className="row g-4 mt-1">
                     <div className="col-lg-6">
-                        <div className="blog-side-card blog-anim-block">
+                        <div className="blog-side-card public-panel">
                             <h5 className="mb-2">Checklist trước khi nghiệm thu</h5>
                             <p className="mb-0 text-muted">Xác thực ổn định FIX theo ca làm việc dài, kiểm tra tình huống chuyển vùng, và đánh giá tải đồng thời theo kịch bản cao điểm.</p>
                         </div>
                     </div>
                     <div className="col-lg-6">
-                        <div className="blog-side-card blog-anim-block">
+                        <div className="blog-side-card public-panel">
                             <h5 className="mb-2">Bài liên quan</h5>
                             {related.map((post) => (
                                 <a key={post.slug} href={`/blog/${post.slug}`} className="d-block text-decoration-none mb-2">
@@ -155,21 +134,21 @@ const BlogSystem = ({ slug }) => {
     }
 
     return (
-        <div className="container py-5 blog-shell">
-            <div className="text-center mb-5 blog-hero">
-                <h1 className="display-4 fw-bold mb-2">Kiến thức Base Aitogy</h1>
+        <div className="base-resource blog-shell">
+            <div className="base-resource-heading blog-hero public-enter">
+                <h1>Kiến thức Base Aitogy</h1>
                 <p className="text-muted mb-0">Kiến thức GNSS/RTK thực chiến cho triển khai Base quy mô lớn.</p>
             </div>
 
             <div className="row g-4 mb-4">
-                {posts.map((post) => (
-                    <div key={post.slug} className="col-lg-6">
-                        <div className="blog-card h-100 d-flex flex-column">
+                {posts.map((post, index) => (
+                    <div key={post.slug} className="col-lg-6" style={{ '--public-step': index + 1 }}>
+                        <div className="blog-card public-panel public-enter h-100 d-flex flex-column">
                             <div className="d-flex align-items-center justify-content-between mb-3">
                                 <span className="badge text-bg-primary">{post.category}</span>
                                 <span className="text-muted small">{post.readTime}</span>
                             </div>
-                            <h2 className="h3 fw-bold mb-3"><a href={`/blog/${post.slug}`} className="link-light link-underline-opacity-0 link-underline-opacity-100-hover">{post.title}</a></h2>
+                            <h2 className="h3 fw-bold mb-3"><a href={`/blog/${post.slug}`} className="link-body-emphasis link-underline-opacity-0 link-underline-opacity-100-hover">{post.title}</a></h2>
                             <p className="text-muted flex-grow-1">{post.excerpt}</p>
                             <div className="mt-3 text-muted small">{post.date}</div>
                             <div className="mt-3">
@@ -184,19 +163,19 @@ const BlogSystem = ({ slug }) => {
 
             <div className="row g-4">
                 <div className="col-lg-4">
-                    <div className="blog-side-card blog-anim-block">
+                    <div className="blog-side-card public-panel">
                         <h5>Series đề xuất</h5>
                         <p className="text-muted mb-0">Từ khảo sát hiện trạng, dựng hạ tầng Caster đến giám sát production cho mạng Base nhiều khu vực.</p>
                     </div>
                 </div>
                 <div className="col-lg-4">
-                    <div className="blog-side-card blog-anim-block">
+                    <div className="blog-side-card public-panel">
                         <h5>Case thực tế</h5>
                         <p className="text-muted mb-0">Tối ưu luồng truyền cho dự án có rover di chuyển liên tục, đảm bảo FIX ổn định trong môi trường nhiễu cao.</p>
                     </div>
                 </div>
                 <div className="col-lg-4">
-                    <div className="blog-side-card blog-anim-block">
+                    <div className="blog-side-card public-panel">
                         <h5>Ops Notes</h5>
                         <p className="text-muted mb-0">Mẫu dashboard SNR, latency và reconnect để đội vận hành theo dõi health theo ca và xử lý chủ động.</p>
                     </div>

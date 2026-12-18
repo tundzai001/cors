@@ -457,7 +457,10 @@ function updateViewLayout(viewName, previousView) {
     if (viewName !== 'dashboard') {
         document.body.classList.remove('mobile-detail-open');
     }
-    const publicShell = viewName === 'homepage' || viewName === 'login';
+    const hasPublicNavigation = ['homepage', 'network', 'blog', 'api-docs', 'station-detail'].includes(viewName);
+    const publicShell = hasPublicNavigation || viewName === 'login';
+    document.getElementById('public-navigation')?.classList.toggle('d-none', !hasPublicNavigation);
+    document.body.classList.toggle('public-page-active', hasPublicNavigation);
     document.body.classList.toggle('landing-view-active', publicShell);
     document.body.classList.toggle('dashboard-fixed-layout', ['dashboard', 'map'].includes(viewName));
 
@@ -469,6 +472,7 @@ function updateViewLayout(viewName, previousView) {
         map: 'view-map',
         'station-detail': 'view-station-detail',
         homepage: 'view-homepage',
+        network: 'view-network',
         login: 'view-login',
         blog: 'view-blog',
         'api-docs': 'view-api-docs',
@@ -505,6 +509,8 @@ function mountPublicPageRoot(route, props) {
     }).catch(error => console.error('Could not render the public page:', error));
 }
 
+let publicNetworkPending = true;
+
 function syncPublicPageRoots(viewName) {
     const currentPath = window.location.pathname;
     const blogPath = currentPath.startsWith('/blog') ? currentPath.split('/').pop() : 'blog';
@@ -515,6 +521,11 @@ function syncPublicPageRoots(viewName) {
             view: 'homepage', rootName: 'homepageRoot', component: 'HomePageEnterprise',
             props: { devices: globalState.devices, networkSummary: globalState.publicNetworkSummary },
             errorMessage: 'Homepage component is not loaded',
+        },
+        {
+            view: 'network', rootName: 'baseNetworkRoot', component: 'BaseNetwork',
+            props: { devices: globalState.devices, networkSummary: globalState.publicNetworkSummary, pending: publicNetworkPending },
+            errorMessage: 'Network page is not loaded',
         },
         {
             view: 'login', rootName: 'baseLoginRoot', component: 'BaseLogin',
@@ -1679,6 +1690,7 @@ function redirectUnauthenticatedUser() {
 function createPublicPageRoots() {
     const roots = [
         ['homepage-root', 'homepageRoot'],
+        ['base-network-root', 'baseNetworkRoot'],
         ['base-login-root', 'baseLoginRoot'],
         ['enterprise-detail-root', 'enterpriseDetailRoot'],
         ['blog-root', 'blogRoot'],
@@ -1695,6 +1707,7 @@ function createAuthenticatedPageRoots() {
     detailsPanelRoot = ReactDOM.createRoot(document.getElementById('details-panel-root'));
     const roots = [
         ['homepage-root', value => { window.homepageRoot = value; }],
+        ['base-network-root', value => { window.baseNetworkRoot = value; }],
         ['base-login-root', value => { window.baseLoginRoot = value; }],
         ['enterprise-detail-root', value => { window.enterpriseDetailRoot = value; }],
         ['blog-root', value => { window.blogRoot = value; }],
@@ -1726,6 +1739,8 @@ function loadModalComponents(modalRoot) {
 
 function renderLandingAfterRefresh() {
     loadInitialDevices().then(() => {
+        publicNetworkPending = false;
+        if (globalState.currentView === 'network') syncPublicPageRoots('network');
         if (globalState.currentView === 'homepage' && window.homepageRoot && window.HomePageEnterprise) {
             renderReactComponent(window.homepageRoot, window.HomePageEnterprise, {
                 devices: globalState.devices,
@@ -1742,7 +1757,7 @@ async function initializePublicRoute(currentPath) {
         switchView('login');
         return;
     } else if (currentPath === '/' || currentPath === '/network-status' || currentPath === '/coverage') {
-        switchView('homepage');
+        switchView(currentPath === '/' ? 'homepage' : 'network');
         dismissAppPreloader();
         renderLandingAfterRefresh();
     } else if (currentPath.startsWith('/blog')) {
@@ -1774,8 +1789,9 @@ function initializeAuthenticatedRoute(currentPath) {
             const canonicalPath = buildPublicStationPath(device);
             if (window.location.pathname !== canonicalPath) window.history.replaceState({}, '', canonicalPath);
         }
-    } else if (currentPath === '/network-status') {
-        switchView('homepage');
+    } else if (currentPath === '/network-status' || currentPath === '/coverage') {
+        publicNetworkPending = false;
+        switchView('network');
     } else if (currentPath.startsWith('/blog')) {
         switchView('blog');
         dismissAppPreloader();

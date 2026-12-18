@@ -145,22 +145,28 @@ const BaseLogin = () => {
                     </header>
                     <form onSubmit={handleSubmit} method="post" action="/api/auth/login">
                         <div className="base-login-field base-login-reveal" style={{ '--step': 1 }}>
-                            <label htmlFor="base-username">Tên đăng nhập</label>
-                            <div className="base-login-control">
+                            <div className="base-login-control base-floating-control">
                                 <i className="base-login-field-icon bi bi-person" aria-hidden="true" />
-                                <input id="base-username" className="login-input" name="username" value={username} autoComplete="username"
+                                <input id="base-username" className="login-input" placeholder=" " name="username" value={username} autoComplete="username"
                                     autoCapitalize="none" spellCheck={false} required
                                     onChange={event => setUsername(event.target.value)} />
+                                <label className="base-floating-label" htmlFor="base-username">Tên đăng nhập</label>
+                                <fieldset className="base-floating-border" aria-hidden="true">
+                                    <legend>Tên đăng nhập</legend>
+                                </fieldset>
                             </div>
                         </div>
                         <div className="base-login-field base-login-reveal" style={{ '--step': 2 }}>
-                            <label htmlFor="base-password">Mật khẩu</label>
-                            <div className="base-login-control base-login-password">
+                            <div className="base-login-control base-floating-control base-login-password">
                                 <i className="base-login-field-icon bi bi-lock" aria-hidden="true" />
-                                <input id="base-password" className="login-input" name="password"
+                                <input id="base-password" className="login-input" placeholder=" " name="password"
                                     type={showPassword ? 'text' : 'password'} value={password}
                                     autoComplete="current-password" autoCapitalize="none" spellCheck={false} required
                                     onChange={event => setPassword(event.target.value)} />
+                                <label className="base-floating-label" htmlFor="base-password">Mật khẩu</label>
+                                <fieldset className="base-floating-border" aria-hidden="true">
+                                    <legend>Mật khẩu</legend>
+                                </fieldset>
                                 <button type="button" className="base-password-toggle" aria-controls="base-password"
                                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                                     onClick={() => setShowPassword(value => !value)}>
@@ -405,29 +411,6 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
 
     return (
         <div className="base-landing base-home" ref={page} onFocusCapture={finishBaseEntrance}>
-            <nav className="landing-navbar" aria-label="Điều hướng chính">
-                <div className="base-shell base-nav">
-                    <a href="/" className="landing-nav-brand base-enter">
-                        <img src="/assets/img/aitogy.png" alt="Aitogy" width="74" height="32" />
-                        <span>Base</span>
-                    </a>
-                    <div className="landing-nav-links">
-                        <a href="#base-applications" className="base-enter" style={{ '--step': 1 }} data-i18n-en="Applications">Ứng dụng</a>
-                        <a href="#base-network" className="base-enter" style={{ '--step': 2 }}>Mạng lưới</a>
-                        <a href="/blog" className="base-enter" style={{ '--step': 3 }}>Bài viết</a>
-                        <a href="/api/docs" className="base-enter" style={{ '--step': 4 }} aria-label="Tài liệu API">API</a>
-                        <a href="/coordinates" className="base-enter" style={{ '--step': 5 }}>Công cụ</a>
-                    </div>
-                    <div className="landing-nav-actions base-enter" style={{ '--step': 2 }}>
-                        <BaseThemeToggle />
-                        <a href={systemHref} className="base-button base-button-outline btn-login-nav" onClick={openSystem}>
-                            {isLoggedIn ? 'Bảng điều khiển' : 'Đăng nhập'}
-                            <i className="bi bi-arrow-up-right" aria-hidden="true" />
-                        </a>
-                    </div>
-                </div>
-            </nav>
-
             <section className="base-hero" aria-labelledby="base-hero-title">
                 <img className="base-hero-backdrop" src="/assets/img/base-landing-satellite.webp"
                     alt="" width="1920" height="654" decoding="async" fetchPriority="high" />
@@ -711,20 +694,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             </span>
                             <i className="bi bi-chevron-down" aria-hidden="true" />
                         </summary>
-                        <ul className="base-stations" aria-label="Danh sách trạm Base cố định">
-                            {fixedStations.map(device => {
-                                const name = device.name || device.serial;
-                                const active = activeStatuses.has(device.status);
-                                return <li key={device.serial || name}>
-                                    <a href={`/station/${encodeURIComponent(toStationSlug(name) || device.serial)}`}>
-                                        <span className="base-station-name" data-no-translate>{name}</span>
-                                        <small className={active ? 'base-station-active' : undefined}>
-                                            {active ? 'Đang hoạt động' : 'Ngoại tuyến'}
-                                        </small>
-                                    </a>
-                                </li>;
-                            })}
-                        </ul>
+                        <BaseStationList stations={fixedStations} />
                     </details>
                 </div>}
 
@@ -747,6 +717,60 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     );
 };
 
+function BaseStationList({ stations }) {
+    return (
+        <ul className="base-stations" aria-label="Danh sách trạm Base cố định">
+            {stations.map(device => {
+                const name = device.name || device.serial;
+                const active = activeStatuses.has(device.status);
+                return <li key={device.serial || name}>
+                    <a href={`/station/${encodeURIComponent(toStationSlug(name) || device.serial)}`}>
+                        <span className="base-station-name" data-no-translate>{name}</span>
+                        <small className={active ? 'base-station-active' : undefined}>
+                            {active ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                        </small>
+                    </a>
+                </li>;
+            })}
+        </ul>
+    );
+}
+
+function BaseNetwork({ devices, networkSummary, pending }) {
+    const [query, setQuery] = React.useState('');
+    const fixedStations = devices.filter(device => !(device.is_mobile ?? /^(?:esp_|monitor_7)/i.test(String(device.serial || '').trim())));
+    const search = query.trim().toLocaleLowerCase();
+    const visible = fixedStations.filter(device => [device.name, device.serial].some(value => String(value ?? '').toLocaleLowerCase().includes(search)));
+
+    return (
+        <div className="base-resource base-network-page">
+            <header className="base-resource-heading public-enter">
+                <div>
+                    <h1>Mạng lưới trạm Base</h1>
+                    <p>Tra cứu vị trí và trạng thái trạm tham chiếu trước khi kết nối rover.</p>
+                </div>
+                <button type="button" className="public-action" onClick={event => window.openPublicMap?.(event.currentTarget)}>
+                    <i className="bi bi-map" aria-hidden="true" /> Mở bản đồ
+                </button>
+            </header>
+            <dl className="public-network-stats public-enter" style={{ '--public-step': 1 }}>
+                <div><dt>Tổng số trạm</dt><dd>{networkSummary?.total_stations ?? (pending ? '—' : devices.length)}</dd></div>
+                <div><dt>Đang hoạt động</dt><dd>{networkSummary?.active_stations ?? (pending ? '—' : devices.filter(device => activeStatuses.has(device.status)).length)}</dd></div>
+                <div><dt>Trạm cố định có tọa độ</dt><dd>{pending ? '—' : fixedStations.length}</dd></div>
+            </dl>
+            <section className="public-panel public-enter" style={{ '--public-step': 2 }} aria-labelledby="network-directory-title">
+                <div className="public-directory-head">
+                    <h2 id="network-directory-title">Danh mục trạm Base</h2>
+                    <input type="search" aria-label="Tìm trạm" placeholder="Tìm theo tên hoặc serial" value={query} onChange={event => setQuery(event.target.value)} />
+                </div>
+                {visible.length > 0 ? <BaseStationList stations={visible} /> :
+                    <p className="public-muted mb-0" role="status">{pending ? 'Đang tải danh sách trạm…' : 'Không tìm thấy trạm.'}</p>}
+            </section>
+        </div>
+    );
+}
+
+window.BaseNetwork = BaseNetwork;
 window.HomePageEnterprise = HomePageEnterprise;
 
 window.BaseLogin = BaseLogin;

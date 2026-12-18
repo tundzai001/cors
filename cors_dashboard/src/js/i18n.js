@@ -1719,7 +1719,7 @@
     }
 
     function findLanguageHost() {
-        const landingNavbar = document.querySelector('.landing-navbar');
+        const landingNavbar = Array.from(document.querySelectorAll('.landing-navbar')).find(isVisible);
         const landingActions = landingNavbar?.querySelector('.landing-nav-actions');
         if (isVisible(landingNavbar) && isVisible(landingActions)) {
             return { container: landingActions, before: landingActions.querySelector('.btn-login-nav, .base-login-home') };
