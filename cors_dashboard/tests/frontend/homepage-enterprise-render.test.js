@@ -11,7 +11,7 @@ const { code } = transformSync(fs.readFileSync(sourcePath, 'utf8'), {
     sourcefile: sourcePath,
 });
 
-function loadHomepage({ reducedMotion = false, token = null } = {}) {
+function loadHomepage({ reducedMotion = false, token = null, search = '', browser = {}, globals = {} } = {}) {
     const effects = [];
     const calls = [];
     const observers = [];
@@ -20,7 +20,7 @@ function loadHomepage({ reducedMotion = false, token = null } = {}) {
         createElement(type, props, ...children) {
             return { type, props: props || {}, children: children.flat(Infinity) };
         },
-        useState(initial) { return [initial, () => {}]; },
+        useState(initial) { return [initial === '' && search ? search : initial, () => {}]; },
         useRef(current) { return { current }; },
         useEffect(effect) { effects.push(effect); },
     };
@@ -40,13 +40,15 @@ function loadHomepage({ reducedMotion = false, token = null } = {}) {
         matchMedia: () => ({ matches: reducedMotion }),
         openPublicMap: () => calls.push('map'),
         switchView: view => calls.push(view),
+        ...browser,
     };
     vm.runInNewContext(code, {
         React, window, IntersectionObserver: Observer,
+        ...globals,
         localStorage: { getItem: () => token },
         sessionStorage: { getItem: () => null },
     }, { filename: sourcePath });
-    return { render: (props = {}) => window.HomePageEnterprise(props), renderLogin: () => window.BaseLogin(), effects, calls, observers };
+    return { render: (props = {}) => window.HomePageEnterprise(props), renderLogin: () => window.BaseLogin(), renderNetwork: props => window.BaseNetwork(props), effects, calls, observers };
 }
 
 function findAll(node, predicate) {
@@ -230,4 +232,116 @@ test('sections replay from both edges and skip observation in reduced motion', (
     calm.render();
     assert.equal(calm.effects[0](), undefined);
     assert.equal(calm.observers.length, 0);
+});
+
+test('network directory searches fixed stations by name or serial and keeps map access', () => {
+    const devices = [
+        { serial: 'PI-1', name: 'Hà Nội', status: 'online' },
+        { serial: 'PI-2', name: 'Đà Nẵng', status: 'offline' },
+        { serial: 'ESP_BASE', name: 'Hà Nội mobile', status: 'online' },
+    ];
+    const app = loadHomepage({ search: ' hà nội ' });
+    const tree = app.renderNetwork({ devices });
+    const [list] = findAll(tree, node => node.type.name === 'BaseStationList');
+    const links = findAll(list.type(list.props), node => node.type === 'a');
+    assert.deepEqual(links.map(link => link.props.href), ['/station/ha.noi']);
+    assert.deepEqual(findAll(tree, node => node.type === 'dd').map(node => node.children[0]), [3, 2, 2]);
+    const [map] = findAll(tree, node => node.type === 'button');
+    map.props.onClick({ currentTarget: {} });
+    assert.deepEqual(app.calls, ['map']);
+    const serialTree = loadHomepage({ search: 'PI-2' }).renderNetwork({
+        devices, networkSummary: { total_stations: 9, active_stations: 5 },
+    });
+    const [serialList] = findAll(serialTree, node => node.type.name === 'BaseStationList');
+    assert.deepEqual(Array.from(serialList.props.stations, station => station.serial), ['PI-2']);
+    assert.deepEqual(findAll(serialTree, node => node.type === 'dd').map(node => node.children[0]), [9, 5, 2]);
+});
+
+test('network directory distinguishes loading from an empty search', () => {
+    const app = loadHomepage();
+    const loading = app.renderNetwork({ devices: [], pending: true });
+    const empty = app.renderNetwork({ devices: [], pending: false });
+    assert.deepEqual(findAll(loading, node => node.type === 'dd').map(node => node.children[0]), ['—', '—', '—']);
+    assert.equal(findAll(loading, node => node.props.role === 'status')[0].children[0], 'Đang tải danh sách trạm…');
+    assert.equal(findAll(empty, node => node.props.role === 'status')[0].children[0], 'Không tìm thấy trạm.');
+});
+
+test('landing animation follows visible chapters and cleans up when motion is disabled', () => {
+    const classes = () => {
+        const names = new Set();
+        return {
+            add: name => names.add(name),
+            remove: name => names.delete(name),
+            has: name => names.has(name),
+            toggle: (name, active) => active ? names.add(name) : names.delete(name),
+        };
+    };
+    const listeners = new Map();
+    const motionEvents = new Map();
+    const motion = {
+        matches: true,
+        addEventListener: (name, fn) => motionEvents.set(name, fn),
+        removeEventListener: name => motionEvents.delete(name),
+    };
+    let frame = null;
+    let storyTop = 0;
+    const app = loadHomepage({
+        browser: {
+            innerHeight: 800,
+            matchMedia: () => motion,
+            requestAnimationFrame: handler => { frame = handler; return 1; },
+            cancelAnimationFrame: () => { frame = null; },
+            addEventListener: (name, fn) => listeners.set(name, fn),
+            removeEventListener: name => listeners.delete(name),
+        },
+        globals: { ResizeObserver: class { observe() {} disconnect() {} } },
+    });
+    const scenes = [0, 1].map(index => {
+        const styles = new Map();
+        const events = new Map();
+        const photo = {
+            complete: true,
+            naturalWidth: 800,
+            addEventListener: (name, fn) => events.set(name, fn),
+            removeEventListener: name => events.delete(name),
+        };
+        const scene = {
+            dataset: { baseShot: String(index) },
+            classList: classes(),
+            style: { getPropertyValue: key => styles.get(key), setProperty: (key, value) => styles.set(key, value) },
+            querySelector: () => photo,
+            photo, events,
+        };
+        photo.parentElement = scene;
+        return scene;
+    });
+    const [journey] = findAll(app.render(), node => node.props.id === 'base-journey');
+    journey.props.ref.current = {
+        querySelector: () => ({ children: scenes, getBoundingClientRect: () => ({ top: 0, bottom: 800, height: 800 }) }),
+        querySelectorAll: () => [0, 100].map(top => ({ getBoundingClientRect: () => ({ top }) })),
+        classList: classes(),
+        getBoundingClientRect: () => ({ top: storyTop, bottom: storyTop + 1600 }),
+    };
+    const unmount = app.effects[1]();
+    assert.ok(scenes.every(scene => scene.classList.has('base-photo-ready')));
+    frame();
+    assert.equal(scenes[0].style.getPropertyValue('--scene-opacity'), '0.000');
+    assert.ok(scenes[1].classList.has('base-photo-signaling'));
+
+    storyTop = 900;
+    listeners.get('scroll')();
+    frame();
+    assert.ok(!scenes[1].classList.has('base-photo-signaling'));
+
+    motion.matches = false;
+    motionEvents.get('change')();
+    assert.equal(frame, null);
+    const [visibility] = app.observers;
+    visibility.callback([{ target: scenes[0], intersectionRatio: .5 }]);
+    assert.ok(scenes[0].classList.has('base-photo-signaling'));
+    unmount();
+    assert.equal(listeners.size, 0);
+    assert.equal(motionEvents.size, 0);
+    assert.equal(visibility.observed.size, 0);
+    assert.ok(scenes.every(scene => scene.events.size === 0));
 });

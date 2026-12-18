@@ -13,7 +13,8 @@ const context = {
     URLSearchParams, console,
 };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(path.join(root, 'cors_dashboard/src/js/nav-manager.js'), 'utf8'), context);
+const navPath = path.join(root, 'cors_dashboard/src/js/nav-manager.js');
+vm.runInContext(fs.readFileSync(navPath, 'utf8'), context, { filename: navPath });
 const nav = context.window.NavigationManager;
 nav.addGroup = (_, name) => records.push({ group: name });
 nav.addNavItem = (_, item) => records.push(item);
