@@ -1130,9 +1130,9 @@ body.dashboard-fixed-layout > main.container-fluid {
 .cors-dashboard .stats-strip,
 .cors-dashboard .map-section,
 .cors-dashboard .sky-panel {
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 8px;
-    background: #101a2b;
+    border: 1px solid var(--app-line);
+    border-radius: 10px;
+    background: var(--app-surface);
     box-shadow: none;
 }
 
@@ -1141,8 +1141,19 @@ body.dashboard-fixed-layout > main.container-fluid {
 }
 
 .cors-dashboard .stat-item {
-    border-color: rgba(148, 163, 184, 0.14);
-    background: #0b1220;
+    border: 1px solid var(--app-line);
+    border-radius: 8px;
+    background: var(--app-subtle);
+    color: var(--app-ink);
+}
+
+.cors-dashboard .stat-item .stat-label {
+    color: var(--app-muted);
+}
+
+.cors-dashboard .stat-item .stat-value {
+    color: var(--app-ink);
+    font-variant-numeric: tabular-nums;
 }
 
 .cors-dashboard .stat-item:hover {
