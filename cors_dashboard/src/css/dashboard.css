@@ -2228,6 +2228,11 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     color: var(--app-ink) !important;
     border-color: var(--app-line) !important;
 }
+.cors-dashboard .dashboard-tab-content .rf-band {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
 .cors-dashboard .dashboard-tab-content :is(.card-header, .accordion-button:not(.collapsed)) {
     background: var(--app-subtle) !important;
     color: var(--app-ink) !important;

@@ -1451,6 +1451,16 @@ function createI18n(window, document) {
         ['GNSS/RTCM hiện không có dữ liệu trực tiếp. Độ chính xác chỉ được xác nhận lại khi trạm kết nối trở lại.', 'GNSS/RTCM live data is unavailable. Accuracy will be confirmed again when the station reconnects.'],
         ['Kích hoạt & GNSS', 'Activation & GNSS'],
         ['Quản lý Rover', 'Rover management'],
+        ['Mức triệt nhiễu CW (0–255)', 'CW suppression (0–255)'],
+        ['Mức phổ thô (0–255)', 'Raw spectrum level (0–255)'],
+        ['Giữ mẫu hiện tại để so sánh thay đổi phổ.', 'Keep current sample to compare spectrum changes.'],
+        ['Chip báo trùng ID khối RF; giữ đủ các khối theo thứ tự, chưa gán tên băng.', 'Chip reported duplicate RF block IDs; keeping all blocks in order without band labels.'],
+        ['Nếu đo vẫn lệch, tiếp tục kiểm tra tọa độ, hệ quy chiếu và chiều cao anten; kết quả RF không chứng minh tọa độ Base đúng.', 'If measurements still drift, check coordinates, datum, and antenna height; RF readings do not prove Base coordinates are correct.'],
+        ['Trạng thái RF:', 'RF status:'],
+        ['Nét liền: hiện tại', 'Solid: current'],
+        ['Nét đứt: mốc so sánh', 'Dashed: reference'],
+        ['Chưa xác định', 'Unknown'],
+        ['Anten', 'Antenna'],
         ['Chuyển tọa độ', 'Coordinate Converter'],
         ['Sửa khoá host / server', 'Edit host / server lock'],
         ['Khoá host / server', 'Lock host / server'],
@@ -1629,10 +1639,16 @@ function createI18n(window, document) {
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+mountpoint đã tải\.\s*Chọn đúng MP rồi mới áp dụng Auto Base\.(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} mountpoint${Number(count) === 1 ? '' : 's'} loaded. Select the correct mountpoint before applying Auto Base.`);
             result = result.replace(/(^|[^\p{L}\p{N}])Cập nhật\s+(\d{1,2}:\d{2}(?::\d{2})?)(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, time) => `${prefix}Updated at ${time}`);
             result = result.replace(/(^|[^\p{L}\p{N}])Ngày\s+(\d{4}-\d{2}-\d{2})\s+·\s+đang tải danh sách receiver…(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, date) => `${prefix}Date ${date} · Loading the receiver list…`);
+            result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+giây\s+trước(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} ${Number(count) === 1 ? 'second' : 'seconds'} ago`);
+            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF của\s+(.+?)\s+đều báo không có nhiễu đáng kể ở lần đọc này\./giu, (_match, prefix, bands) => `${prefix}MON-RF on ${bands} reported no significant interference in this reading.`);
+            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF báo nhiễu ở\s+(.+?)\./giu, (_match, prefix, bands) => `${prefix}MON-RF reported interference on ${bands}.`);
             result = result.replace(/^(\s*)Chặn\s+(\S(?:.*?\S)?)\s+\((\d+)\s+trạm hiện tại\)(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, username, count) => `${prefix}Block ${username} (${count} current station${Number(count) === 1 ? '' : 's'})`);
         } else {
             // Vietnamese revoke text must not match the English weekday Thu.
             result = result.replace(/Thu hồi/giu, value => protect(value));
+            result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+seconds?\s+ago(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} giây trước`);
+            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF on\s+(.+?)\s+reported no significant interference in this reading\./giu, (_match, prefix, bands) => `${prefix}MON-RF của ${bands} đều báo không có nhiễu đáng kể ở lần đọc này.`);
+            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF reported interference on\s+(.+?)\./giu, (_match, prefix, bands) => `${prefix}MON-RF báo nhiễu ở ${bands}.`);
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+position\s+points?(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} điểm vị trí`);
             result = result.replace(/^From$/iu, 'Từ ngày').replace(/^To$/iu, 'Đến ngày');
             result = result.replace(/^Device '(.+)' removed from list by (.+)$/iu, (_match, deviceName, actor) => {
