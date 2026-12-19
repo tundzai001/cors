@@ -462,7 +462,7 @@ function updateViewLayout(viewName, previousView) {
     document.getElementById('public-navigation')?.classList.toggle('d-none', !hasPublicNavigation);
     document.body.classList.toggle('public-page-active', hasPublicNavigation);
     document.body.classList.toggle('landing-view-active', publicShell);
-    document.body.classList.toggle('dashboard-fixed-layout', ['dashboard', 'map'].includes(viewName));
+    document.body.classList.toggle('dashboard-fixed-layout', ['dashboard', 'map', 'subpage'].includes(viewName));
 
     document.getElementById('nav-dashboard')?.classList.toggle('active', viewName === 'dashboard');
     document.getElementById('nav-map')?.classList.toggle('active', viewName === 'map');
@@ -470,6 +470,7 @@ function updateViewLayout(viewName, previousView) {
     const viewIds = {
         dashboard: 'view-dashboard',
         map: 'view-map',
+        subpage: 'view-subpage',
         'station-detail': 'view-station-detail',
         homepage: 'view-homepage',
         network: 'view-network',

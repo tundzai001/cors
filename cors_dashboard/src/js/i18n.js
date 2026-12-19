@@ -1889,6 +1889,11 @@ function createI18n(window, document) {
             childList: true,
             subtree: true
         });
+        window.addEventListener?.('storage', event => {
+            if (event.key === STORAGE_KEY && (event.newValue === 'en' || event.newValue === 'vi')) {
+                setLanguage(event.newValue, false);
+            }
+        });
     }
 
     return {

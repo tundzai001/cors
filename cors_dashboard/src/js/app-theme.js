@@ -1,5 +1,6 @@
 (() => {
     const root = document.documentElement;
+    if (window.self !== window.top) root.classList.add('is-embedded-page');
     const storageKey = 'aitogy_theme';
     const systemDark = matchMedia('(prefers-color-scheme: dark)');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,6 +22,11 @@
     applyTheme();
     systemDark.addEventListener('change', () => {
         if (!preference) applyTheme();
+    });
+    window.addEventListener?.('storage', event => {
+        if (event.key !== storageKey) return;
+        preference = event.newValue === 'light' || event.newValue === 'dark' ? event.newValue : undefined;
+        applyTheme();
     });
 
     document.addEventListener('click', event => {

@@ -22,6 +22,14 @@ const NavigationManager = {
             this.renderNavigation();
             this.setupTopbar();
             this.setupLogoutButton();
+            if (typeof window.switchView === 'function' && document.getElementById('view-subpage')) {
+                window.addEventListener('popstate', () => {
+                    this.detectCurrentPage();
+                    const activeLink = document.getElementById(`nav-${this.currentPage}`);
+                    const href = activeLink?.getAttribute('href') || (window.location.pathname + window.location.search);
+                    this.navigateInShell(this.currentPage, href, false);
+                });
+            }
         } catch (error) {
             if (error.message === 'Unauthorized') return;
             console.error('[Nav] init failed:', error);
@@ -167,19 +175,36 @@ const NavigationManager = {
         a.href = href;
         a.setAttribute('aria-current', active ? 'page' : 'false');
         a.innerHTML = `<i class="bi ${icon}"></i><span>${text}</span>`;
-        if (id === 'dashboard' || id === 'map') {
+        if (this.currentUser && typeof window.switchView === 'function' && document.getElementById('view-subpage')) {
             a.addEventListener('click', (event) => {
-                if (window.location.pathname === '/' && typeof window.switchView === 'function') {
-                    event.preventDefault();
-                    window.switchView(id === 'map' ? 'map' : 'dashboard');
-                    window.history.pushState({}, '', href);
-                    this.currentPage = id;
-                    this.renderNavigation();
-                }
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                this.navigateInShell(id, href);
             });
         }
         li.appendChild(a);
         container.appendChild(li);
+    },
+
+    setActiveNavItem(id) {
+        this.currentPage = id;
+        for (const link of document.querySelectorAll('#main-nav .nav-link, #dashboard-mobile-nav-items .nav-link')) {
+            const isActive = link.id === `nav-${id}` || link.getAttribute('href') === document.getElementById(`nav-${id}`)?.getAttribute('href');
+            link.classList.toggle('active', isActive);
+            link.setAttribute('aria-current', isActive ? 'page' : 'false');
+        }
+    },
+
+    navigateInShell(id, href, pushHistory = true) {
+        if (id === 'dashboard' || id === 'map') {
+            window.switchView(id === 'map' ? 'map' : 'dashboard');
+        } else {
+            const frame = document.getElementById('ops-subpage-frame');
+            if (frame && frame.getAttribute('src') !== href) frame.src = href;
+            window.switchView('subpage');
+        }
+        if (pushHistory) window.history.pushState({ spaPageId: id, href }, '', href);
+        this.setActiveNavItem(id);
     },
 
     setupTopbar() {
