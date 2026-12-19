@@ -1,7 +1,5 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 // Exercise the shipped form so unit changes cannot silently scale saved positions.
 const slots = [], effects = [], sent = [];
@@ -30,8 +28,10 @@ const React = {
         }
     },
 };
-const context = vm.createContext({ React, console, window: { showError(message) { throw Error(message); } } });
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/frontend/js/dist/dashboard-forms.min.js'), 'utf8'), context);
+const context = { React, console, window: { showError(message) { throw new Error(message); } } };
+process.once('exit', installBrowserGlobals(context));
+require('../cors_dashboard/frontend/js/dist/dashboard-shared.min.js');
+require('../cors_dashboard/frontend/js/dist/dashboard-forms.min.js');
 let device;
 function render() {
     do {
@@ -45,6 +45,9 @@ function render() {
 function find(node, predicate) {
     if (!node || typeof node !== 'object') return null;
     if (predicate(node)) return node;
+    if (typeof node.type === 'function') {
+        return find(node.type({ ...node.props, children: node.children }), predicate);
+    }
     for (const child of node.children || []) {
         const match = find(child, predicate);
         if (match) return match;

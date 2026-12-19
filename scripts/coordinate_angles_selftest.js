@@ -1,10 +1,13 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const context = vm.createContext({window: {}});
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/coordinate-angles.js'), 'utf8'), context);
-const {parse, format, parsePair} = context.window.CorsCoordinateAngles;
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
+const window = {};
+const restore = installBrowserGlobals({window});
+try {
+    require('../cors_dashboard/src/js/coordinate-angles.js');
+} finally {
+    restore();
+}
+const {parse, format, parsePair} = window.CorsCoordinateAngles;
 const close = (a, b) => assert(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const pair = parsePair(`22°20'40.1"N 105°53'25.8"E`);
 assert.equal(pair.lat.toFixed(6), '22.344472');

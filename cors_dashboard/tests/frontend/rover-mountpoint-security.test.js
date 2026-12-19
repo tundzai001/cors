@@ -57,7 +57,7 @@ test('caster blocklist escapes all untrusted text and data attributes', async ()
         }] }),
     };
     evaluate(section('escapeHtml', 'normalizeUsername'), context);
-    evaluate(section('renderBlocklistMapping', 'shouldSkipMountpointRefresh', true), context);
+    evaluate(section('renderBlocklistMapping', 'showToast', true), context);
     await context.renderBlocklistMapping();
     assert.ok(container.innerHTML.includes('&lt;img'));
     assert.ok(container.innerHTML.includes('&quot;'));

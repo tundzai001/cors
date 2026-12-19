@@ -1,4 +1,8 @@
-(() => {
+((initialize) => {
+    'use strict';
+    if (typeof module === 'object' && module.exports) module.exports = initialize;
+    else window.CorsUI = initialize(document, () => globalThis.bootstrap);
+})(function createCorsUI(document, getBootstrap) {
     'use strict';
 
     const statusMap = {
@@ -73,7 +77,8 @@
             </div>
         `;
         container.appendChild(toastEl);
-        const toast = new bootstrap.Toast(toastEl, { delay: 5000 });
+        const { Toast } = getBootstrap();
+        const toast = new Toast(toastEl, { delay: 5000 });
         toast.show();
         toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
     }
@@ -121,7 +126,7 @@
         });
     }
 
-    window.CorsUI = {
+    return {
         getStatusMeta,
         formatDistance,
         formatSpeed,
@@ -129,4 +134,4 @@
         showToast,
         confirmAction
     };
-})();
+});

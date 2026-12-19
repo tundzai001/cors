@@ -1,8 +1,8 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
+const startSource = require('../cors_dashboard/src/js/analytics-tracker.js');
+const startBuilt = require('../cors_dashboard/frontend/js/dist/analytics-tracker.min.js');
 const {randomUUID} = require('node:crypto');
-async function check(source) {
+async function check(startAnalytics) {
     const signals = [], events = {}, intervals = [];
     const location = {pathname:'/',search:'?token=private'};
     const values = new Map();
@@ -17,7 +17,7 @@ async function check(source) {
         fetch:async (_url,options)=>{signals.push(JSON.parse(options.body));return {ok:successful};},
         window:{ApiClient:{getClientMeta:async()=>({device_name:'macOS · Brave'})},addEventListener:(name,fn)=>events[name]=fn}
     };
-    vm.runInNewContext(source,context);
+    startAnalytics(context);
     const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
     await flush();
     assert.equal(signals.length,1);
@@ -35,4 +35,9 @@ async function check(source) {
     context.history.pushState({},'','/security.html?private=yes');await flush();
     assert.equal(signals.at(-1).path,'/security');assert.equal(signals.at(-1).visitor_id,signals[0].visitor_id);
 }
-(async()=>{for(const file of ['cors_dashboard/src/js/analytics-tracker.js','cors_dashboard/frontend/js/dist/analytics-tracker.min.js'])await check(fs.readFileSync(file,'utf8'));console.log('PASS: source and built page tracking, heartbeat, hidden tabs, retry UUID, SPA navigation and query stripping');})().catch(error=>{console.error(error);process.exitCode=1;});
+async function run() {
+    await check(startSource);
+    await check(startBuilt);
+    console.log('PASS: source and built page tracking, heartbeat, hidden tabs, retry UUID, SPA navigation and query stripping');
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

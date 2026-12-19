@@ -1,28 +1,27 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
+const sourceClient = require('../cors_dashboard/src/js/api-client.js');
+const builtClient = require('../cors_dashboard/frontend/js/dist/api-client.min.js');
 
-const source = fs.readFileSync('cors_dashboard/src/js/api-client.js', 'utf8');
-const built = fs.readFileSync('cors_dashboard/frontend/js/dist/api-client.min.js', 'utf8');
+function storage() {
+    const values = new Map();
+    return { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+}
 
-async function verify(code) {
-    function storage() {
-        const values = new Map();
-        return { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
-    }
+async function verify(createApiClient) {
     const events = {};
     let interval;
     let requests = [];
     let finishRequest;
     const document = { hidden: false, addEventListener: (name, fn) => { events[name] = fn; } };
     const window = {
+        crypto: globalThis.crypto,
         location: { pathname: '/security', origin: 'https://example.test', replace() {} },
         addEventListener: (name, fn) => { events[name] = fn; },
         dispatchEvent() {},
     };
-    vm.runInNewContext(code, {
+    createApiClient({
         window, document, localStorage: storage(), sessionStorage: storage(),
-        navigator: { userAgent: 'test' }, AbortController, URL, CustomEvent: class {},
+        navigator: { userAgent: 'test', userAgentData: { brands: [{ brand: 'Brave' }] } }, AbortController, URL, CustomEvent,
         setTimeout: () => 1, clearTimeout() {},
         setInterval: (fn, delay) => { assert.equal(delay, 15000); interval = fn; },
         fetch: (url, options) => { requests.push({ url, options }); return new Promise(resolve => { finishRequest = resolve; }); },
@@ -55,7 +54,7 @@ async function verify(code) {
 }
 
 (async () => {
-    await verify(source);
-    await verify(built);
+    await verify(sourceClient);
+    await verify(builtClient);
     console.log('PASS: source and built heartbeat, guest/hidden/blocked gating, no overlaps, immediate resume');
 })().catch(error => { console.error(error); process.exitCode = 1; });

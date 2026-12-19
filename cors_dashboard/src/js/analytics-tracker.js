@@ -1,11 +1,16 @@
-(() => {
+((initialize) => {
     'use strict';
+    if (typeof module === 'object' && module.exports) module.exports = initialize;
+    else initialize(globalThis);
+})(function startAnalytics(browser) {
+    'use strict';
+    const { window, document, navigator, crypto, URLSearchParams, AbortSignal, location, history, fetch, setInterval } = browser;
     let visitor, viewId, currentPath, pending = false, recorded = false;
     try {
-        visitor = localStorage.getItem('cors_analytics_visitor');
+        visitor = browser.localStorage.getItem('cors_analytics_visitor');
         if (!/^[0-9a-f-]{36}$/i.test(visitor || '')) {
             visitor = crypto.randomUUID();
-            localStorage.setItem('cors_analytics_visitor', visitor);
+            browser.localStorage.setItem('cors_analytics_visitor', visitor);
         }
     } catch (error) {
         console.debug('Analytics visitor ID is unavailable:', error?.message);
@@ -55,4 +60,4 @@
     document.addEventListener('visibilitychange', signal);
     setInterval(signal, 30000);
     void signal();
-})();
+});

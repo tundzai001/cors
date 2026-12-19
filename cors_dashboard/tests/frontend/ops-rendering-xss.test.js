@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const createCorsUI = require('../../src/js/ops-ui.js');
 
 function load(relativePath) {
     const filename = path.resolve(__dirname, relativePath);
@@ -54,13 +55,11 @@ test('toast escapes HTML in mountpoint and device messages', () => {
             createElement: () => toastElement,
             body,
         },
-        getToastContainer: () => container,
-        bootstrap: { Toast: class { show() {} } },
     };
-    const file = load('../../src/js/ops-ui.js');
-    evaluate(file, context, 'escapeHtml', 'showToast');
-    evaluate(file, context, 'showToast', 'confirmAction');
-    context.showToast('danger', injected);
+    const ui = createCorsUI(context.document, () => ({ Toast: class {
+        show() { this.visible = true; }
+    } }));
+    ui.showToast('danger', injected);
 
     assert.ok(toastElement.innerHTML.includes('&lt;img'));
     assert.ok(!toastElement.innerHTML.includes('<img'));
@@ -84,15 +83,8 @@ test('confirmation dialog escapes station text and button labels', async () => {
             body: { appendChild() {}, contains: () => true },
         },
     };
-    const file = load('../../src/js/ops-ui.js');
-    evaluate(file, context, 'escapeHtml', 'showToast');
-    const start = file.source.indexOf('function confirmAction(');
-    const end = file.source.indexOf('window.CorsUI =', start);
-    const lineOffset = file.source.slice(0, start).split('\n').length - 1;
-    vm.runInNewContext(`${'\n'.repeat(lineOffset)}${file.source.slice(start, end)}`, context, {
-        filename: file.filename,
-    });
-    const result = context.confirmAction({title: injected, message: injected, confirmText: injected});
+    const ui = createCorsUI(context.document);
+    const result = ui.confirmAction({title: injected, message: injected, confirmText: injected});
     assert.ok(backdrop.innerHTML.includes('&lt;img'));
     assert.ok(!backdrop.innerHTML.includes('<img'));
     clickHandler({target: {closest: selector => selector === '.ops-confirm-cancel'}});

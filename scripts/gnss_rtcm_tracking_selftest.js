@@ -1,14 +1,15 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 let telemetry = { satellites: {} };
 const window = {
   globalState: { selectedDeviceSerial: 'PI_station1' },
   getCurrentNmeaData: () => telemetry,
 };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/gnss-satellite-overlay.js'), 'utf8'), { window, Date, Map, Set, console });
+process.once('exit', installBrowserGlobals({window}));
+require('../cors_dashboard/src/js/gnss-satellite-overlay.js');
 const overlay = window.GnssSatelliteOverlay;
 overlay.selectedStation = { serial: 'PI_station1' };
 
@@ -162,7 +163,7 @@ assert.match(mapSource, /setMinZoom\(2\)/,
   '2D should remain available through the world view before 3D handoff');
 
 const globeSatSource = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/globe-3d-satellites.js'), 'utf8');
-assert.match(globeSatSource, /if \(liveRtcmSat && rtcmKey && !matchedRtcmKeys\.has\(rtcmKey\)\) \{\s*matchedRtcmKeys\.add\(rtcmKey\);\s*trackedSats\.push/,
+assert.match(globeSatSource, /if \(!liveRtcmSat \|\| !rtcmKey \|\| matchedRtcmKeys\.has\(rtcmKey\)\) return;\s*matchedRtcmKeys\.add\(rtcmKey\);\s*trackedSats\.push/,
   '3D station cards must count and draw rays only for exact fresh RTCM matches');
 assert.match(globeSatSource, /formatVietnamTime\(now\).*ICT \(UTC\+7\)/,
   '3D time labels use Vietnam local time');

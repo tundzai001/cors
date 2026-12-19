@@ -1,7 +1,5 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 const values = [], effects = [];
 let cursor = 0, changed = false;
 const React = {
@@ -11,7 +9,7 @@ const React = {
     if (!(index in values)) values[index] = initial;
     return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value; changed = true; }];
   },
-  useRef(initial) { const index = cursor++; return values[index] ||= { current: initial }; },
+  useRef(initial) { const index = cursor++; values[index] ||= { current: initial }; return values[index]; },
   useEffect(fn, deps) {
     const index = cursor++;
     if (!values[index] || deps.some((dep, i) => !Object.is(dep, values[index][i]))) {
@@ -21,9 +19,10 @@ const React = {
   createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
 };
 const window = {};
-const context = vm.createContext({ React, window, console });
-const dist = path.join(__dirname, '../cors_dashboard/frontend/js/dist');
-for (const name of ['dashboard-shared', 'dashboard-forms']) vm.runInContext(fs.readFileSync(path.join(dist, `${name}.min.js`), 'utf8'), context);
+const context = { React, window, console };
+process.once('exit', installBrowserGlobals(context));
+require('../cors_dashboard/frontend/js/dist/dashboard-shared.min.js');
+require('../cors_dashboard/frontend/js/dist/dashboard-forms.min.js');
 let sent;
 let props = { currentUser: { role: 'admin' }, disabled: false,
   device: { serial: 'TEST', status: 'online', timestamp: Date.now() / 1000, is_synced: true,

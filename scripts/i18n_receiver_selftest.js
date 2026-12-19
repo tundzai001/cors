@@ -1,12 +1,6 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const window = {};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/frontend/js/dist/i18n.min.js'), 'utf8'), {
-  window, document: { readyState: 'loading', addEventListener() {} },
-});
-const translate = window.AppI18n.translate;
+const createI18n = require('../cors_dashboard/frontend/js/dist/i18n.min.js');
+const { api: { translate }, positionLanguageButton } = createI18n({}, {});
 const assessment = 'Tín hiệu thu được từ ăng-ten rất tốt và ổn định (SNR trung bình 45.3 dB-Hz).';
 assert.equal(translate(assessment, 'vi'), assessment);
 assert.equal(translate('Máy thu và ăng-ten', 'vi'), 'Máy thu và ăng-ten');
@@ -36,8 +30,6 @@ assert.equal(translate('RTK positioning', 'vi'), 'Định vị RTK');
 console.log('PASS: Vietnamese reception text, receiver labels, revoke, Thursday and language round-trip');
 
 // Repeated placement must not mutate class: the header observer watches it.
-const source = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/i18n.js'), 'utf8');
-const placement = source.slice(source.indexOf('    function placeLanguageButton()'), source.indexOf('    function scheduleLanguageButtonPlacement()'));
 const classes = new Set();
 let mutations = 0;
 const container = {};
@@ -49,15 +41,13 @@ const button = {
     remove(name) { mutations++; classes.delete(name); },
   },
 };
-const context = { languageButton: button, findLanguageHost: () => ({ container }), document: { body: container } };
-vm.createContext(context);
-vm.runInContext(placement, context);
-for (let i = 0; i < 120; i++) context.placeLanguageButton();
+let host = { container };
+for (let i = 0; i < 120; i++) positionLanguageButton(button, host, container);
 assert.equal(mutations, 0, 'placed header button must settle without observer feedback');
-context.findLanguageHost = () => null;
-for (let i = 0; i < 120; i++) context.placeLanguageButton();
+host = null;
+for (let i = 0; i < 120; i++) positionLanguageButton(button, host, container);
 assert.equal(mutations, 1, 'floating button changes class once');
-context.findLanguageHost = () => ({ container });
-for (let i = 0; i < 120; i++) context.placeLanguageButton();
+host = { container };
+for (let i = 0; i < 120; i++) positionLanguageButton(button, host, container);
 assert.equal(mutations, 2, 'returning to header changes class once');
 console.log('PASS: language button placement settles without a mutation/render loop');

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const {installBrowserGlobals} = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 const root = path.join(__dirname, '../cors_dashboard/frontend');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const dependencies = ['api-routes', 'api-client', 'device-api'];
@@ -16,25 +16,26 @@ function dependencyScripts(page) {
     }
     return positions.map(index => scripts[index]);
 }
-const scripts = dependencyScripts(html);
+dependencyScripts(html);
 assert.throws(() => dependencyScripts(html.replace(/<script[^>]*src="[^"]*\/device-api\.min\.js[^"]*"[^>]*><\/script>/, '')));
 const calls = [];
-const context = vm.createContext({
-    URL, AbortController, setTimeout, clearTimeout, setInterval: () => 0,
+const context = {
+    URL, AbortController, crypto: globalThis.crypto,
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0,
     document: { hidden: true, addEventListener() {} }, addEventListener() {},
     location: { origin: 'https://dashboard.test', pathname: '/dashboard' },
-    localStorage: { getItem: key => key === 'access_token' ? 'test-token' : null },
+    localStorage: { getItem: key => key === 'access_token' ? 'test-token' : null, setItem() {} },
     sessionStorage: { getItem: () => null },
     fetch: async (url, options) => {
         calls.push({ url, options });
         return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
-});
-context.window = context;
-for (const src of scripts) {
-    const file = path.join(root, src.replace('/assets/', '').split('?')[0]);
-    vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-}
+};
+const restore = installBrowserGlobals({...context, window: context});
+require('../cors_dashboard/frontend/js/dist/api-routes.min.js');
+const initializeApiClient = require('../cors_dashboard/frontend/js/dist/api-client.min.js');
+initializeApiClient({...context, window: context});
+require('../cors_dashboard/frontend/js/dist/device-api.min.js');
 (async () => {
     const payloads = [
         ['VERIFY_GNSS_CONFIG', {}],
@@ -51,4 +52,4 @@ for (const src of scripts) {
     }
     assert.equal(calls.length, 3);
     console.log('PASS: dashboard script order, actual API bundles, authenticated GNSS/NVS commands and encoded serial');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(restore);

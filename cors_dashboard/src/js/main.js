@@ -1957,3 +1957,11 @@ window.openPublicMap = function(trigger) {
     }
     showPublicMap(trigger);
 };
+
+// The browser uses the classic-script entry point; Node tests consume explicit exports.
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        connectWebSocket, enqueueStatusUpdate, flushPendingStatusUpdates,
+        handleDeleteDevice, handleStopAutoBase, handleWebSocketMessage, updateGlobalDevices,
+    };
+}

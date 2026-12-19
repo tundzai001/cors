@@ -1,7 +1,5 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 const [option, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (option !== undefined && option !== '--dist')) {
@@ -9,20 +7,18 @@ if (extraArgs.length || (option !== undefined && option !== '--dist')) {
 }
 const useDist = option === '--dist';
 
-const dashboard = path.join(__dirname, '../cors_dashboard');
-const file = useDist
-    ? path.join(dashboard, 'frontend/js/dist/stations-map-search.min.js')
-    : path.join(dashboard, 'src/js/stations-map-search.js');
 const calls = [];
 let administrative = [], geocode = [];
 const window = {};
-vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+const restore = installBrowserGlobals({
     window, console, URLSearchParams,
     fetch: async url => {
         calls.push(url);
         return {ok: true, json: async () => url.includes('search-administrative-units') ? administrative : geocode};
     },
 });
+if (useDist) require('../cors_dashboard/frontend/js/dist/stations-map-search.min.js');
+else require('../cors_dashboard/src/js/stations-map-search.js');
 const find = query => window.StationsMapSearch.geocodeVietnam(query);
 (async () => {
     const city = {name: 'Ninh Bình', display_name: 'Thành phố Ninh Bình', lat: 20.251, lon: 105.975};
@@ -41,4 +37,4 @@ const find = query => window.StationsMapSearch.geocodeVietnam(query);
     assert(!calls.some(url => url.includes('/geocode?')), 'Exact city fallback remains available');
     assert.equal((await find('Thành phố Ninh Bình, Việt Nam')).source, 'local');
     console.log('PASS: specific ward/qualifiers retained; broad city and road hits rejected; exact fallback preserved');
-})().catch(error => {console.error(error); process.exitCode = 1;});
+})().catch(error => {console.error(error); process.exitCode = 1;}).finally(restore);

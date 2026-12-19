@@ -1,4 +1,13 @@
-(() => {
+(factory => {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory;
+    } else {
+        const i18n = factory(window, document);
+        window.AppI18n = i18n.api;
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', i18n.init, { once: true });
+        else i18n.init();
+    }
+})(function createI18n(window, document) {
     const STORAGE_KEY = 'aitogy_language';
     const NON_TRANSLATABLE = 'script,style,textarea,pre,code,kbd,samp,noscript,[data-no-translate],[translate="no"]';
     const ATTRIBUTE_NAMES = ['placeholder', 'title', 'aria-label', 'alt', 'content', 'data-label'];
@@ -1734,22 +1743,25 @@
         return null;
     }
 
-    function placeLanguageButton() {
-        if (!languageButton) return;
-        const host = findLanguageHost();
+    function positionLanguageButton(button, host, body) {
+        if (!button) return;
         if (host) {
-            if (languageButton.classList.contains('app-language-switcher-floating')) {
-                languageButton.classList.remove('app-language-switcher-floating');
+            if (button.classList.contains('app-language-switcher-floating')) {
+                button.classList.remove('app-language-switcher-floating');
             }
-            if (languageButton.parentElement !== host.container || (host.before && languageButton.nextElementSibling !== host.before)) {
-                host.container.insertBefore(languageButton, host.before);
+            if (button.parentElement !== host.container || (host.before && button.nextElementSibling !== host.before)) {
+                host.container.insertBefore(button, host.before);
             }
             return;
         }
-        if (!languageButton.classList.contains('app-language-switcher-floating')) {
-            languageButton.classList.add('app-language-switcher-floating');
+        if (!button.classList.contains('app-language-switcher-floating')) {
+            button.classList.add('app-language-switcher-floating');
         }
-        if (languageButton.parentElement !== document.body) document.body.appendChild(languageButton);
+        if (button.parentElement !== body) body.appendChild(button);
+    }
+
+    function placeLanguageButton() {
+        if (languageButton) positionLanguageButton(languageButton, findLanguageHost(), document.body);
     }
 
     function scheduleLanguageButtonPlacement() {
@@ -1848,14 +1860,15 @@
         });
     }
 
-    window.AppI18n = {
-        get language() { return currentLanguage; },
-        detectLanguage,
-        setLanguage,
-        translate: translateText,
-        apply
+    return {
+        api: {
+            get language() { return currentLanguage; },
+            detectLanguage,
+            setLanguage,
+            translate: translateText,
+            apply
+        },
+        init,
+        positionLanguageButton
     };
-
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-    else init();
-})();
+});

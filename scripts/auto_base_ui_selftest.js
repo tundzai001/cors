@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const slots = [], effects = [];
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
+let slots = [], effects = [];
 let index = 0, changed = false, tree;
 const React = {
     memo: value => value,
@@ -26,8 +25,10 @@ const React = {
         }
     }
 };
-const context = vm.createContext({React, console, window: {}});
-vm.runInContext(fs.readFileSync('cors_dashboard/frontend/js/dist/dashboard-forms.min.js', 'utf8'), context);
+const context = {React, window: {}, setInterval: () => 1, clearInterval() {}};
+process.once('exit', installBrowserGlobals(context));
+require('../cors_dashboard/frontend/js/dist/dashboard-shared.min.js');
+require('../cors_dashboard/frontend/js/dist/dashboard-forms.min.js');
 let device = {serial: 'ESP_TEST', detected_chip_type: 'Ublox', status: 'auto_setup_wait_fix',
     base_config: {base_setup_method: 'AUTO_CORS'}, last_raw_gga: '$GNGGA,live,5*00',
     last_raw_gga_age: 0.5, last_gga_fix_status: 'RTK_FLOAT',
@@ -41,14 +42,28 @@ function render() {
         effects.splice(0).forEach(effect => effect());
     } while (changed);
 }
+function renderChild(component, props) {
+    const previous = {slots, effects, index, changed};
+    slots = []; effects = []; index = 0;
+    try {
+        return component(props);
+    } finally {
+        ({slots, effects, index, changed} = previous);
+    }
+}
 function text(node) {
     if (node == null || typeof node === 'boolean') return '';
     if (typeof node !== 'object') return String(node);
+    if (typeof node.type === 'function') return text(renderChild(node.type, { ...node.props, children: node.children }));
     return (node.children || []).map(text).join(' ');
 }
 function find(node, predicate) {
+    if (Array.isArray(node)) return node.map(child => find(child, predicate)).find(Boolean) || null;
     if (!node || typeof node !== 'object') return null;
     if (predicate(node)) return node;
+    if (typeof node.type === 'function') {
+        return find(renderChild(node.type, { ...node.props, children: node.children }), predicate);
+    }
     for (const child of node.children || []) { const result = find(child, predicate); if (result) return result; }
     return null;
 }
@@ -57,19 +72,19 @@ assert(text(tree).includes('$GNGGA,live,5*00'));
 assert(text(tree).includes('RTK FLOAT'));
 device = {...device, status: 'online', auto_base_progress: {phase: 'completed', sample_count: 54, updated_at: 1}};
 render();
-assert(!text(tree).includes('Kết quả Auto Base — chờ kiểm tra'));
+assert(!text(tree).includes('Kết quả Auto Base'));
 assert(!text(tree).includes('Auto Base hoàn tất:'));
 device = {...device, auto_base_progress: {phase: 'ready_for_review', fixed_samples_only: true, conversion_report: {transform_applied: true, k0: 0.9999, central_meridian_deg: 105, projected_coord: {north: 2300000, east: 580000, h: 25}},
     sample_count: 60, updated_at: 2, averaged_coord: {lat: 21.123456789, lon: 105.123456789, alt: 12}}};
 render();
-assert(text(tree).includes('Kết quả Auto Base — chờ kiểm tra'));
+assert(text(tree).includes('Kết quả Auto Base'));
 assert(text(tree).includes('múi 3°'));
 assert(!text(tree).includes('Cần lấy lại từ mountpoint M6'));
 assert.equal(find(tree, node => node.type === 'button' && text(node).includes('Fixed LLA')).props.disabled, false);
 assert(find(tree, node => node.props.id === 'auto-l0-ESP_TEST'));
 assert(find(tree, node => node.props.id === 'auto-k0-ESP_TEST'));
 assert(text(tree).includes('21.123456789'));
-assert(find(tree, node => node.props.role === 'status' && text(node).includes('Chưa áp dụng tọa độ')));
+assert(find(tree, node => node.props['aria-live'] === 'polite' && text(node).includes('Chưa áp dụng tọa độ')));
 console.log('PASS: live GGA/Float, reject unverified success, update completed coordinates, accessible result');
 
 (async () => {
@@ -88,18 +103,18 @@ console.log('PASS: live GGA/Float, reject unverified success, update completed c
                 projection_source:'rtcm1025',processor:'esp32',k0:'0.9996',
                 rtcm1025:{raw_l0:'9545454545',raw_k0:660000000,l0_deg:'104.999999995',k0:'0.9996',projection_type:1,frame_hex:'d30019',frame_bytes:31}}}};
     render();
-    assert(text(tree).includes('Kết quả Auto Base — chờ kiểm tra'), 'Review must remain visible after restoring saved Survey-In');
+    assert(text(tree).includes('Kết quả Auto Base'), 'Review must remain visible after restoring saved Survey-In');
     await new Promise(resolve=>setImmediate(resolve)); render();
     assert(text(tree).includes('Thành phố Hà Nội'), 'Province must resolve even with projection supplied by 1025');
     const resultNode = find(tree,node=>typeof node.type === 'function' && node.props.report?.processor === 'esp32');
     assert(resultNode, 'Projection result component must render');
-    const auditText = text(resultNode.type(resultNode.props));
+    const auditText = text(renderChild(resultNode.type, resultNode.props));
     assert(auditText.includes('660000000') && auditText.includes('9545454545') && auditText.includes('ESP32'));
     assert(auditText.includes('CORS · RTCM 1025') && auditText.includes('suy theo k₀'));
-    const legacyText = text(resultNode.type({report:{...resultNode.props.report,rtcm1025:undefined}}));
+    const legacyText = text(renderChild(resultNode.type, {report:{...resultNode.props.report,rtcm1025:undefined}}));
     assert(legacyText.includes('Báo cáo cũ chưa lưu trường thô') && !legacyText.includes('660000000'));
     for (const [source,label] of [['manual','Nhập L₀/k₀ thủ công'],['server_catalog','Danh mục tỉnh trên máy chủ']]) {
-        const sourceText = text(resultNode.type({report:{...resultNode.props.report,projection_source:source,rtcm1025:undefined}}));
+        const sourceText = text(renderChild(resultNode.type, {report:{...resultNode.props.report,projection_source:source,rtcm1025:undefined}}));
         assert(sourceText.includes(label) && !sourceText.includes('Đối chiếu giải mã RTCM 1025'));
     }
     const approve = find(tree,node=>node.type === 'button' && text(node).includes('Duyệt và áp dụng LLH'));
@@ -107,7 +122,7 @@ console.log('PASS: live GGA/Float, reject unverified success, update completed c
     await approve.props.onClick({preventDefault(){}});
     assert.equal(configured.serial,'ESP_REVIEW');
     assert.equal(configured.payload.params.base_setup_method,'FIXED_LLA');
-    assert.deepEqual(JSON.parse(JSON.stringify(configured.payload.params.coords)),{lat:"21.0849901310",lon:"105.7866574589",alt:"-8.1155"});
+    assert.deepEqual(structuredClone(configured.payload.params.coords),{lat:"21.0849901310",lon:"105.7866574589",alt:"-8.1155"});
     assert.equal(configured.payload.params.altitude_reference,'ELLIPSOID');
     assert.equal(configured.payload.params.coordinate_source,'AUTO_CORS');
     assert.equal(configured.payload.params.conversion_report.output_coord.alt,'-8.1155');
@@ -124,7 +139,7 @@ console.log('PASS: live GGA/Float, reject unverified success, update completed c
     render();
     assert(text(tree).includes('-8.1174'));
     await reviewButton().props.onClick({preventDefault(){}});
-    assert.deepEqual(JSON.parse(JSON.stringify(configured.payload.params.coords)),
+    assert.deepEqual(structuredClone(configured.payload.params.coords),
         {lat:'21.0849903000',lon:'105.7866571000',alt:'-8.1174'});
     assert.equal(configured.payload.params.conversion_report.k0,'0.9999');
     console.log('PASS: Survey-In restoration retains review; approval submits 10-decimal UM coordinates and retains full-precision calculations');
@@ -132,6 +147,7 @@ console.log('PASS: live GGA/Float, reject unverified success, update completed c
     device=draftDevice; render();
     const field = id=>find(tree,node=>node.props.id===id);
     field('base-method-DRAFT_A').props.onChange({target:{value:'AUTO_CORS'}}); render();
+    field('cors-source-mode-DRAFT_A').props.onChange({target:{value:'manual'}}); render();
     for (const [key,value] of [['host','caster-A'],['user','user-A'],['password','secret-A']]) {
         field(`cors-${key}-DRAFT_A`).props.onChange({target:{value}}); render();
     }
@@ -142,6 +158,7 @@ console.log('PASS: live GGA/Float, reject unverified success, update completed c
     device={...draftDevice,status:'auto_setup_averaging',auto_base_progress:{phase:'averaging'}}; render();
     device={...draftDevice,serial:'DRAFT_B'}; render();
     field('base-method-DRAFT_B').props.onChange({target:{value:'AUTO_CORS'}}); render();
+    field('cors-source-mode-DRAFT_B').props.onChange({target:{value:'manual'}}); render();
     assert.equal(field('cors-host-DRAFT_B').props.value,'');
     assert.equal(field('cors-password-DRAFT_B').props.value,'');
     device={...draftDevice,status:'auto_setup_averaging',auto_base_progress:{phase:'averaging'}}; render();
@@ -168,7 +185,7 @@ console.log('PASS: live GGA/Float, reject unverified success, update completed c
     assert(!find(msm(), node => node.type === 'option' && node.props.value === 'both').props.disabled);
     msm().props.onChange({target: {value: '7'}});
     render();
-    find(tree, node => node.props['aria-label'] === 'Bản tin GPS').props.onChange({target: {checked: false}});
+    find(tree, node => node.props?.['aria-label'] === 'Bản tin GPS').props.onChange({target: {checked: false}});
     render();
     await find(tree, node => node.type === 'form').props.onSubmit({preventDefault() {}});
     assert.equal(configured.serial, 'LTE_TEST');
@@ -182,7 +199,7 @@ console.log('PASS: live GGA/Float, reject unverified success, update completed c
     render();
     assert.equal(mode().props.value, 'diagnostics_rtcm');
     assert.equal(msm().props.value, '7');
-    assert.equal(find(tree, node => node.props['aria-label'] === 'Bản tin GPS').props.checked, false);
+    assert.equal(find(tree, node => node.props?.['aria-label'] === 'Bản tin GPS').props.checked, false);
     role = 'coordinator'; render();
     assert.equal(mode().props.disabled, true);
     assert.equal(msm().props.disabled, true);

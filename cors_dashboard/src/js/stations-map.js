@@ -234,6 +234,24 @@
         `;
     }
 
+    function selectStations(devices, search, statusFilters, showStations) {
+        const term = search.trim().toLowerCase();
+        return devices
+            .map(device => ({ device, coords: getCoords(device), status: effectiveStatus(device), traffic: getPreferredServer(device), is4g: is4gBase(device) }))
+            .filter(item => item.coords)
+            .filter(item => !item.is4g || ['online', 'streaming'].includes(item.status))
+            .filter(() => showStations)
+            .filter(item => statusFilters[item.status === 'streaming' ? 'online' : item.status] !== false)
+            .filter(item => !term || `${item.device.name || ''} ${item.device.serial || ''} ${item.traffic.mountpoint || ''}`.toLowerCase().includes(term));
+    }
+
+    function selectReferenceStations(vngeonetHealth, showVngeonet, search) {
+        const term = search.trim().toLowerCase();
+        return vngeonetHealth?.map_status_enabled === true && showVngeonet ? (window.VngeonetStations || []).filter(station =>
+            !term || `cors cục vngeonet ${station.code}`.toLowerCase().includes(term))
+            .map(station => ({...station, serviceHealth: vngeonetHealth, serviceColor: referenceNetworkMeta(vngeonetHealth).color})) : [];
+    }
+
     function referenceNetworkMeta(health) {
         if (health?.map_status_enabled !== true) return {label: '', color: '#94a3b8'};
         const now = Date.now() / 1000;
@@ -1038,16 +1056,8 @@
             });
         }, [roverClients, showRovers, canViewRovers, allowedMountpoints, currentUser?.allowed_rovers]);
 
-        const stations = useMemo(() => {
-            const term = search.trim().toLowerCase();
-            return devices
-                .map(device => ({ device, coords: getCoords(device), status: effectiveStatus(device), traffic: getPreferredServer(device), is4g: is4gBase(device) }))
-                .filter(item => item.coords)
-                .filter(item => !item.is4g || ['online', 'streaming'].includes(item.status))
-                .filter(() => showStations)
-                .filter(item => statusFilters[item.status === 'streaming' ? 'online' : item.status] !== false)
-                .filter(item => !term || `${item.device.name || ''} ${item.device.serial || ''} ${item.traffic.mountpoint || ''}`.toLowerCase().includes(term));
-        }, [devices, search, statusFilters, showStations]);
+        const stations = useMemo(() => selectStations(devices, search, statusFilters, showStations),
+            [devices, search, statusFilters, showStations]);
 
         useEffect(() => {
             let active = true;
@@ -1074,12 +1084,8 @@
             return () => { active = false; controller?.abort(); clearInterval(interval); document.removeEventListener('visibilitychange', refresh); };
         }, [referenceRefresh]);
 
-        const referenceStations = useMemo(() => {
-            const term = search.trim().toLowerCase();
-            return vngeonetHealth?.map_status_enabled === true && showVngeonet ? (window.VngeonetStations || []).filter(station =>
-                !term || `cors cục vngeonet ${station.code}`.toLowerCase().includes(term))
-                .map(station => ({...station, serviceHealth: vngeonetHealth, serviceColor: referenceNetworkMeta(vngeonetHealth).color})) : [];
-        }, [showVngeonet, search, vngeonetHealth]);
+        const referenceStations = useMemo(() => selectReferenceStations(vngeonetHealth, showVngeonet, search),
+            [showVngeonet, search, vngeonetHealth]);
         const referenceMeta = referenceNetworkMeta(vngeonetHealth);
 
         async function toggleRtcmCheck(enabled) {
@@ -1974,5 +1980,8 @@
         );
     }
 
+// Shared selectors for consumers of the station map data.
+window.CorsStationMap = Object.freeze({ selectStations, selectReferenceStations, getCoords,
+    referenceNetworkMeta, referenceCheckLabel, referenceStationPopup });
 window.AllStationsMap = React.memo(AllStationsMap);
 })();

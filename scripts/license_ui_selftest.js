@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 const [option, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (option !== undefined && option !== '--preview')) {
@@ -20,11 +19,11 @@ const React = {
   useMemo: fn => fn(),
   createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
 };
-const context = vm.createContext({ window, React, console: { log() {}, warn() {} }, Date, setInterval, clearInterval });
+const context = { window, React, Date, setInterval, clearInterval };
+process.once('exit', installBrowserGlobals(context));
 const dist = path.join(__dirname, '../cors_dashboard/frontend/js/dist');
-for (const name of ['dashboard-shared', 'dashboard-detail']) {
-  vm.runInContext(fs.readFileSync(path.join(dist, `${name}.min.js`), 'utf8'), context);
-}
+require('../cors_dashboard/frontend/js/dist/dashboard-shared.min.js');
+require('../cors_dashboard/frontend/js/dist/dashboard-detail.min.js');
 const device = {
   serial: 'test-device', name: 'Test station', status: 'awaiting_license',
   timestamp: Date.now() / 1000, base_config: {}, service_config: {},
@@ -51,7 +50,7 @@ function render(value) {
 }
 function hasLicenseTab(tree) {
   return collect(tree).some(node => node.type === 'button' &&
-    node.children.some(child => child === 'License'));
+    node.children.includes('License'));
 }
 assert.equal(window.CorsDashboardShared.isAccessTokenSynced(device), true);
 assert.equal(window.CorsDashboardShared.getMapEffectiveStatus(device), 'awaiting_agent');
@@ -91,7 +90,7 @@ if (preview) {
 }
 log('PASS: confirmed token hides license tab; runtime wait, offline and token recovery preserved');
 
-vm.runInContext(fs.readFileSync(path.join(dist, 'dashboard-forms.min.js'), 'utf8'), context);
+require('../cors_dashboard/frontend/js/dist/dashboard-forms.min.js');
 (async () => {
   let attempted = false;
   const tree = window.ProvisionForm({

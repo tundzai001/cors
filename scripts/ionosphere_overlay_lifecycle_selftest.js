@@ -1,17 +1,13 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 async function main() {
   const window = {};
   let raster;
   const document = { createElement: () => ({ getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w*h*4) }), putImageData: value => { raster = value.data; } }), toDataURL: () => 'data:image/png;base64,test' }) };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/ionosphere-overlay.js'), 'utf8'), {
-    window, document,
-    setInterval: () => 1,
-    clearInterval() {},
-  });
+  const restore = installBrowserGlobals({window, document, setInterval: () => 1, clearInterval() {}});
+  process.once('exit', restore);
+  require('../cors_dashboard/src/js/ionosphere-overlay.js');
 
   const manager = window.IonosphereOverlay;
   manager.cachedData = { tec_grid: [[0, 0], [90, 90]] };

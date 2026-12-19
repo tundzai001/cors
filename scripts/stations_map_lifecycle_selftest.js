@@ -1,7 +1,5 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const {installBrowserGlobals} = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 let cursor = 0;
 const hooks = [];
@@ -16,7 +14,8 @@ const React = {
   },
   useRef(initial) {
     const index = cursor++;
-    return hooks[index] ||= { current: initial };
+    hooks[index] ||= { current: initial };
+    return hooks[index];
   },
   useEffect(callback, deps) {
     const index = effectCursor++;
@@ -28,18 +27,29 @@ const React = {
 const projections = [];
 const document = { visibilityState: 'hidden', addEventListener() {}, removeEventListener() {} };
 const window = { MapboxGlobeView: { setProjection: value => projections.push(value) }, Globe3DView: { getSurfaceView: () => null } };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/frontend/js/dist/vngeonet-stations.min.js'), 'utf8'), { window });
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/frontend/js/dist/stations-map.min.js'), 'utf8'), {
-  React, window, console, navigator: {}, document, AbortController, fetch: async () => ({ ok: true, json: async () => ({ map_status_enabled: true }) }), Date, setTimeout: () => 1, clearTimeout, setInterval: () => 1, clearInterval() {},
+const restore = installBrowserGlobals({
+  React, window, navigator: {}, document,
+  fetch: async () => ({ok: true, json: async () => ({map_status_enabled: true})}),
+  setTimeout: () => 1, setInterval: () => 1, clearInterval() {},
 });
+require('../cors_dashboard/frontend/js/dist/vngeonet-stations.min.js');
+require('../cors_dashboard/frontend/js/dist/stations-map.min.js');
+const {referenceNetworkMeta, referenceCheckLabel, referenceStationPopup} = window.CorsStationMap;
+const StationMap = window.AllStationsMap;
 function collect(tree, nodes = []) {
   if (Array.isArray(tree)) tree.forEach(node => collect(node, nodes));
-  else if (tree && typeof tree === 'object') { nodes.push(tree); collect(tree.children, nodes); }
+  else if (tree && typeof tree === 'object') {
+    if (typeof tree.type === 'function') collect(tree.type({...tree.props, children: tree.children}), nodes);
+    else {
+      nodes.push(tree);
+      collect(tree.children, nodes);
+    }
+  }
   return nodes;
 }
 function render(devices = []) {
   cursor = 0; effectCursor = 0;
-  return collect(window.AllStationsMap({ devices, currentUser: { role: 'admin' } }));
+  return collect(StationMap({ devices, currentUser: { role: 'admin' } }));
 }
 const connectionCases = [
   {status: 'online'}, {status: 'sleep'}, {status: 'streaming'}, {status: 'starting'},
@@ -182,20 +192,17 @@ async function testMapLifecycle() {
   assert(vngeonetGroup.markers[0].tooltip.includes('VNGEONET'));
   assert(vngeonetGroup.markers[0].popup.includes('RTCM từng trạm: chưa công bố'));
   assert(vngeonetGroup.markers[0].popup.includes('CORS Cục'));
-  const helpers = {Date, escapeHtml: value => String(value || '').replaceAll('<', '&lt;')};
-  const mapSource = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/stations-map.js'), 'utf8');
-  vm.runInNewContext(mapSource.slice(mapSource.indexOf('    function referenceNetworkMeta'), mapSource.indexOf('    function provincePopupHtml')), helpers);
-  assert.equal(helpers.referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000}).label, 'Online');
-  assert.equal(helpers.referenceNetworkMeta({map_status_enabled: true, status: 'offline', checked_at: Date.now()/1000}).label, 'Đang báo lỗi');
-  assert.equal(helpers.referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000 - 76}).label, 'Chưa xác định', 'Old website health must not stay green');
-  assert.equal(helpers.referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000 - 600, valid_until: Date.now()/1000 + 300}).label, 'Online', 'RTCM cache stays valid for its configured interval');
-  assert.equal(helpers.referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000 - 600, valid_until: Date.now()/1000 - 1}).label, 'Chưa xác định', 'Expired RTCM evidence must not stay green');
-  assert.equal(helpers.referenceCheckLabel({rtcm_check_enabled:true, rtcm_check_interval_seconds:900}), 'Dữ liệu RTCM · kiểm tra mỗi 15 phút');
-  assert.equal(helpers.referenceCheckLabel({rtcm_check_enabled:false, web_check_interval_seconds:45}), 'Trang dịch vụ · kiểm tra mỗi 45 giây');
-  const referencePopup = helpers.referenceStationPopup({code: 'TEST', lat: 21, lon: 105, serviceHealth: {map_status_enabled: true, status: 'offline', checked_at: Date.now()/1000, reason: '<error>'}});
+  assert.equal(referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000}).label, 'Online');
+  assert.equal(referenceNetworkMeta({map_status_enabled: true, status: 'offline', checked_at: Date.now()/1000}).label, 'Đang báo lỗi');
+  assert.equal(referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000 - 76}).label, 'Chưa xác định', 'Old website health must not stay green');
+  assert.equal(referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000 - 600, valid_until: Date.now()/1000 + 300}).label, 'Online', 'RTCM cache stays valid for its configured interval');
+  assert.equal(referenceNetworkMeta({map_status_enabled: true, status: 'online', checked_at: Date.now()/1000 - 600, valid_until: Date.now()/1000 - 1}).label, 'Chưa xác định', 'Expired RTCM evidence must not stay green');
+  assert.equal(referenceCheckLabel({rtcm_check_enabled:true, rtcm_check_interval_seconds:900}), 'Dữ liệu RTCM · kiểm tra mỗi 15 phút');
+  assert.equal(referenceCheckLabel({rtcm_check_enabled:false, web_check_interval_seconds:45}), 'Trang dịch vụ · kiểm tra mỗi 45 giây');
+  const referencePopup = referenceStationPopup({code: 'TEST', lat: 21, lon: 105, serviceHealth: {map_status_enabled: true, status: 'offline', checked_at: Date.now()/1000, reason: '<error>'}});
   assert(!referencePopup.includes('error'), 'Public popup does not disclose probe details');
   assert(referencePopup.includes('Đang báo lỗi'), 'Public status stays visible');
-  const onlinePopup = helpers.referenceStationPopup({code:'THOA', lat:19.762069101, lon:105.778061405, serviceHealth:{map_status_enabled:true,status:'online',checked_at:Date.now()/1000,reason:'Trang dịch vụ Cục có form đăng nhập bình thường'}});
+  const onlinePopup = referenceStationPopup({code:'THOA', lat:19.762069101, lon:105.778061405, serviceHealth:{map_status_enabled:true,status:'online',checked_at:Date.now()/1000,reason:'Trang dịch vụ Cục có form đăng nhập bình thường'}});
   assert(!onlinePopup.includes('form đăng nhập'), 'Login-form details never appear in the public popup');
   assert(onlinePopup.includes('Online'));
 
@@ -210,4 +217,4 @@ async function testMapLifecycle() {
 testMapLifecycle().catch(error => {
   console.error(error);
   process.exitCode = 1;
-});
+}).finally(restore);

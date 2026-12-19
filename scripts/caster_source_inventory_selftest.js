@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const {createRoverDataSync, createMountpointInventory} = require('../cors_dashboard/src/js/rovers-global.js');
 
 const [option, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (option !== undefined && option !== '--preview')) {
@@ -9,7 +9,6 @@ if (extraArgs.length || (option !== undefined && option !== '--preview')) {
 }
 const preview = option === '--preview';
 const log = preview ? console.error : console.log;
-const source = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/rovers-global.js'), 'utf8');
 const events = {}, calls = [], messages = [];
 const button = { disabled: false, innerHTML: 'Đồng bộ caster',
   addEventListener(type, callback) { events[type] = callback; },
@@ -23,11 +22,11 @@ const snapshot = { total: 1, last_synced_at: 1700000000,
   all: [{ mountpoint: 'SAVED.BASE', identifier: 'Saved station', host: 'caster.test', domain: 'caster.test', datacount: 123, on_caster: false }],
   by_host: { 'caster.test': [{}] }, by_domain: { 'caster.test': [{}] } };
 let inventory = snapshot, releaseSync, failInventory = false;
-const context = vm.createContext({ console, Date, Number, API_HEADERS: {}, casterSourcesCache: {}, mountpointsRefreshInProgress: false,
+const document = { getElementById: id => fields[id], querySelector: () => null, querySelectorAll: () => [] };
+const loadAndRenderMountpoints = createMountpointInventory({
+  document, API_HEADERS: {}, updateCasterSourcesCache() {}, fetchCasterSources: async () => {},
   window: { CorsUI: { confirmAction: async () => restoreConfirmed } },
-  escapeHtml: value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
   showToast: (message, type) => messages.push({ message, type }),
-  document: { getElementById: id => fields[id], querySelector: () => null, querySelectorAll: () => [] },
   apiFetchRaw: async (url, options = {}) => {
     calls.push({ url, method: options.method || 'GET', body: options.body });
     if (url.endsWith('/restore')) return { ok: !restoreFails, json: async () => restoreFails ? {detail:'Caster unavailable; retry'} : {status:'restored'} };
@@ -35,10 +34,12 @@ const context = vm.createContext({ console, Date, Number, API_HEADERS: {}, caste
     return { ok: !failInventory, json: async () => inventory };
   },
 });
-vm.runInContext(source.slice(source.indexOf('    function showMountpointLoading('), source.indexOf('    function getRoverRowIcons(')), context);
-vm.runInContext(source.slice(source.indexOf('    function shouldSkipMountpointRefresh('), source.indexOf('    function showToast(')), context);
+const syncData = createRoverDataSync({
+  document, getCurrentUser: () => ({role: 'admin'}), isAnyRoverModalOpen: () => false,
+  fetchRovers: async () => {}, fetchCasterUsers: async () => {}, renderTable() {}, loadAndRenderMountpoints,
+});
 (async () => {
-  await context.loadAndRenderMountpoints();
+  await loadAndRenderMountpoints();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].method, 'GET');
   assert(container.innerHTML.includes('SAVED.BASE'));
@@ -74,32 +75,25 @@ vm.runInContext(source.slice(source.indexOf('    function shouldSkipMountpointRe
   assert(container.innerHTML.includes('SAVED.BASE'), 'Failed caster sync keeps saved list visible');
   assert(messages.some(item => item.type === 'warning' && item.message.includes('0/1')));
   // The Rover poll also refreshes the visible mountpoint tab using GET only.
-  context.syncInProgress = false;
-  context.currentUser = { role: 'admin' };
-  context.fetchRovers = context.fetchCasterUsers = async () => {};
-  context.renderTable = () => {};
-  context.isAnyRoverModalOpen = () => false;
   fields['tab-mountpoints-content'] = { classList: { contains: () => true } };
-  vm.runInContext(source.slice(source.indexOf('    async function syncData()'),
-    source.indexOf('    async function refreshDataInPlace()')), context);
   inventory = {...snapshot, all: [{...snapshot.all[0], datacount: 456}], last_synced_at: 1700000100};
   let before = calls.length;
-  await context.syncData();
+  await syncData();
   assert.equal(calls.length, before + 1);
   assert.equal(calls.at(-1).method, 'GET', 'Automatic refresh must not force Caster POST polling');
   assert(container.innerHTML.includes('456'), 'Data counters update without clicking sync');
-  context.document.hidden = true;
+  document.hidden = true;
   before = calls.length;
-  await context.syncData();
+  await syncData();
   assert.equal(calls.length, before, 'Hidden browser tabs do not poll');
-  context.document.hidden = false;
+  document.hidden = false;
   fields['tab-mountpoints-content'].classList.contains = () => false;
-  await context.syncData();
+  await syncData();
   assert.equal(calls.length, before, 'Other page tabs do not fetch mountpoints');
   fields['tab-mountpoints-content'].classList.contains = () => true;
   const saved = container.innerHTML;
   failInventory = true;
-  await context.syncData();
+  await syncData();
   assert.equal(container.innerHTML, saved, 'Background failure preserves the visible saved table');
   failInventory = false;
   if (preview) {
@@ -107,7 +101,7 @@ vm.runInContext(source.slice(source.indexOf('    function shouldSkipMountpointRe
     process.stdout.write(`<!doctype html><html lang="vi" data-bs-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"><style>${styles}</style><body class="ops-rovers-page"><main class="p-3"><div class="premium-table-card p-3"><h3 class="h5 text-white">Các mountpoint</h3>${container.innerHTML}</div></main></body></html>`);
   }
   inventory = { all: [], by_host: { 'caster.test': [] }, by_domain: {}, last_synced_at: null };
-  await context.loadAndRenderMountpoints();
+  await loadAndRenderMountpoints();
   assert(container.innerHTML.includes('Chưa có mountpoint đã lưu'));
   assert(container.innerHTML.includes('Tạo mountpoint'));
   assert(container.innerHTML.includes('Đồng bộ caster'));

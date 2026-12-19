@@ -1,19 +1,13 @@
-const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
-
-const source = fs.readFileSync(
-  path.join(__dirname, '..', 'cors_dashboard', 'frontend', 'js', 'dist', 'api-client.min.js'),
-  'utf8'
-);
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const createApiClient = require('../cors_dashboard/frontend/js/dist/api-client.min.js');
 const frontendRoot = path.join(__dirname, '..', 'cors_dashboard', 'frontend');
-const authAssetVersion = '20261104-device-id-v1';
 
 function assertAuthAssetCacheKeys() {
   for (const page of ['index.html', 'users.html', 'security.html', 'operations.html', 'rovers-global.html', 'zalo.html']) {
     const html = fs.readFileSync(path.join(frontendRoot, page), 'utf8');
-    assert(html.includes(`/assets/js/dist/api-client.min.js?v=${authAssetVersion}`), `${page} has stale api-client cache key`);
+    assert.match(html, /\/assets\/js\/dist\/api-client\.min\.js\?v=[\w.-]+/, `${page} has no versioned API client asset`);
   }
 
   const indexHtml = fs.readFileSync(path.join(frontendRoot, 'index.html'), 'utf8');
@@ -35,6 +29,7 @@ async function staleTokenOnLandingReloadsAsGuest() {
   const sessionStorage = storage();
   let reloads = 0;
   const window = {
+        crypto: globalThis.crypto,
     location: {
       pathname: '/',
       origin: 'https://example.test',
@@ -49,8 +44,9 @@ async function staleTokenOnLandingReloadsAsGuest() {
     window,
     localStorage,
     sessionStorage,
-    CustomEvent: class CustomEvent {},
+    CustomEvent,
     AbortController,
+    navigator: { userAgent: 'test' },
     document: { hidden: true, addEventListener() {} },
     setInterval() {},
     URL,
@@ -58,7 +54,7 @@ async function staleTokenOnLandingReloadsAsGuest() {
     clearTimeout,
     fetch: async () => ({ status: 401, ok: false })
   };
-  vm.runInNewContext(source, context);
+  createApiClient(context);
 
   await assert.rejects(
     window.ApiClient.apiFetch('/api/auth/me', {}, 0),

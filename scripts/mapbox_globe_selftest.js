@@ -1,12 +1,14 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 class Element {
-    constructor() { this.children = []; this.style = {}; this.listeners = {}; }
+    children = [];
+    style = {};
+    listeners = {};
+    attributes = {};
     append(...children) { children.forEach(child => { child.parent = this; this.children.push(child); }); }
     prepend(child) { child.parent = this; this.children.unshift(child); }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
-    setAttribute(key, value) { (this.attributes ||= {})[key] = value; }
+    setAttribute(key, value) { this.attributes[key] = value; }
     removeAttribute(key) { delete this.attributes?.[key]; }
     getContext() { return { scale() {}, translate() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {}, getImageData: () => ({ width: 56, height: 56, data: new Uint8Array(56*56*4) }) }; }
     addEventListener(type, callback) { this.listeners[type] = callback; }
@@ -14,20 +16,41 @@ class Element {
 const maps = [];
 let watchdog;
 class FakeMap {
-    constructor(options) { this.options = options; this.center = { lng: options.center[0], lat: options.center[1] }; this.zoom = options.zoom; this.events = {}; this.sources = {}; this.layers = {}; this.moves = []; this.canvas = new Element(); this.scrollZoom = { setWheelZoomRate() {} }; maps.push(this); }
-    on(type, ...args) { (this.events[type] ||= []).push(args.at(-1)); if (args.length > 1) (this.layerEvents ||= {})[`${type}:${args[0]}`] = args.at(-1); }
+    events = {};
+    sources = {};
+    layers = {};
+    layerEvents = {};
+    moves = [];
+    images = {};
+    controls = [];
+    canvas = new Element();
+    scrollZoom = { setWheelZoomRate(rate) { this.wheelZoomRate = rate; } };
+    resizeCount = 0;
+    constructor(options) {
+        this.options = options;
+        this.center = { lng: options.center[0], lat: options.center[1] };
+        this.zoom = options.zoom;
+        maps.push(this);
+    }
+    on(type, ...args) {
+        const callback = args.at(-1);
+        this.events[type] ||= [];
+        this.events[type].push(callback);
+        if (args.length > 1) this.layerEvents[`${type}:${args[0]}`] = callback;
+    }
     emit(type, data = {}) { (this.events[type] || []).forEach(callback => callback(data)); }
-    addControl() {} setFog() {}
+    addControl(control, position) { this.controls.push({ control, position }); }
+    setFog(fog) { this.fog = fog; }
     hasImage(id) { return Boolean(this.images?.[id]); }
-    addImage(id, data) { (this.images ||= {})[id] = data; }
+    addImage(id, data) { this.images[id] = data; }
     addSource(id, data) { this.sources[id] = { ...data, data: data.data, setData(value) { this.data = value; } }; }
     addLayer(layer) { this.layers[layer.id] = layer; }
     getSource(id) { return this.sources[id]; } getLayer(id) { return this.layers[id]; }
     setMaxBounds(bounds) { this.bounds = bounds; }
     setProjection(projection) { this.projection = projection; }
-    resize() {}
+    resize() { this.resizeCount += 1; }
     getStyle() { return { layers: Object.values(this.layers) }; }
-    setLayoutProperty(id, key, value) { (this.layers[id].layout ||= {})[key] = value; }
+    setLayoutProperty(id, key, value) { this.layers[id].layout ||= {}; this.layers[id].layout[key] = value; }
     setPaintProperty(id, key, value) { this.layers[id].paint[key] = value; }
     setStyle(style, options) { this.style = style; this.styleOptions = options; this.sources = {}; this.layers = {}; this.emit('style.load'); }
     queryRenderedFeatures() { return []; }
@@ -46,16 +69,18 @@ class FakePopup {
     setDOMContent(value) { this.content = value; return this; }
     addTo() { return this; }
     getElement() { return { querySelector: () => this.close }; }
-    remove() {}
+    remove() { this.removed = true; }
 }
 const window = {
-    mapboxgl: { Map: FakeMap, Popup: FakePopup, NavigationControl: class {}, supported: () => true },
+    mapboxgl: { Map: FakeMap, Popup: FakePopup, NavigationControl: class { constructor(options) { this.options = options; } }, supported: () => true },
     CorsUI: { getStatusMeta: () => ({ color: '#22c55e' }) },
     StationsMapUtils: { getRoverStatusMeta: () => ({ label: 'Online', color: '#22c55e' }) },
     matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {},
     apiFetch: async () => ({ ok: true, json: async () => ({ mapbox_public_token: 'pk.test' }) }),
 };
-vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../cors_dashboard/frontend/js/dist/vngeonet-stations.min.js'), 'utf8'), { window });
+const restoreWindow = installBrowserGlobals({window});
+process.once('exit', restoreWindow);
+require('../cors_dashboard/frontend/js/dist/vngeonet-stations.min.js');
 const referenceStations = window.VngeonetStations;
 assert.equal(referenceStations.length, 65, 'public source contains 65 unique VNGEONET stations');
 assert.equal(new Set(referenceStations.map(station => station.code)).size, 65);
@@ -63,7 +88,13 @@ assert.equal(referenceStations.find(station => station.code === 'TQUA').lat, 21.
 assert(referenceStations.every(station => Number.isFinite(station.lat) && Number.isFinite(station.lon)
     && station.lat >= 6 && station.lat <= 24 && station.lon >= 102 && station.lon <= 118));
 const document = { hidden: false, createElement: () => new Element(), addEventListener() {}, removeEventListener() {} };
-vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../cors_dashboard/src/js/mapbox-globe-view.js'), 'utf8'), { window, document, console, setTimeout: (callback, delay) => { if (delay === 15000) watchdog = callback; return setTimeout(callback, delay); }, clearTimeout });
+const nativeSetTimeout = setTimeout;
+const restoreDom = installBrowserGlobals({document, setTimeout(callback, delay) {
+    if (delay === 15000) { watchdog = callback; }
+    return nativeSetTimeout(callback, delay);
+}});
+process.prependOnceListener('exit', restoreDom);
+require('../cors_dashboard/src/js/mapbox-globe-view.js');
 (async () => {
     const view = window.MapboxGlobeView;
     const container = new Element();

@@ -1,7 +1,5 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 const values = [], effects = [];
 let cursor = 0, changed = false;
@@ -15,7 +13,7 @@ const React = {
             if (!Object.is(value, values[index])) { values[index] = value; changed = true; }
         }];
     },
-    useRef(initial) { const index = cursor++; return values[index] ||= {current: initial}; },
+    useRef(initial) { const index = cursor++; values[index] ||= {current: initial}; return values[index]; },
     useMemo(fn) { cursor++; return fn(); },
     useCallback(fn) { cursor++; return fn; },
     useEffect(fn, deps) {
@@ -30,9 +28,10 @@ const window = {CorsDashboardShared: {
     isDeviceStaleOffline: device => device.status === 'offline',
     getMapEffectiveStatus: device => device.status,
 }};
-const context = vm.createContext({React, window, console, setInterval: () => 1, clearInterval() {}, setTimeout, clearTimeout});
+const context = {React, window, console, setInterval: () => 1, clearInterval() {}, setTimeout, clearTimeout};
+process.once('exit', installBrowserGlobals(context));
 const statusOverrides = window.CorsDashboardShared;
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/frontend/js/dist/dashboard-shared.min.js'), 'utf8'), context);
+require('../cors_dashboard/frontend/js/dist/dashboard-shared.min.js');
 Object.assign(window.CorsDashboardShared, statusOverrides);
 assert.equal(window.CorsDashboardShared.isReadonly4gBase({
     serial: 'esp_9896E5124B00', name: '71232', service_config: {mountpoint1: '71232'},
@@ -41,7 +40,7 @@ assert.equal(window.CorsDashboardShared.isReadonly4gBase({
     serial: 'MONITOR_71232', service_config: {mountpoint1: '71232'},
 }), true, 'Caster-only monitor stays read-only');
 
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../cors_dashboard/frontend/js/dist/dashboard-list.min.js'), 'utf8'), context);
+require('../cors_dashboard/frontend/js/dist/dashboard-list.min.js');
 const station = (serial, status = 'online') => ({serial, name: serial, status, is_synced: true});
 let props = {devices: [station('1000000037a7201b'), station('LP_00E04C0CFB9E'), station('RELAY_ATG_DT'),
     station('esp_9896E5124B00'), station('ESP_000000000001', 'offline'), station('MONITOR_70001')],

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 const [option, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (option !== undefined && option !== '--preview')) {
@@ -18,7 +18,7 @@ const React = {
     if (!(index in values)) values[index] = initial;
     return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value; changed = true; }];
   },
-  useRef(initial) { const index = cursor++; return values[index] ||= { current: initial }; },
+  useRef(initial) { const index = cursor++; values[index] ||= { current: initial }; return values[index]; },
   useEffect(fn, deps) {
     const index = cursor++;
     if (!values[index] || deps.some((dep, i) => !Object.is(dep, values[index][i]))) {
@@ -29,9 +29,11 @@ const React = {
 };
 let confirmRemoval = true;
 const window = { CorsUI: { confirmAction: async () => confirmRemoval } };
-const context = vm.createContext({ React, window, console });
+const context = { React, window, console };
+process.once('exit', installBrowserGlobals(context));
 const dist = path.join(__dirname, '../cors_dashboard/frontend/js/dist');
-for (const name of ['dashboard-shared', 'dashboard-forms']) vm.runInContext(fs.readFileSync(path.join(dist, `${name}.min.js`), 'utf8'), context);
+require('../cors_dashboard/frontend/js/dist/dashboard-shared.min.js');
+require('../cors_dashboard/frontend/js/dist/dashboard-forms.min.js');
 let sent;
 let props = { currentUser: { role: 'admin' }, disabled: false,
   device: { serial: 'TEST', status: 'online', timestamp: Date.now() / 1000, is_synced: true,
@@ -81,17 +83,18 @@ function input(tree, name) { return nodes(tree).find(node => node.type === 'inpu
   assert(JSON.stringify(tree).includes('Đang gửi RTCM · 512 B/s'));
   change('password3', '', 'password');
   await tree.props.onSubmit({ preventDefault() {} });
-  assert(!('password3' in sent), 'Blank extra password must not erase stored credential');
+  assert.ok(sent && !Object.hasOwn(sent, 'password3'), 'Blank extra password must not erase stored credential');
   props = { ...props, currentUser: { role: 'viewer' } }; tree = render();
   assert.equal(input(tree, 'password3').props.value, '', 'Viewer must not hydrate extra secrets');
   if (preview) {
+    const attributeNames = new Map([['className', 'class'], ['htmlFor', 'for']]);
     function html(node) {
       if (Array.isArray(node)) return node.map(html).join('');
       if (node == null || typeof node === 'boolean') return '';
       const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
       if (typeof node !== 'object') return escape(node);
       const attrs = Object.entries(node.props).filter(([key, value]) => !key.startsWith('on') && !['key', 'style', 'children'].includes(key) && value != null && value !== false)
-        .map(([key, value]) => ` ${key === 'className' ? 'class' : key === 'htmlFor' ? 'for' : key}="${escape(value)}"`).join('');
+        .map(([key, value]) => ` ${attributeNames.get(key) ?? key}="${escape(value)}"`).join('');
       return `<${node.type}${attrs}>${html(node.children)}</${node.type}>`;
     }
     const css = ['style', 'enterprise-theme', 'dashboard', 'ops-ui'].map(name => fs.readFileSync(path.join(__dirname, `../cors_dashboard/frontend/css/dist/${name}.min.css`), 'utf8')).join('\n');
@@ -108,7 +111,7 @@ function input(tree, name) { return nodes(tree).find(node => node.type === 'inpu
   assert(input(tree, 'serverhost4'), 'Other hosts must remain');
   await tree.props.onSubmit({ preventDefault() {} });
   assert.deepEqual(Array.from(sent.removed_servers), [3]);
-  assert(!('password3' in sent));
+  assert.ok(sent && !Object.hasOwn(sent, 'password3'));
   const saved = window.CorsDashboardShared.removeServiceServers(props.device.service_config, sent.removed_servers);
   props = { ...props, device: { ...props.device, service_config: saved } }; tree = render();
   assert(!input(tree, 'serverhost3'), 'Reload must not restore removed host');

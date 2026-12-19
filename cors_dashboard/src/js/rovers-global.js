@@ -310,6 +310,479 @@ function getRoverConnectionLimit(r, infos) {
         return action ? `<div class="rover-history-session-actions">${action}</div>` : '';
     }
 
+function createRoverExpiryFields(document) {
+    function syncExpiryFields(prefix) {
+        const custom = document.getElementById(`${prefix}-expiry`).value === 'custom';
+        document.getElementById(`${prefix}-expiry-custom`).classList.toggle('d-none', !custom);
+        document.getElementById(`${prefix}-expiry-count`).disabled = !custom;
+        document.getElementById(`${prefix}-expiry-unit`).disabled = !custom;
+    }
+
+    function readExpiryDays(prefix) {
+        const value = document.getElementById(`${prefix}-expiry`).value;
+        if (value !== 'custom') return value === '' ? null : Number(value);
+        const countInput = document.getElementById(`${prefix}-expiry-count`);
+        const count = Number(countInput.value);
+        const unit = Number(document.getElementById(`${prefix}-expiry-unit`).value);
+        const days = count * unit;
+        if (!Number.isSafeInteger(count) || count < 1 || ![1, 7, 30, 365].includes(unit)
+            || !Number.isSafeInteger(days) || !Number.isSafeInteger(days * 86400)) {
+            countInput.setCustomValidity('Nhập số nguyên dương hợp lệ cho thời hạn.');
+            countInput.reportValidity();
+            return undefined;
+        }
+        return days;
+    }
+    return { syncExpiryFields, readExpiryDays };
+}
+
+function createRoverDataSync({ document, getCurrentUser, isAnyRoverModalOpen,
+    fetchRovers, fetchCasterUsers, loadAndRenderMountpoints, renderTable }) {
+    let syncInProgress = false;
+    async function syncData() {
+        if (document.hidden || syncInProgress) {
+            return;
+        }
+
+        const syncTimeEl = document.getElementById('caster-sync-time');
+        if (isAnyRoverModalOpen()) {
+            if (syncTimeEl) syncTimeEl.textContent = 'Sync tạm dừng khi đang chỉnh sửa...';
+            return;
+        }
+
+        syncInProgress = true;
+        try {
+            if (syncTimeEl) syncTimeEl.textContent = 'Syncing...';
+
+            const refreshes = [fetchRovers({ render: false }), fetchCasterUsers({ render: false })];
+            if (getCurrentUser()?.role === 'admin' && document.getElementById('tab-mountpoints-content')?.classList.contains('active')) {
+                refreshes.push(loadAndRenderMountpoints({ background: true }));
+            }
+            await Promise.allSettled(refreshes);
+            renderTable();
+
+            if (syncTimeEl) {
+                const now = new Date();
+                syncTimeEl.textContent = `Last sync: ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            }
+        } finally {
+            syncInProgress = false;
+        }
+    }
+    return syncData;
+}
+
+function createMountpointInventory({ document, window, apiFetchRaw, API_HEADERS,
+    updateCasterSourcesCache, fetchCasterSources, showToast }) {
+    let mountpointsRefreshInProgress = false;
+    function shouldSkipMountpointRefresh(container, background) {
+        if (!container || mountpointsRefreshInProgress) return true;
+        return background && (document.querySelector('.modal.show')
+            || document.getElementById('sync-mountpoints-btn')?.disabled);
+    }
+
+
+    // ✅ Load and render mountpoints into tab
+    async function loadAndRenderMountpoints({ background = false } = {}) {
+        const container = document.getElementById('mountpoints-container');
+        if (shouldSkipMountpointRefresh(container, background)) return;
+        mountpointsRefreshInProgress = true;
+        showMountpointLoading(container, background);
+
+        try {
+            const res = await apiFetchRaw('/api/admin/caster-sources', { headers: API_HEADERS, cache: 'no-store' });
+            if (!res.ok) throw new Error('Failed to fetch sources');
+
+            const data = await res.json();
+            updateCasterSourcesCache(data);
+            const oldSearch = document.getElementById('mountpoints-search');
+            const view = {
+                search: oldSearch?.value || '',
+                domain: document.querySelector('#domain-filter-pills .nav-link.active')?.dataset.domain || 'all',
+                focused: Boolean(oldSearch && document.activeElement === oldSearch),
+                cursor: oldSearch?.selectionStart,
+                selectionEnd: oldSearch?.selectionEnd,
+                scrollTop: container.scrollTop,
+                scrollLeft: container.querySelector('.table-responsive')?.scrollLeft || 0,
+            };
+            const domains = Object.keys(data.by_domain || {}).sort((a, b) => a.localeCompare(b));
+            const sources = data.all || [];
+            const hostOptions = Object.keys(data.by_host || {}).sort((a, b) => a.localeCompare(b));
+
+            let html = `
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" class="btn btn-premium-primary btn-sm px-3" id="new-mountpoint-btn">
+                            <i class="bi bi-plus-circle me-1"></i> Tạo mountpoint
+                        </button>
+                        <button type="button" class="btn btn-outline-info btn-sm px-3" id="sync-mountpoints-btn">
+                            <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Đồng bộ caster
+                        </button>
+                        <span class="text-muted small" aria-live="polite">${data.last_synced_at ? `Cập nhật: ${escapeHtml(new Date(data.last_synced_at * 1000).toLocaleString('vi-VN'))}` : 'Chưa có dữ liệu đồng bộ'}</span>
+                    </div>
+                    <div class="search-input-wrapper" style="max-width: 400px;">
+                        <i class="bi bi-search"></i>
+                        <input type="text" class="form-control premium-input" id="mountpoints-search" aria-label="Tìm mountpoint, identifier hoặc host" placeholder="Tìm tên, identifier, host...">
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <div class="premium-tabs nav nav-pills" id="domain-filter-pills" role="tablist">
+                        <button class="nav-link active" data-domain="all">
+                            <i class="bi bi-grid-fill me-1"></i> Tất cả <span class="badge bg-white bg-opacity-25 ms-1">${sources.length}</span>
+                        </button>
+                        ${domains.map(d => `
+                            <button class="nav-link" data-domain="${escapeHtml(d)}">
+                                <i class="bi bi-hdd-network me-1"></i> ${escapeHtml(d)} <span class="badge bg-white bg-opacity-25 ms-1">${(data.by_domain[d] || []).length}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div class="premium-table-card">
+                    <div class="table-responsive">
+                    <table class="premium-table table-hover">
+                        <thead>
+                            <tr>
+                                <th style="width: 60px;" class="text-center">#</th>
+                                <th>Mountpoint</th>
+                                <th>Identifier</th>
+                                <th>Caster Host</th>
+                                <th>Auth / GGA</th>
+                                <th>Position</th>
+                                <th>Stats</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mountpoints-table-body">
+                            ${sources.length ? sources.map((src, idx) => {
+                                const domain = escapeHtml(src.domain || src.host || '');
+                                const mountpoint = escapeHtml(src.mountpoint || '--');
+                                const rawMountpoint = escapeHtml(src.mountpoint || '');
+                                const identifier = escapeHtml(src.identifier || '--');
+                                const host = escapeHtml(src.host || '');
+                                const latitude = Number(src.latitude);
+                                const longitude = Number(src.longitude);
+                                const hasPosition = Number.isFinite(latitude) && Number.isFinite(longitude) && Boolean(latitude || longitude);
+                                const dataCount = Number(src.datacount || 0);
+                                return `
+                                <tr data-domain="${domain}">
+                                    <td class="text-center"><span class="text-muted small">${idx + 1}</span></td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="name text-info font-monospace fw-bold">${mountpoint}</span>
+                                            <button type="button" class="btn btn-xs btn-link text-secondary p-0 copy-mp" data-mp="${rawMountpoint}" title="Copy">
+                                                <i class="bi bi-clipboard"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td><span class="text-white small">${identifier}</span></td>
+                                    <td><span class="badge bg-dark border border-secondary text-secondary fw-normal px-2 py-1">${domain || '--'}</span></td>
+                                    <td>
+                                        <div class="d-flex gap-2">
+                                            <span class="badge-status ${(src.auth_required === 'B' || src.auth_required === true || String(src.auth_required).toLowerCase() === 'true') ? 'blocked' : 'ok'}" style="font-size:10px">
+                                                ${(src.auth_required === 'B' || src.auth_required === true || String(src.auth_required).toLowerCase() === 'true') ? 'AUTH' : 'OPEN'}
+                                            </span>
+                                            <span class="badge-status ${(src.gga_required === true || String(src.gga_required).toLowerCase() === 'true' || src.gga_required === 1 || String(src.gga_required) === '1') ? 'blocked' : 'ok'}" style="font-size:10px">
+                                                GGA
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="small ${hasPosition ? 'text-white' : 'text-muted'}">
+                                                ${hasPosition ? `${latitude.toFixed(4)}, ${longitude.toFixed(4)}` : '--'}
+                                            </span>
+                                            <span class="badge-status ${src.show_position ? 'ok' : 'blocked'} mt-1" style="width:fit-content; font-size:9px;">
+                                                SHOW POS: ${src.show_position ? 'ON' : 'OFF'}
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="small">
+                                            <span class="text-secondary">Data:</span> <span class="text-success fw-bold">${Number.isFinite(dataCount) ? dataCount : 0}</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-end">
+                                        <div class="d-flex justify-content-end align-items-center gap-2 flex-nowrap">
+                                        <button type="button" class="btn btn-sm btn-outline-info edit-mp" style="min-height:44px;white-space:nowrap" data-index="${idx}" aria-label="Sửa mountpoint ${rawMountpoint}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Sửa</button>
+                                        ${src.on_caster === false ? `<button type="button" class="btn btn-sm btn-outline-warning restore-mp" style="min-height:44px;white-space:nowrap" data-host="${host}" data-mountpoint="${rawMountpoint}"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Khôi phục</button>` : ''}
+                                        <button type="button" class="action-btn text-danger delete-mp" data-host="${host}" data-identifier="${escapeHtml(src.identifier || '')}" data-mountpoint="${rawMountpoint}" title="Xóa mountpoint" aria-label="Xóa mountpoint ${rawMountpoint}"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            `;
+                            }).join('') : '<tr><td colspan="8" class="text-center text-muted py-4">Chưa có mountpoint đã lưu. Nhấn Đồng bộ caster để lấy danh sách hiện có.</td></tr>'}
+                        </tbody>
+                    </table>
+                    </div>
+                </div>
+
+                <div class="mt-4 p-3 bg-dark-subtle rounded border border-secondary border-opacity-25 small">
+                    <div class="d-flex align-items-center gap-2 text-info mb-2">
+                        <i class="bi bi-lightbulb"></i>
+                        <span class="fw-bold text-uppercase" style="letter-spacing: 0.5px">Hướng dẫn nhanh</span>
+                    </div>
+                    <ul class="text-muted mb-0 ps-3">
+                        <li>Sử dụng cột <strong>Mountpoint</strong> khi cấu hình quyền truy cập cho tài khoản Rover.</li>
+                        <li>Trạng thái <strong>AUTH</strong> hiển thị các luồng yêu cầu xác thực tài khoản.</li>
+                        <li>Nhấn vào biểu tượng 📋 để sao chép nhanh tên Mountpoint.</li>
+                    </ul>
+                </div>
+            `;
+
+            container.innerHTML = html;
+
+            const syncButton = document.getElementById('sync-mountpoints-btn');
+            syncButton?.addEventListener('click', async () => {
+                syncButton.disabled = true;
+                syncButton.setAttribute('aria-busy', 'true');
+                const previousLabel = syncButton.innerHTML;
+                syncButton.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Đang đồng bộ…';
+                try {
+                    const response = await apiFetchRaw('/api/admin/caster-sources/sync', { method: 'POST', headers: API_HEADERS });
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.detail || 'Không thể đồng bộ caster');
+                    const results = result.results || [];
+                    const failed = results.filter(item => item.error).map(item => item.host);
+                    showToast(failed.length ? `Đã đồng bộ ${result.synced_hosts}/${results.length} caster. Chưa đồng bộ được: ${failed.join(', ')}. Danh sách đã lưu vẫn được giữ.` : 'Đã đồng bộ danh sách mountpoint', failed.length ? 'warning' : 'success');
+                    updateCasterSourcesCache(null);
+                    await loadAndRenderMountpoints();
+                    document.getElementById('sync-mountpoints-btn')?.focus();
+                } catch (error) {
+                    showToast(error.message, 'danger');
+                } finally {
+                    syncButton.disabled = false;
+                    syncButton.removeAttribute('aria-busy');
+                    syncButton.innerHTML = previousLabel;
+                }
+            });
+
+            // --- Modal Host Population ---
+            const modalHostSelect = document.getElementById('create-mp-host');
+            if (modalHostSelect) {
+                modalHostSelect.innerHTML = hostOptions.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
+            }
+
+            const openMountpointForm = (source = null) => {
+                const form = document.getElementById('create-mp-form');
+                if (!form) return;
+                form.reset();
+                form.dataset.editing = source ? 'true' : 'false';
+                const host = document.getElementById('create-mp-host');
+                const name = document.getElementById('create-mp-name');
+                const password = document.getElementById('create-mp-password');
+                host.disabled = Boolean(source);
+                name.readOnly = Boolean(source);
+                password.required = !source;
+                password.value = '';
+                password.placeholder = source ? 'Không đổi' : '';
+                document.getElementById('mountpoint-password-help').classList.toggle('d-none', !source);
+                document.getElementById('mountpoint-modal-title').textContent = source ? 'Sửa cấu hình Mountpoint' : 'Cấu hình Mountpoint mới';
+                document.getElementById('mountpoint-edit-note').classList.toggle('d-none', !source);
+                document.getElementById('create-mp-btn').innerHTML = source ? '<i class="bi bi-check-lg me-2" aria-hidden="true"></i>Lưu thay đổi' : '<i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Tạo Mountpoint';
+                if (source) {
+                    host.value = source.host;
+                    name.value = source.mountpoint;
+                    document.getElementById('create-mp-identifier').value = source.identifier || '';
+                    document.getElementById('create-mp-lat').value = source.latitude ?? '';
+                    document.getElementById('create-mp-lon').value = source.longitude ?? '';
+                    const enabled = value => [true, 1, '1', 'true', 'B'].includes(value);
+                    document.getElementById('create-mp-auth').checked = enabled(source.auth_required);
+                    document.getElementById('create-mp-gga').checked = enabled(source.gga_required);
+                    document.getElementById('create-mp-showpos').checked = enabled(source.show_position);
+                }
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('createMountpointModal')).show();
+            };
+            document.getElementById('new-mountpoint-btn')?.addEventListener('click', () => openMountpointForm());
+            container.querySelectorAll('.edit-mp').forEach(btn => {
+                btn.onclick = () => openMountpointForm(sources[Number(btn.dataset.index)]);
+            });
+
+            // --- LISTENERS ---
+            const searchInput = document.getElementById('mountpoints-search');
+            const tableBody = document.getElementById('mountpoints-table-body');
+            const rows = tableBody.querySelectorAll('tr');
+
+            const filterRows = () => {
+                const term = (searchInput?.value || '').toLowerCase().trim();
+                const activePill = document.querySelector('#domain-filter-pills .nav-link.active');
+                const selectedDomain = activePill?.dataset.domain || 'all';
+
+                rows.forEach(row => {
+                    const txt = row.textContent.toLowerCase();
+                    const rowDomain = row.dataset.domain;
+                    const matchSearch = !term || txt.includes(term);
+                    const matchDomain = (selectedDomain === 'all' || rowDomain === selectedDomain);
+                    row.classList.toggle('d-none', !(matchSearch && matchDomain));
+                });
+            };
+
+            if (searchInput) searchInput.value = view.search;
+            const pills = Array.from(document.querySelectorAll('#domain-filter-pills .nav-link'));
+            const selectedPill = pills.find(pill => pill.dataset.domain === view.domain) || pills[0];
+            pills.forEach(pill => pill.classList.toggle('active', pill === selectedPill));
+            filterRows();
+            container.scrollTop = view.scrollTop;
+            const scroller = container.querySelector('.table-responsive');
+            if (scroller) scroller.scrollLeft = view.scrollLeft;
+            if (view.focused && searchInput) {
+                searchInput.focus({ preventScroll: true });
+                searchInput.setSelectionRange(view.cursor, view.selectionEnd);
+            }
+            searchInput?.addEventListener('input', filterRows);
+
+            document.querySelectorAll('#domain-filter-pills .nav-link').forEach(pill => {
+                pill.addEventListener('click', () => {
+                    document.querySelectorAll('#domain-filter-pills .nav-link').forEach(p => p.classList.remove('active'));
+                    pill.classList.add('active');
+                    filterRows();
+                });
+            });
+
+            // Action: Copy
+            container.querySelectorAll('.copy-mp').forEach(btn => {
+                btn.onclick = async () => {
+                    const mp = btn.dataset.mp;
+                    try {
+                        await navigator.clipboard.writeText(mp);
+                        showToast(`Đã copy: ${mp}`, 'success');
+                    } catch (error) {
+                        showToast(`Không thể sao chép mountpoint: ${error.message}`, 'danger');
+                    }
+                };
+            });
+
+            // Restore uses saved credentials on the server, never in table markup.
+            container.querySelectorAll('.restore-mp').forEach(btn => {
+                btn.onclick = async () => {
+                    const { host, mountpoint } = btn.dataset;
+                    if (!mountpoint) return;
+                    const confirmed = await window.CorsUI.confirmAction({
+                        title: 'Khôi phục mountpoint',
+                        message: `Khôi phục ${mountpoint} trên ${host} bằng cấu hình đã lưu? Mountpoint đang có trên caster sẽ được giữ nguyên.`,
+                        confirmText: 'Khôi phục',
+                        tone: 'info'
+                    });
+                    if (!confirmed) return;
+                    const label = btn.innerHTML;
+                    btn.disabled = true;
+                    btn.setAttribute('aria-busy', 'true');
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang khôi phục…';
+                    try {
+                        const res = await apiFetchRaw('/api/admin/caster-sources/restore', {
+                            method: 'POST', headers: API_HEADERS,
+                            body: JSON.stringify({ host, mountpoint })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.detail || 'Chưa thể khôi phục mountpoint. Hãy thử lại.');
+                        showToast(data.status === 'already_present' ? 'Mountpoint đã có trên caster; giữ nguyên cấu hình.' : 'Caster đã xác nhận khôi phục mountpoint.', 'success');
+                    } catch (err) {
+                        showToast(err.message, 'danger');
+                    } finally {
+                        btn.disabled = false;
+                        btn.removeAttribute('aria-busy');
+                        btn.innerHTML = label;
+                    }
+                };
+            });
+
+            // Action: Delete
+            container.querySelectorAll('.delete-mp').forEach(btn => {
+                btn.onclick = async () => {
+                    const { host, identifier, mountpoint } = btn.dataset;
+                    if (!mountpoint) return;
+                    const ok = await window.CorsUI.confirmAction({
+                        title: 'Delete mountpoint',
+                        message: `Delete mountpoint ${mountpoint}?`,
+                        confirmText: 'Delete',
+                        tone: 'danger'
+                    });
+                    if (!ok) return;
+
+                    try {
+                        btn.disabled = true;
+                        const res = await apiFetchRaw('/api/admin/caster-sources', {
+                            method: 'DELETE',
+                            headers: API_HEADERS,
+                            body: JSON.stringify({ host, identifier, mountpoint })
+                        });
+                        if (!res.ok) throw new Error((await res.json())?.detail || 'Lỗi khi xóa');
+                        showToast('Đã xóa Mountpoint thành công', 'warning');
+                        await fetchCasterSources({ force: true });
+                        loadAndRenderMountpoints().catch(error => console.error('loadAndRenderMountpoints failed:', error));
+                    } catch (err) {
+                        showToast(err.message, 'danger');
+                        btn.disabled = false;
+                    }
+                };
+            });
+
+            // --- Create MP Form Handler (attached once) ---
+            const createForm = document.getElementById('create-mp-form');
+            if (createForm && !createForm.dataset.listenerAttached) {
+                createForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const btn = document.getElementById('create-mp-btn');
+                    const editing = createForm.dataset.editing === 'true';
+                    const payload = {
+                        host: document.getElementById('create-mp-host').value,
+                        mountpoint: document.getElementById('create-mp-name').value.trim(),
+                        password: document.getElementById('create-mp-password').value.trim(),
+                        identifier: document.getElementById('create-mp-identifier').value.trim(),
+                        latitude: Number.parseFloat(document.getElementById('create-mp-lat').value) || 0,
+                        longitude: Number.parseFloat(document.getElementById('create-mp-lon').value) || 0,
+                        auth_required: document.getElementById('create-mp-auth').checked,
+                        gga_required: document.getElementById('create-mp-gga').checked,
+                        show_position: document.getElementById('create-mp-showpos').checked,
+                        ...(!editing ? {storing_data: true, overlap_data: false, re_positioning: false} : {})
+                    };
+
+                    const label = btn.innerHTML;
+                    try {
+                        btn.disabled = true;
+                        btn.setAttribute('aria-busy', 'true');
+                        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Đang lưu…';
+                        const res = await apiFetchRaw('/api/admin/caster-sources', {
+                            method: editing ? 'PUT' : 'POST',
+                            headers: API_HEADERS,
+                            body: JSON.stringify(payload)
+                        });
+                        if (!res.ok) throw new Error((await res.json())?.detail || 'Lỗi khi tạo');
+
+                        showToast(editing ? 'Đã lưu cấu hình Mountpoint' : 'Đã tạo Mountpoint thành công', 'success');
+                        const modalEl = document.getElementById('createMountpointModal');
+                        if (modalEl) {
+                            const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                            modal.hide();
+                        }
+                        createForm.reset();
+                        await fetchCasterSources({ force: true });
+                        loadAndRenderMountpoints().catch(error => console.error('loadAndRenderMountpoints failed:', error));
+                    } catch (err) {
+                        showToast(err.message, 'danger');
+                    } finally {
+                        btn.disabled = false;
+                        btn.removeAttribute('aria-busy');
+                        btn.innerHTML = label;
+                    }
+                });
+                createForm.dataset.listenerAttached = "true";
+            }
+
+        } catch (e) {
+            console.error("[Mountpoints]", e);
+            if (!background) container.innerHTML = `<div class="alert alert-danger mt-3"><i class="bi bi-exclamation-triangle me-2"></i>Lỗi tải dữ liệu: ${escapeHtml(e.message)}</div>`;
+        } finally {
+            mountpointsRefreshInProgress = false;
+        }
+    }
+    return loadAndRenderMountpoints;
+}
+
+if (typeof document === 'undefined' && typeof module !== 'undefined' && module.exports) {
+    module.exports = { createRoverExpiryFields, createRoverDataSync, createMountpointInventory };
+} else {
 document.addEventListener('DOMContentLoaded', async () => {
     const authenticatedUser = await window.ApiClient.requireAuthenticatedPage();
     if (!authenticatedUser) {
@@ -342,8 +815,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     let casterStats = {};  // Stats từ API
     let availableCasters = [];
     let casterSourcesCache = null;
-    let syncInProgress = false;
-    let mountpointsRefreshInProgress = false;
     let currentRenderedConnectionKeys = new Set();
     let latestMergedRovers = [];
     let showExpiringSoonOnly = false;
@@ -446,30 +917,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         } catch (error) { handleRoverInitializationError(error); }
     }
 
+    const { syncExpiryFields, readExpiryDays } = createRoverExpiryFields(document);
+    const loadAndRenderMountpoints = createMountpointInventory({
+        document, window, apiFetchRaw, API_HEADERS,
+        updateCasterSourcesCache: value => { casterSourcesCache = value; },
+        fetchCasterSources, showToast,
+    });
+    const syncData = createRoverDataSync({
+        document, getCurrentUser: () => currentUser, isAnyRoverModalOpen,
+        fetchRovers, fetchCasterUsers, loadAndRenderMountpoints, renderTable,
+    });
+
     await initializeRoverPageUser();
-
-    function syncExpiryFields(prefix) {
-        const custom = document.getElementById(`${prefix}-expiry`).value === 'custom';
-        document.getElementById(`${prefix}-expiry-custom`).classList.toggle('d-none', !custom);
-        document.getElementById(`${prefix}-expiry-count`).disabled = !custom;
-        document.getElementById(`${prefix}-expiry-unit`).disabled = !custom;
-    }
-
-    function readExpiryDays(prefix) {
-        const value = document.getElementById(`${prefix}-expiry`).value;
-        if (value !== 'custom') return value === '' ? null : Number(value);
-        const countInput = document.getElementById(`${prefix}-expiry-count`);
-        const count = Number(countInput.value);
-        const unit = Number(document.getElementById(`${prefix}-expiry-unit`).value);
-        const days = count * unit;
-        if (!Number.isSafeInteger(count) || count < 1 || ![1, 7, 30, 365].includes(unit)
-            || !Number.isSafeInteger(days) || !Number.isSafeInteger(days * 86400)) {
-            countInput.setCustomValidity('Nhập số nguyên dương hợp lệ cho thời hạn.');
-            countInput.reportValidity();
-            return undefined;
-        }
-        return days;
-    }
 
     function bindExpiryInputs() {
         for (const prefix of ['new', 'edit']) {
@@ -488,7 +947,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function initData() {
         await fetchCasterConfig(); // Load available servers first
         await fetchDevices();
-        
+
         // Parallel load DB and Caster data
         try {
             await Promise.allSettled([
@@ -507,13 +966,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             } else {
                 document.getElementById('admin-live-mountpoints-box')?.classList.add('d-none');
             }
-            
+
             // If admin, show stats and info
             if (currentUser.permissions?.includes('manage:caster')) {
                 document.getElementById('admin-stats-container')?.classList.remove('d-none');
                 document.getElementById('admin-info-alert')?.classList.remove('d-none');
             }
-            
+
             // Periodic sync (every 5s for smoother status updates)
             setInterval(syncData, 5000);
             document.addEventListener('visibilitychange', () => {
@@ -522,7 +981,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // Live-tick for connection durations (every 1s)
             setInterval(updateLiveClocks, 1000);
-            
+
         } catch (e) {
             console.error("Init data error", e);
         }
@@ -545,37 +1004,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const row = document.querySelector(`[data-username-key="${CSS.escape(normalizeUsername(rover))}"]`);
         row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         row?.classList.add('active');
-    }
-
-    async function syncData() {
-        if (document.hidden || syncInProgress) {
-            return;
-        }
-
-        const syncTimeEl = document.getElementById('caster-sync-time');
-        if (isAnyRoverModalOpen()) {
-            if (syncTimeEl) syncTimeEl.textContent = 'Sync tạm dừng khi đang chỉnh sửa...';
-            return;
-        }
-
-        syncInProgress = true;
-        try {
-            if (syncTimeEl) syncTimeEl.textContent = 'Syncing...';
-
-            const refreshes = [fetchRovers({ render: false }), fetchCasterUsers({ render: false })];
-            if (currentUser?.role === 'admin' && document.getElementById('tab-mountpoints-content')?.classList.contains('active')) {
-                refreshes.push(loadAndRenderMountpoints({ background: true }));
-            }
-            await Promise.allSettled(refreshes);
-            renderTable();
-
-            if (syncTimeEl) {
-                const now = new Date();
-                syncTimeEl.textContent = `Last sync: ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
-            }
-        } finally {
-            syncInProgress = false;
-        }
     }
 
     async function refreshDataInPlace() {
@@ -606,7 +1034,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function renderCasterCheckboxes() {
         const createContainer = document.getElementById('target-caster-container');
         const editContainer = document.getElementById('edit-target-caster-container');
-        
+
         if (createContainer) {
             createContainer.innerHTML = '';
             if (availableCasters.length === 0) {
@@ -3062,10 +3490,10 @@ function createRoverRowElement(r) {
         // Rover Dashboard events
         const searchBox = document.getElementById('search-box');
         if (searchBox) searchBox.addEventListener('input', renderTable);
-    
+
         const filterStation = document.getElementById('filter-station');
         if (filterStation) filterStation.addEventListener('change', renderTable);
-    
+
         const filterStatus = document.getElementById('filter-status');
         if (filterStatus) filterStatus.addEventListener('change', renderTable);
 
@@ -3178,15 +3606,15 @@ function createRoverRowElement(r) {
                 }
             });
         }
-    
+
         document.getElementById('refresh-btn').addEventListener('click', async () => {
             const btn = document.getElementById('refresh-btn');
             if (!btn) return;
             const icon = btn.querySelector('i');
             if (icon) icon.classList.add('spin-anim');
-        
+
             await syncData();
-        
+
             if (icon) icon.classList.remove('spin-anim');
             showToast('Đã đồng bộ dữ liệu hệ thống', 'info');
         });
@@ -3254,7 +3682,7 @@ function createRoverRowElement(r) {
                                     <td><span class="text-secondary small">${escapeHtml(bl.blocked_by || 'System')}</span></td>
                                     <td><span class="text-muted small">${escapeHtml(bl.reason || '--')}</span></td>
                                     <td class="text-end">
-                                        <button class="btn btn-sm btn-outline-success unblock-direct-btn py-1 px-3 rounded-pill" 
+                                        <button class="btn btn-sm btn-outline-success unblock-direct-btn py-1 px-3 rounded-pill"
                                             data-username="${escapeHtml(bl.username)}" data-mountpoint="${escapeHtml(bl.mountpoint || '')}">
                                             <i class="bi bi-unlock-fill me-1"></i> Mở khóa
                                         </button>
@@ -3277,7 +3705,7 @@ function createRoverRowElement(r) {
                         confirmText: 'Unblock'
                     });
                     if (!ok) return;
-                    
+
                     try {
                         btn.disabled = true;
                         const res = await apiFetchRaw('/api/caster/unblock-user', {
@@ -3298,409 +3726,6 @@ function createRoverRowElement(r) {
 
         } catch (e) {
             container.innerHTML = `<div class="alert alert-danger">Lỗi: ${e.message}</div>`;
-        }
-    }
-
-    function shouldSkipMountpointRefresh(container, background) {
-        if (!container || mountpointsRefreshInProgress) return true;
-        return background && (document.querySelector('.modal.show')
-            || document.getElementById('sync-mountpoints-btn')?.disabled);
-    }
-
-
-    // ✅ Load and render mountpoints into tab
-    async function loadAndRenderMountpoints({ background = false } = {}) {
-        const container = document.getElementById('mountpoints-container');
-        if (shouldSkipMountpointRefresh(container, background)) return;
-        mountpointsRefreshInProgress = true;
-        showMountpointLoading(container, background);
-
-        try {
-            const res = await apiFetchRaw('/api/admin/caster-sources', { headers: API_HEADERS, cache: 'no-store' });
-            if (!res.ok) throw new Error('Failed to fetch sources');
-            
-            const data = await res.json();
-            casterSourcesCache = data;
-            const oldSearch = document.getElementById('mountpoints-search');
-            const view = {
-                search: oldSearch?.value || '',
-                domain: document.querySelector('#domain-filter-pills .nav-link.active')?.dataset.domain || 'all',
-                focused: Boolean(oldSearch && document.activeElement === oldSearch),
-                cursor: oldSearch?.selectionStart,
-                selectionEnd: oldSearch?.selectionEnd,
-                scrollTop: container.scrollTop,
-                scrollLeft: container.querySelector('.table-responsive')?.scrollLeft || 0,
-            };
-            const domains = Object.keys(data.by_domain || {}).sort((a, b) => a.localeCompare(b));
-            const sources = data.all || [];
-            const hostOptions = Object.keys(data.by_host || {}).sort((a, b) => a.localeCompare(b));
-
-            let html = `
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        <button type="button" class="btn btn-premium-primary btn-sm px-3" id="new-mountpoint-btn">
-                            <i class="bi bi-plus-circle me-1"></i> Tạo mountpoint
-                        </button>
-                        <button type="button" class="btn btn-outline-info btn-sm px-3" id="sync-mountpoints-btn">
-                            <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Đồng bộ caster
-                        </button>
-                        <span class="text-muted small" aria-live="polite">${data.last_synced_at ? `Cập nhật: ${escapeHtml(new Date(data.last_synced_at * 1000).toLocaleString('vi-VN'))}` : 'Chưa có dữ liệu đồng bộ'}</span>
-                    </div>
-                    <div class="search-input-wrapper" style="max-width: 400px;">
-                        <i class="bi bi-search"></i>
-                        <input type="text" class="form-control premium-input" id="mountpoints-search" aria-label="Tìm mountpoint, identifier hoặc host" placeholder="Tìm tên, identifier, host...">
-                    </div>
-                </div>
-
-                <div class="mb-4">
-                    <div class="premium-tabs nav nav-pills" id="domain-filter-pills" role="tablist">
-                        <button class="nav-link active" data-domain="all">
-                            <i class="bi bi-grid-fill me-1"></i> Tất cả <span class="badge bg-white bg-opacity-25 ms-1">${sources.length}</span>
-                        </button>
-                        ${domains.map(d => `
-                            <button class="nav-link" data-domain="${escapeHtml(d)}">
-                                <i class="bi bi-hdd-network me-1"></i> ${escapeHtml(d)} <span class="badge bg-white bg-opacity-25 ms-1">${(data.by_domain[d] || []).length}</span>
-                            </button>
-                        `).join('')}
-                    </div>
-                </div>
-
-                <div class="premium-table-card">
-                    <div class="table-responsive">
-                    <table class="premium-table table-hover">
-                        <thead>
-                            <tr>
-                                <th style="width: 60px;" class="text-center">#</th>
-                                <th>Mountpoint</th>
-                                <th>Identifier</th>
-                                <th>Caster Host</th>
-                                <th>Auth / GGA</th>
-                                <th>Position</th>
-                                <th>Stats</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="mountpoints-table-body">
-                            ${sources.length ? sources.map((src, idx) => {
-                                const domain = escapeHtml(src.domain || src.host || '');
-                                const mountpoint = escapeHtml(src.mountpoint || '--');
-                                const rawMountpoint = escapeHtml(src.mountpoint || '');
-                                const identifier = escapeHtml(src.identifier || '--');
-                                const host = escapeHtml(src.host || '');
-                                const latitude = Number(src.latitude);
-                                const longitude = Number(src.longitude);
-                                const hasPosition = Number.isFinite(latitude) && Number.isFinite(longitude) && Boolean(latitude || longitude);
-                                const dataCount = Number(src.datacount || 0);
-                                return `
-                                <tr data-domain="${domain}">
-                                    <td class="text-center"><span class="text-muted small">${idx + 1}</span></td>
-                                    <td>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span class="name text-info font-monospace fw-bold">${mountpoint}</span>
-                                            <button type="button" class="btn btn-xs btn-link text-secondary p-0 copy-mp" data-mp="${rawMountpoint}" title="Copy">
-                                                <i class="bi bi-clipboard"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-                                    <td><span class="text-white small">${identifier}</span></td>
-                                    <td><span class="badge bg-dark border border-secondary text-secondary fw-normal px-2 py-1">${domain || '--'}</span></td>
-                                    <td>
-                                        <div class="d-flex gap-2">
-                                            <span class="badge-status ${(src.auth_required === 'B' || src.auth_required === true || String(src.auth_required).toLowerCase() === 'true') ? 'blocked' : 'ok'}" style="font-size:10px">
-                                                ${(src.auth_required === 'B' || src.auth_required === true || String(src.auth_required).toLowerCase() === 'true') ? 'AUTH' : 'OPEN'}
-                                            </span>
-                                            <span class="badge-status ${(src.gga_required === true || String(src.gga_required).toLowerCase() === 'true' || src.gga_required === 1 || String(src.gga_required) === '1') ? 'blocked' : 'ok'}" style="font-size:10px">
-                                                GGA
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex flex-column">
-                                            <span class="small ${hasPosition ? 'text-white' : 'text-muted'}">
-                                                ${hasPosition ? `${latitude.toFixed(4)}, ${longitude.toFixed(4)}` : '--'}
-                                            </span>
-                                            <span class="badge-status ${src.show_position ? 'ok' : 'blocked'} mt-1" style="width:fit-content; font-size:9px;">
-                                                SHOW POS: ${src.show_position ? 'ON' : 'OFF'}
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="small">
-                                            <span class="text-secondary">Data:</span> <span class="text-success fw-bold">${Number.isFinite(dataCount) ? dataCount : 0}</span>
-                                        </div>
-                                    </td>
-                                    <td class="text-end">
-                                        <div class="d-flex justify-content-end align-items-center gap-2 flex-nowrap">
-                                        <button type="button" class="btn btn-sm btn-outline-info edit-mp" style="min-height:44px;white-space:nowrap" data-index="${idx}" aria-label="Sửa mountpoint ${rawMountpoint}"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Sửa</button>
-                                        ${src.on_caster === false ? `<button type="button" class="btn btn-sm btn-outline-warning restore-mp" style="min-height:44px;white-space:nowrap" data-host="${host}" data-mountpoint="${rawMountpoint}"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Khôi phục</button>` : ''}
-                                        <button type="button" class="action-btn text-danger delete-mp" data-host="${host}" data-identifier="${escapeHtml(src.identifier || '')}" data-mountpoint="${rawMountpoint}" title="Xóa mountpoint" aria-label="Xóa mountpoint ${rawMountpoint}"><i class="bi bi-trash3" aria-hidden="true"></i></button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            `;
-                            }).join('') : '<tr><td colspan="8" class="text-center text-muted py-4">Chưa có mountpoint đã lưu. Nhấn Đồng bộ caster để lấy danh sách hiện có.</td></tr>'}
-                        </tbody>
-                    </table>
-                    </div>
-                </div>
-
-                <div class="mt-4 p-3 bg-dark-subtle rounded border border-secondary border-opacity-25 small">
-                    <div class="d-flex align-items-center gap-2 text-info mb-2">
-                        <i class="bi bi-lightbulb"></i>
-                        <span class="fw-bold text-uppercase" style="letter-spacing: 0.5px">Hướng dẫn nhanh</span>
-                    </div>
-                    <ul class="text-muted mb-0 ps-3">
-                        <li>Sử dụng cột <strong>Mountpoint</strong> khi cấu hình quyền truy cập cho tài khoản Rover.</li>
-                        <li>Trạng thái <strong>AUTH</strong> hiển thị các luồng yêu cầu xác thực tài khoản.</li>
-                        <li>Nhấn vào biểu tượng 📋 để sao chép nhanh tên Mountpoint.</li>
-                    </ul>
-                </div>
-            `;
-
-            container.innerHTML = html;
-
-            const syncButton = document.getElementById('sync-mountpoints-btn');
-            syncButton?.addEventListener('click', async () => {
-                syncButton.disabled = true;
-                syncButton.setAttribute('aria-busy', 'true');
-                const previousLabel = syncButton.innerHTML;
-                syncButton.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> Đang đồng bộ…';
-                try {
-                    const response = await apiFetchRaw('/api/admin/caster-sources/sync', { method: 'POST', headers: API_HEADERS });
-                    const result = await response.json();
-                    if (!response.ok) throw new Error(result.detail || 'Không thể đồng bộ caster');
-                    const results = result.results || [];
-                    const failed = results.filter(item => item.error).map(item => item.host);
-                    showToast(failed.length ? `Đã đồng bộ ${result.synced_hosts}/${results.length} caster. Chưa đồng bộ được: ${failed.join(', ')}. Danh sách đã lưu vẫn được giữ.` : 'Đã đồng bộ danh sách mountpoint', failed.length ? 'warning' : 'success');
-                    casterSourcesCache = null;
-                    await loadAndRenderMountpoints();
-                    document.getElementById('sync-mountpoints-btn')?.focus();
-                } catch (error) {
-                    showToast(error.message, 'danger');
-                } finally {
-                    syncButton.disabled = false;
-                    syncButton.removeAttribute('aria-busy');
-                    syncButton.innerHTML = previousLabel;
-                }
-            });
-
-            // --- Modal Host Population ---
-            const modalHostSelect = document.getElementById('create-mp-host');
-            if (modalHostSelect) {
-                modalHostSelect.innerHTML = hostOptions.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
-            }
-
-            const openMountpointForm = (source = null) => {
-                const form = document.getElementById('create-mp-form');
-                if (!form) return;
-                form.reset();
-                form.dataset.editing = source ? 'true' : 'false';
-                const host = document.getElementById('create-mp-host');
-                const name = document.getElementById('create-mp-name');
-                const password = document.getElementById('create-mp-password');
-                host.disabled = Boolean(source);
-                name.readOnly = Boolean(source);
-                password.required = !source;
-                password.value = '';
-                password.placeholder = source ? 'Không đổi' : '';
-                document.getElementById('mountpoint-password-help').classList.toggle('d-none', !source);
-                document.getElementById('mountpoint-modal-title').textContent = source ? 'Sửa cấu hình Mountpoint' : 'Cấu hình Mountpoint mới';
-                document.getElementById('mountpoint-edit-note').classList.toggle('d-none', !source);
-                document.getElementById('create-mp-btn').innerHTML = source ? '<i class="bi bi-check-lg me-2" aria-hidden="true"></i>Lưu thay đổi' : '<i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Tạo Mountpoint';
-                if (source) {
-                    host.value = source.host;
-                    name.value = source.mountpoint;
-                    document.getElementById('create-mp-identifier').value = source.identifier || '';
-                    document.getElementById('create-mp-lat').value = source.latitude ?? '';
-                    document.getElementById('create-mp-lon').value = source.longitude ?? '';
-                    const enabled = value => [true, 1, '1', 'true', 'B'].includes(value);
-                    document.getElementById('create-mp-auth').checked = enabled(source.auth_required);
-                    document.getElementById('create-mp-gga').checked = enabled(source.gga_required);
-                    document.getElementById('create-mp-showpos').checked = enabled(source.show_position);
-                }
-                bootstrap.Modal.getOrCreateInstance(document.getElementById('createMountpointModal')).show();
-            };
-            document.getElementById('new-mountpoint-btn')?.addEventListener('click', () => openMountpointForm());
-            container.querySelectorAll('.edit-mp').forEach(btn => {
-                btn.onclick = () => openMountpointForm(sources[Number(btn.dataset.index)]);
-            });
-
-            // --- LISTENERS ---
-            const searchInput = document.getElementById('mountpoints-search');
-            const tableBody = document.getElementById('mountpoints-table-body');
-            const rows = tableBody.querySelectorAll('tr');
-
-            const filterRows = () => {
-                const term = (searchInput?.value || '').toLowerCase().trim();
-                const activePill = document.querySelector('#domain-filter-pills .nav-link.active');
-                const selectedDomain = activePill?.dataset.domain || 'all';
-
-                rows.forEach(row => {
-                    const txt = row.textContent.toLowerCase();
-                    const rowDomain = row.dataset.domain;
-                    const matchSearch = !term || txt.includes(term);
-                    const matchDomain = (selectedDomain === 'all' || rowDomain === selectedDomain);
-                    row.classList.toggle('d-none', !(matchSearch && matchDomain));
-                });
-            };
-
-            if (searchInput) searchInput.value = view.search;
-            const pills = Array.from(document.querySelectorAll('#domain-filter-pills .nav-link'));
-            const selectedPill = pills.find(pill => pill.dataset.domain === view.domain) || pills[0];
-            pills.forEach(pill => pill.classList.toggle('active', pill === selectedPill));
-            filterRows();
-            container.scrollTop = view.scrollTop;
-            const scroller = container.querySelector('.table-responsive');
-            if (scroller) scroller.scrollLeft = view.scrollLeft;
-            if (view.focused && searchInput) {
-                searchInput.focus({ preventScroll: true });
-                searchInput.setSelectionRange(view.cursor, view.selectionEnd);
-            }
-            searchInput?.addEventListener('input', filterRows);
-
-            document.querySelectorAll('#domain-filter-pills .nav-link').forEach(pill => {
-                pill.addEventListener('click', () => {
-                    document.querySelectorAll('#domain-filter-pills .nav-link').forEach(p => p.classList.remove('active'));
-                    pill.classList.add('active');
-                    filterRows();
-                });
-            });
-
-            // Action: Copy
-            container.querySelectorAll('.copy-mp').forEach(btn => {
-                btn.onclick = async () => {
-                    const mp = btn.dataset.mp;
-                    try {
-                        await navigator.clipboard.writeText(mp);
-                        showToast(`Đã copy: ${mp}`, 'success');
-                    } catch (error) {
-                        showToast(`Không thể sao chép mountpoint: ${error.message}`, 'danger');
-                    }
-                };
-            });
-
-            // Restore uses saved credentials on the server, never in table markup.
-            container.querySelectorAll('.restore-mp').forEach(btn => {
-                btn.onclick = async () => {
-                    const { host, mountpoint } = btn.dataset;
-                    if (!mountpoint) return;
-                    const confirmed = await window.CorsUI.confirmAction({
-                        title: 'Khôi phục mountpoint',
-                        message: `Khôi phục ${mountpoint} trên ${host} bằng cấu hình đã lưu? Mountpoint đang có trên caster sẽ được giữ nguyên.`,
-                        confirmText: 'Khôi phục',
-                        tone: 'info'
-                    });
-                    if (!confirmed) return;
-                    const label = btn.innerHTML;
-                    btn.disabled = true;
-                    btn.setAttribute('aria-busy', 'true');
-                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang khôi phục…';
-                    try {
-                        const res = await apiFetchRaw('/api/admin/caster-sources/restore', {
-                            method: 'POST', headers: API_HEADERS,
-                            body: JSON.stringify({ host, mountpoint })
-                        });
-                        const data = await res.json();
-                        if (!res.ok) throw new Error(data.detail || 'Chưa thể khôi phục mountpoint. Hãy thử lại.');
-                        showToast(data.status === 'already_present' ? 'Mountpoint đã có trên caster; giữ nguyên cấu hình.' : 'Caster đã xác nhận khôi phục mountpoint.', 'success');
-                    } catch (err) {
-                        showToast(err.message, 'danger');
-                    } finally {
-                        btn.disabled = false;
-                        btn.removeAttribute('aria-busy');
-                        btn.innerHTML = label;
-                    }
-                };
-            });
-
-            // Action: Delete
-            container.querySelectorAll('.delete-mp').forEach(btn => {
-                btn.onclick = async () => {
-                    const { host, identifier, mountpoint } = btn.dataset;
-                    if (!mountpoint) return;
-                    const ok = await window.CorsUI.confirmAction({
-                        title: 'Delete mountpoint',
-                        message: `Delete mountpoint ${mountpoint}?`,
-                        confirmText: 'Delete',
-                        tone: 'danger'
-                    });
-                    if (!ok) return;
-
-                    try {
-                        btn.disabled = true;
-                        const res = await apiFetchRaw('/api/admin/caster-sources', {
-                            method: 'DELETE',
-                            headers: API_HEADERS,
-                            body: JSON.stringify({ host, identifier, mountpoint })
-                        });
-                        if (!res.ok) throw new Error((await res.json())?.detail || 'Lỗi khi xóa');
-                        showToast('Đã xóa Mountpoint thành công', 'warning');
-                        await fetchCasterSources({ force: true });
-                        loadAndRenderMountpoints().catch(error => console.error('loadAndRenderMountpoints failed:', error));
-                    } catch (err) {
-                        showToast(err.message, 'danger');
-                        btn.disabled = false;
-                    }
-                };
-            });
-
-            // --- Create MP Form Handler (attached once) ---
-            const createForm = document.getElementById('create-mp-form');
-            if (createForm && !createForm.dataset.listenerAttached) {
-                createForm.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const btn = document.getElementById('create-mp-btn');
-                    const editing = createForm.dataset.editing === 'true';
-                    const payload = {
-                        host: document.getElementById('create-mp-host').value,
-                        mountpoint: document.getElementById('create-mp-name').value.trim(),
-                        password: document.getElementById('create-mp-password').value.trim(),
-                        identifier: document.getElementById('create-mp-identifier').value.trim(),
-                        latitude: Number.parseFloat(document.getElementById('create-mp-lat').value) || 0,
-                        longitude: Number.parseFloat(document.getElementById('create-mp-lon').value) || 0,
-                        auth_required: document.getElementById('create-mp-auth').checked,
-                        gga_required: document.getElementById('create-mp-gga').checked,
-                        show_position: document.getElementById('create-mp-showpos').checked,
-                        ...(!editing ? {storing_data: true, overlap_data: false, re_positioning: false} : {})
-                    };
-
-                    const label = btn.innerHTML;
-                    try {
-                        btn.disabled = true;
-                        btn.setAttribute('aria-busy', 'true');
-                        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Đang lưu…';
-                        const res = await apiFetchRaw('/api/admin/caster-sources', {
-                            method: editing ? 'PUT' : 'POST',
-                            headers: API_HEADERS,
-                            body: JSON.stringify(payload)
-                        });
-                        if (!res.ok) throw new Error((await res.json())?.detail || 'Lỗi khi tạo');
-                        
-                        showToast(editing ? 'Đã lưu cấu hình Mountpoint' : 'Đã tạo Mountpoint thành công', 'success');
-                        const modalEl = document.getElementById('createMountpointModal');
-                        if (modalEl) {
-                            const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
-                            modal.hide();
-                        }
-                        createForm.reset();
-                        await fetchCasterSources({ force: true });
-                        loadAndRenderMountpoints().catch(error => console.error('loadAndRenderMountpoints failed:', error));
-                    } catch (err) {
-                        showToast(err.message, 'danger');
-                    } finally {
-                        btn.disabled = false;
-                        btn.removeAttribute('aria-busy');
-                        btn.innerHTML = label;
-                    }
-                });
-                createForm.dataset.listenerAttached = "true";
-            }
-
-        } catch (e) {
-            console.error("[Mountpoints]", e);
-            if (!background) container.innerHTML = `<div class="alert alert-danger mt-3"><i class="bi bi-exclamation-triangle me-2"></i>Lỗi tải dữ liệu: ${escapeHtml(e.message)}</div>`;
-        } finally {
-            mountpointsRefreshInProgress = false;
         }
     }
 
@@ -3727,4 +3752,5 @@ function createRoverRowElement(r) {
         }
     });
 });
+}
 }

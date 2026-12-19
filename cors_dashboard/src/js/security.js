@@ -9,9 +9,9 @@ function escapeHtml(value) {
 }
 
 {
-    function formatRelativeTime(timestamp) {
+    function formatRelativeTime(timestamp, now = Date.now()) {
         if (!timestamp) return '—';
-        const diff = Math.max(0, Math.floor(Date.now() / 1000 - timestamp));
+        const diff = Math.max(0, Math.floor(now / 1000 - timestamp));
         if (diff < 15) return '<span class="text-success fw-bold"><i class="bi bi-circle-fill me-1" style="font-size:0.5rem;"></i>Vừa xong</span>';
         if (diff < 60) return `<span class="text-success">${diff}s trước</span>`;
         if (diff < 3600) return `${Math.floor(diff / 60)} phút trước`;
@@ -19,7 +19,9 @@ function escapeHtml(value) {
         return `${Math.floor(diff / 86400)} ngày trước`;
     }
 
-document.addEventListener('DOMContentLoaded', async () => {
+if (typeof module === 'object' && module.exports) {
+    module.exports = { createSecurityRenderers, formatRelativeTime };
+} else document.addEventListener('DOMContentLoaded', async () => {
     const currentUser = await window.ApiClient.requireAuthenticatedPage();
     if (!currentUser) {
         return;
@@ -28,6 +30,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const refreshBtn = document.getElementById('refresh-btn');
     const blacklistTableBody = document.getElementById('blacklist-table-body');
     const tempBlockedTableBody = document.getElementById('temp-blocked-table-body');
+    const { updateDashboardMetrics, renderBlacklistTable, renderTemporaryBlocksTable, renderBlockHistory, renderActiveSessions } =
+        createSecurityRenderers({ document, blacklistTableBody, tempBlockedTableBody, updateThreatLevel });
     const suspiciousIpsContainer = document.getElementById('suspicious-ips-container');
     const blockIpForm = document.getElementById('block-ip-form');
     const ipToBlockInput = document.getElementById('ip-to-block');
@@ -330,180 +334,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else {
             attackAlert.classList.add('d-none');
         }
-    }
-
-    function updateDashboardMetrics(stats, settings) {
-        document.getElementById('blocked-ips-count').textContent = stats.blocked_ips_count;
-        document.getElementById('permanent-blacklist-count').textContent = stats.permanent_blacklist_count;
-        document.getElementById('total-ips-tracked').textContent = stats.total_ips_tracked;
-        document.getElementById('threats-count').textContent = stats.blocked_ips_count + stats.permanent_blacklist_count;
-
-        // Historical bans are a protection result, not evidence of a current attack.
-        const modules = [settings.firewall_enabled, settings.vpn_detection_enabled, settings.pattern_analysis_enabled].filter(Boolean).length;
-        let label = 'Đang bảo vệ', tone = 'bg-success', level = 1;
-        if (stats.attack_mode) {
-            label = 'Lưu lượng bất thường'; tone = 'bg-danger'; level = 5;
-        } else if (modules === 0) {
-            label = 'Đã tắt bảo vệ'; tone = 'bg-danger'; level = 5;
-        } else if (modules < 3) {
-            label = 'Bảo vệ một phần'; tone = 'bg-warning text-dark'; level = modules === 1 ? 4 : 3;
-        }
-        updateThreatLevel(level);
-        const badge = document.getElementById('system-status-badge');
-        badge.textContent = label;
-        badge.className = `badge ${tone}`;
-    }
-
-    function renderBlacklistTable(blacklistedIps) {
-        blacklistTableBody.innerHTML = '';
-        if (blacklistedIps.length === 0) {
-            blacklistTableBody.innerHTML = `<tr><td colspan="4"><div class="ops-empty-state"><i class="bi bi-shield-check"></i><span>No blacklisted IPs</span></div></td></tr>`;
-            return;
-        }
-        blacklistedIps.forEach(block => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><code>${escapeHtml(block.ip)}</code></td>
-                <td>${block.blocked_at ? escapeHtml(new Date(block.blocked_at * 1000).toLocaleString('vi-VN')) : 'Chưa có thời điểm (lệnh cũ)'}<br><small class="text-muted">Vĩnh viễn · đến khi mở chặn</small></td>
-                <td>${escapeHtml(block.reason || 'Chưa ghi nhận lý do')}<br><small class="text-muted">${block.nginx_reload_requested ? 'Ứng dụng · đã gửi lệnh cập nhật Nginx' : 'Chặn tại ứng dụng'}</small></td>
-                <td class="text-end">
-                    <button class="btn btn-sm btn-outline-primary unblock-btn" data-ip="${escapeHtml(block.ip)}">
-                        <i class="bi bi-unlock-fill me-1"></i>Unblock
-                    </button>
-                </td>
-            `;
-            blacklistTableBody.appendChild(tr);
-        });
-    }
-    
-    function renderTemporaryBlocksTable(tempBlocks) {
-        tempBlockedTableBody.innerHTML = '';
-        if (tempBlocks.length === 0) {
-            tempBlockedTableBody.innerHTML = `<tr><td colspan="4"><div class="ops-empty-state"><i class="bi bi-shield-check"></i><span>No temporary blocks</span></div></td></tr>`;
-            return;
-        }
-        tempBlocks.forEach(block => {
-            const seconds = Math.max(0, Math.ceil(block.remaining_seconds));
-            const remaining = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><code>${escapeHtml(block.ip)}</code></td>
-                <td class="ops-text-warn">${remaining}</td>
-                <td>${escapeHtml(block.reason || 'N/A')}</td>
-                <td class="text-end">
-                    <button class="btn btn-sm btn-outline-primary unblock-btn" data-ip="${escapeHtml(block.ip)}">
-                        <i class="bi bi-unlock-fill me-1"></i>Unblock
-                    </button>
-                </td>
-            `;
-            tempBlockedTableBody.appendChild(tr);
-        });
-    }
-    
-    function renderBlockHistory(events) {
-        const container = document.getElementById('block-history-body');
-        if (!events.length) {
-            container.innerHTML = '<tr><td colspan="5"><div class="ops-empty-state">Chưa ghi nhận lượt chặn gần đây</div></td></tr>';
-            return;
-        }
-        container.innerHTML = events.map(event => {
-            const sources = {http_rate_limit:'Giới hạn HTTP', security_gate:'Security Gate', login:'Đăng nhập / quản trị'};
-            return `<tr><td>${escapeHtml(new Date(event.last_seen * 1000).toLocaleTimeString('vi-VN'))}</td><td><code>${escapeHtml(event.ip)}</code></td><td>${escapeHtml(sources[event.source] || event.source)}</td><td>${escapeHtml(event.reason)}</td><td class="text-end">${escapeHtml(event.count)}</td></tr>`;
-        }).join('');
-    }
-
-
-    function renderActiveSessions(sessions, error = null, history = false) {
-        const tbody = document.getElementById('active-sessions-table-body');
-        const badge = document.getElementById('active-sessions-badge');
-        if (badge) badge.textContent = error ? 'Chưa xác định' : `${sessions.length} phiên đang hoạt động`;
-        if (!tbody) return;
-
-        if (error && !sessions.length) {
-            tbody.innerHTML = `<tr><td colspan="7"><div class="ops-empty-state text-warning"><i class="bi bi-exclamation-triangle me-2"></i><span>Không thể tải danh sách phiên (${escapeHtml(error)})</span></div></td></tr>`;
-            return;
-        }
-
-        if (!sessions.length) {
-            tbody.innerHTML = `<tr><td colspan="7"><div class="ops-empty-state"><i class="bi bi-shield-check"></i><span>${history ? 'Chưa có lịch sử đăng nhập' : 'Không có phiên đăng nhập nào đang hoạt động'}</span></div></td></tr>`;
-            return;
-        }
-
-        const roleBadges = {
-            admin: 'bg-danger',
-            coordinator: 'bg-primary',
-            viewer: 'bg-secondary'
-        };
-
-        tbody.innerHTML = sessions.map(s => {
-            const roleBadge = roleBadges[s.role] || 'bg-secondary';
-            const currentBadge = s.is_current 
-                ? '<span class="badge bg-success ms-1"><i class="bi bi-person-check-fill me-1"></i>Phiên này (Bạn)</span>' 
-                : '';
-
-            const localIpDisplay = s.local_ip
-                ? `<div class="d-flex align-items-center">
-                    <span class="badge bg-dark-subtle border border-primary-subtle text-primary fw-medium">
-                        <i class="bi bi-pc-display me-1"></i>${escapeHtml(s.local_ip)}
-                    </span>
-                   </div>`
-                : `<span class="text-muted small"><i class="bi bi-hdd-network me-1"></i>Chung IP mạng</span>`;
-
-            const deviceName = escapeHtml(s.device_name || 'Không xác định');
-            let deviceIcon = 'bi-laptop';
-            if (/ipad/i.test(s.device_name || '')) deviceIcon = 'bi-tablet';
-            else if (/iphone|ipod|android/i.test(`${s.device_name || ''} ${s.user_agent || ''}`)) deviceIcon = 'bi-phone';
-            const deviceIdShort = escapeHtml((s.device_id || '').slice(0, 10));
-
-            let sessionState = 'Không hoạt động';
-            if (s.is_online) sessionState = 'Đang hoạt động';
-            if (s.is_expired) sessionState = 'Hết hạn';
-            if (s.is_revoked) sessionState = 'Đã thu hồi';
-            let actionButtons;
-            if (s.is_revoked || s.is_expired) actionButtons = `<span class="badge bg-secondary">${sessionState}</span>`;
-            else if (s.is_current) actionButtons = `<span class="badge bg-dark-subtle text-muted border px-2 py-1"><i class="bi bi-shield-check me-1"></i>Đang sử dụng</span>`;
-            else actionButtons = `<div class="btn-group btn-group-sm">
-                    <button class="btn btn-sm btn-outline-warning revoke-session-btn" 
-                            data-session-id="${escapeHtml(s.session_id)}" 
-                            data-username="${escapeHtml(s.username)}"
-                            data-local-ip="${escapeHtml(s.local_ip || '')}"
-                            data-device="${escapeHtml(s.device_name || '')}"
-                            title="Đăng xuất riêng máy này">
-                        <i class="bi bi-box-arrow-right me-1"></i>Đăng xuất
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger block-device-btn" 
-                            data-device-id="${escapeHtml(s.device_id)}" 
-                            data-username="${escapeHtml(s.username)}"
-                            data-device-name="${escapeHtml(s.device_name || '')}"
-                            data-local-ip="${escapeHtml(s.local_ip || '')}"
-                            data-ip="${escapeHtml(s.ip_address)}"
-                            title="Chặn riêng máy tính này, không ảnh hưởng toàn mạng">
-                        <i class="bi bi-ban me-1"></i>Chặn máy
-                    </button>
-                   </div>`;
-
-            return `<tr>
-                <td>
-                    <div class="fw-bold">${escapeHtml(s.full_name || s.username)} ${currentBadge}</div>
-                    <div class="small text-muted font-monospace">${escapeHtml(s.username)} <span class="badge ${roleBadge} ms-1" style="font-size:0.65rem;">${escapeHtml((s.role || '').toUpperCase())}</span></div>
-                </td>
-                <td>
-                    <code class="px-2 py-1 bg-dark-subtle rounded border border-secondary-subtle">${escapeHtml(s.ip_address)}</code>
-                </td>
-                <td>
-                    ${localIpDisplay}
-                    <div class="small text-muted font-monospace" style="font-size: 0.72rem;">ID: ${deviceIdShort}…</div>
-                </td>
-                <td>
-                    <div class="text-truncate" style="max-width: 220px;" title="${escapeHtml(s.user_agent || '')}">
-                        <i class="bi ${deviceIcon} me-1 text-info" aria-hidden="true"></i>${deviceName}
-                    </div>
-                </td>
-                <td><small class="text-muted">${escapeHtml(new Date(s.created_at * 1000).toLocaleString('vi-VN'))}</small></td>
-                <td><small>${formatRelativeTime(s.last_active_at)}</small>${history ? `<div class="small text-muted">${sessionState}</div>` : ''}</td>
-                <td class="text-end">${actionButtons}</td>
-            </tr>`;
-        }).join('');
     }
 
     function renderBlockedDevices(devices, error = null) {
@@ -1018,4 +848,182 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     init().catch(error => console.error('init failed:', error));
 });
+
+function createSecurityRenderers({ document, blacklistTableBody, tempBlockedTableBody, updateThreatLevel }) {
+    function updateDashboardMetrics(stats, settings) {
+        document.getElementById('blocked-ips-count').textContent = stats.blocked_ips_count;
+        document.getElementById('permanent-blacklist-count').textContent = stats.permanent_blacklist_count;
+        document.getElementById('total-ips-tracked').textContent = stats.total_ips_tracked;
+        document.getElementById('threats-count').textContent = stats.blocked_ips_count + stats.permanent_blacklist_count;
+
+        // Historical bans are a protection result, not evidence of a current attack.
+        const modules = [settings.firewall_enabled, settings.vpn_detection_enabled, settings.pattern_analysis_enabled].filter(Boolean).length;
+        let label = 'Đang bảo vệ', tone = 'bg-success', level = 1;
+        if (stats.attack_mode) {
+            label = 'Lưu lượng bất thường'; tone = 'bg-danger'; level = 5;
+        } else if (modules === 0) {
+            label = 'Đã tắt bảo vệ'; tone = 'bg-danger'; level = 5;
+        } else if (modules < 3) {
+            label = 'Bảo vệ một phần'; tone = 'bg-warning text-dark'; level = modules === 1 ? 4 : 3;
+        }
+        updateThreatLevel(level);
+        const badge = document.getElementById('system-status-badge');
+        badge.textContent = label;
+        badge.className = `badge ${tone}`;
+    }
+
+    function renderBlacklistTable(blacklistedIps) {
+        blacklistTableBody.innerHTML = '';
+        if (blacklistedIps.length === 0) {
+            blacklistTableBody.innerHTML = `<tr><td colspan="4"><div class="ops-empty-state"><i class="bi bi-shield-check"></i><span>No blacklisted IPs</span></div></td></tr>`;
+            return;
+        }
+        blacklistedIps.forEach(block => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><code>${escapeHtml(block.ip)}</code></td>
+                <td>${block.blocked_at ? escapeHtml(new Date(block.blocked_at * 1000).toLocaleString('vi-VN')) : 'Chưa có thời điểm (lệnh cũ)'}<br><small class="text-muted">Vĩnh viễn · đến khi mở chặn</small></td>
+                <td>${escapeHtml(block.reason || 'Chưa ghi nhận lý do')}<br><small class="text-muted">${block.nginx_reload_requested ? 'Ứng dụng · đã gửi lệnh cập nhật Nginx' : 'Chặn tại ứng dụng'}</small></td>
+                <td class="text-end">
+                    <button class="btn btn-sm btn-outline-primary unblock-btn" data-ip="${escapeHtml(block.ip)}">
+                        <i class="bi bi-unlock-fill me-1"></i>Unblock
+                    </button>
+                </td>
+            `;
+            blacklistTableBody.appendChild(tr);
+        });
+    }
+
+    function renderTemporaryBlocksTable(tempBlocks) {
+        tempBlockedTableBody.innerHTML = '';
+        if (tempBlocks.length === 0) {
+            tempBlockedTableBody.innerHTML = `<tr><td colspan="4"><div class="ops-empty-state"><i class="bi bi-shield-check"></i><span>No temporary blocks</span></div></td></tr>`;
+            return;
+        }
+        tempBlocks.forEach(block => {
+            const seconds = Math.max(0, Math.ceil(block.remaining_seconds));
+            const remaining = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><code>${escapeHtml(block.ip)}</code></td>
+                <td class="ops-text-warn">${remaining}</td>
+                <td>${escapeHtml(block.reason || 'N/A')}</td>
+                <td class="text-end">
+                    <button class="btn btn-sm btn-outline-primary unblock-btn" data-ip="${escapeHtml(block.ip)}">
+                        <i class="bi bi-unlock-fill me-1"></i>Unblock
+                    </button>
+                </td>
+            `;
+            tempBlockedTableBody.appendChild(tr);
+        });
+    }
+
+    function renderBlockHistory(events) {
+        const container = document.getElementById('block-history-body');
+        if (!events.length) {
+            container.innerHTML = '<tr><td colspan="5"><div class="ops-empty-state">Chưa ghi nhận lượt chặn gần đây</div></td></tr>';
+            return;
+        }
+        container.innerHTML = events.map(event => {
+            const sources = {http_rate_limit:'Giới hạn HTTP', security_gate:'Security Gate', login:'Đăng nhập / quản trị'};
+            return `<tr><td>${escapeHtml(new Date(event.last_seen * 1000).toLocaleTimeString('vi-VN'))}</td><td><code>${escapeHtml(event.ip)}</code></td><td>${escapeHtml(sources[event.source] || event.source)}</td><td>${escapeHtml(event.reason)}</td><td class="text-end">${escapeHtml(event.count)}</td></tr>`;
+        }).join('');
+    }
+
+
+    function renderActiveSessions(sessions, error = null, history = false) {
+        const tbody = document.getElementById('active-sessions-table-body');
+        const badge = document.getElementById('active-sessions-badge');
+        if (badge) badge.textContent = error ? 'Chưa xác định' : `${sessions.length} phiên đang hoạt động`;
+        if (!tbody) return;
+
+        if (error && !sessions.length) {
+            tbody.innerHTML = `<tr><td colspan="7"><div class="ops-empty-state text-warning"><i class="bi bi-exclamation-triangle me-2"></i><span>Không thể tải danh sách phiên (${escapeHtml(error)})</span></div></td></tr>`;
+            return;
+        }
+
+        if (!sessions.length) {
+            tbody.innerHTML = `<tr><td colspan="7"><div class="ops-empty-state"><i class="bi bi-shield-check"></i><span>${history ? 'Chưa có lịch sử đăng nhập' : 'Không có phiên đăng nhập nào đang hoạt động'}</span></div></td></tr>`;
+            return;
+        }
+
+        const roleBadges = {
+            admin: 'bg-danger',
+            coordinator: 'bg-primary',
+            viewer: 'bg-secondary'
+        };
+
+        tbody.innerHTML = sessions.map(s => {
+            const roleBadge = roleBadges[s.role] || 'bg-secondary';
+            const currentBadge = s.is_current
+                ? '<span class="badge bg-success ms-1"><i class="bi bi-person-check-fill me-1"></i>Phiên này (Bạn)</span>'
+                : '';
+
+            const localIpDisplay = s.local_ip
+                ? `<div class="d-flex align-items-center">
+                    <span class="badge bg-dark-subtle border border-primary-subtle text-primary fw-medium">
+                        <i class="bi bi-pc-display me-1"></i>${escapeHtml(s.local_ip)}
+                    </span>
+                   </div>`
+                : `<span class="text-muted small"><i class="bi bi-hdd-network me-1"></i>Chung IP mạng</span>`;
+
+            const deviceName = escapeHtml(s.device_name || 'Không xác định');
+            let deviceIcon = 'bi-laptop';
+            if (/ipad/i.test(s.device_name || '')) deviceIcon = 'bi-tablet';
+            else if (/iphone|ipod|android/i.test(`${s.device_name || ''} ${s.user_agent || ''}`)) deviceIcon = 'bi-phone';
+            const deviceIdShort = escapeHtml((s.device_id || '').slice(0, 10));
+
+            let sessionState = 'Không hoạt động';
+            if (s.is_online) sessionState = 'Đang hoạt động';
+            if (s.is_expired) sessionState = 'Hết hạn';
+            if (s.is_revoked) sessionState = 'Đã thu hồi';
+            let actionButtons;
+            if (s.is_revoked || s.is_expired) actionButtons = `<span class="badge bg-secondary">${sessionState}</span>`;
+            else if (s.is_current) actionButtons = `<span class="badge bg-dark-subtle text-muted border px-2 py-1"><i class="bi bi-shield-check me-1"></i>Đang sử dụng</span>`;
+            else actionButtons = `<div class="btn-group btn-group-sm">
+                    <button class="btn btn-sm btn-outline-warning revoke-session-btn"
+                            data-session-id="${escapeHtml(s.session_id)}"
+                            data-username="${escapeHtml(s.username)}"
+                            data-local-ip="${escapeHtml(s.local_ip || '')}"
+                            data-device="${escapeHtml(s.device_name || '')}"
+                            title="Đăng xuất riêng máy này">
+                        <i class="bi bi-box-arrow-right me-1"></i>Đăng xuất
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger block-device-btn"
+                            data-device-id="${escapeHtml(s.device_id)}"
+                            data-username="${escapeHtml(s.username)}"
+                            data-device-name="${escapeHtml(s.device_name || '')}"
+                            data-local-ip="${escapeHtml(s.local_ip || '')}"
+                            data-ip="${escapeHtml(s.ip_address)}"
+                            title="Chặn riêng máy tính này, không ảnh hưởng toàn mạng">
+                        <i class="bi bi-ban me-1"></i>Chặn máy
+                    </button>
+                   </div>`;
+
+            return `<tr>
+                <td>
+                    <div class="fw-bold">${escapeHtml(s.full_name || s.username)} ${currentBadge}</div>
+                    <div class="small text-muted font-monospace">${escapeHtml(s.username)} <span class="badge ${roleBadge} ms-1" style="font-size:0.65rem;">${escapeHtml((s.role || '').toUpperCase())}</span></div>
+                </td>
+                <td>
+                    <code class="px-2 py-1 bg-dark-subtle rounded border border-secondary-subtle">${escapeHtml(s.ip_address)}</code>
+                </td>
+                <td>
+                    ${localIpDisplay}
+                    <div class="small text-muted font-monospace" style="font-size: 0.72rem;">ID: ${deviceIdShort}…</div>
+                </td>
+                <td>
+                    <div class="text-truncate" style="max-width: 220px;" title="${escapeHtml(s.user_agent || '')}">
+                        <i class="bi ${deviceIcon} me-1 text-info" aria-hidden="true"></i>${deviceName}
+                    </div>
+                </td>
+                <td><small class="text-muted">${escapeHtml(new Date(s.created_at * 1000).toLocaleString('vi-VN'))}</small></td>
+                <td><small>${formatRelativeTime(s.last_active_at)}</small>${history ? `<div class="small text-muted">${sessionState}</div>` : ''}</td>
+                <td class="text-end">${actionButtons}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    return { updateDashboardMetrics, renderBlacklistTable, renderTemporaryBlocksTable, renderBlockHistory, renderActiveSessions };
+}
 }

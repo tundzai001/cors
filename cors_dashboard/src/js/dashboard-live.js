@@ -350,7 +350,7 @@ function ReceptionOverview({device, live, data}) {
     const receiver = getReceiverSatellites(device, live);
     const decoded = getVisibleSatellites(getSatellitePlotSource(device, data, live).satellites, 7000);
     const chipRows = receiver?.satellites || [];
-    const keys = [...new Set([...chipRows, ...decoded].map(getSatelliteKey))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    const keys = [...new Set([...chipRows, ...decoded].map(satellite => getSatelliteKey(satellite)))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
     const history = historyRef.current;
     if (history.serial !== device.serial) {
         history.serial = device.serial;

@@ -1,4 +1,11 @@
-(() => {
+(factory => {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory;
+    } else {
+        const app = factory(window, document);
+        document.addEventListener('DOMContentLoaded', app.initialize);
+    }
+})(function createZaloSettings(window, document) {
     'use strict';
 
     const OTP_INTERVAL_MS = 30000;
@@ -740,7 +747,7 @@
     // Init
     // ═══════════════════════════════════════════════════════════
 
-    document.addEventListener('DOMContentLoaded', async () => {
+    async function initialize() {
         const user = await window.ApiClient.requireAuthenticatedPage();
         if (!user) return;
         state.currentUser = user;
@@ -840,5 +847,7 @@
         }, 5000);
 
         syncSystemControls();
-    });
-})();
+    }
+
+    return {initialize, state, renderBindings, updateScopeEditor, updateGroupOtpFields, generateGroupOtp, updateCorsCheck};
+});

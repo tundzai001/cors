@@ -1,14 +1,28 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/api-client.js'), 'utf8');
-const deviceName = source.slice(source.indexOf('    function getDeviceName()'), source.indexOf('    function detectLocalIP'));
-const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/session-devices.json'), 'utf8'));
-for (const item of cases) {
-    const scope = {isBrave: item.brave || false, navigator:{userAgent:item.ua, maxTouchPoints:item.maxTouchPoints || 0}};
-    vm.createContext(scope);
-    vm.runInContext(deviceName, scope);
-    assert.equal(scope.getDeviceName(), item.expected, item.ua);
+const createApiClient = require('../cors_dashboard/src/js/api-client.js');
+const cases = require('./fixtures/session-devices.json');
+
+async function checkDevice(item) {
+    const window = { addEventListener() {}, crypto: globalThis.crypto };
+    const api = createApiClient({
+        window,
+        document: { addEventListener() {} },
+        localStorage: { getItem: () => null, setItem() {} },
+        sessionStorage: { getItem: () => null },
+        navigator: {
+            userAgent: item.ua,
+            maxTouchPoints: item.maxTouchPoints || 0,
+            userAgentData: { brands: item.brave ? [{ brand:'Brave' }] : [] },
+        },
+        setTimeout: callback => queueMicrotask(callback),
+        clearTimeout() {},
+        setInterval: () => 0,
+    });
+    assert.equal((await api.getClientMeta()).device_name, item.expected, item.ua);
 }
-console.log(`PASS: ${cases.length} mobile/desktop OS and browser labels`);
+
+async function run() {
+    for (const item of cases) await checkDevice(item);
+    console.log(`PASS: ${cases.length} mobile/desktop OS and browser labels`);
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

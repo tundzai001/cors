@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
+const {createRoverExpiryFields} = require('../cors_dashboard/src/js/rovers-global.js');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/rovers-global.js'), 'utf8');
 const fields = {};
@@ -14,10 +14,9 @@ for (const prefix of ['new', 'edit']) {
         };
     }
 }
-const context = vm.createContext({ document: { getElementById: id => fields[id] } });
-vm.runInContext(source.slice(source.indexOf('    function syncExpiryFields('), source.indexOf("    for (const prefix of ['new', 'edit'])")), context);
+const {readExpiryDays, syncExpiryFields} = createRoverExpiryFields({getElementById: id => fields[id]});
 for (const prefix of ['new', 'edit']) {
-    const read = () => context.readExpiryDays(prefix);
+    const read = () => readExpiryDays(prefix);
     const select = fields[`${prefix}-expiry`];
     const count = fields[`${prefix}-expiry-count`];
     const unit = fields[`${prefix}-expiry-unit`];
@@ -27,11 +26,11 @@ for (const prefix of ['new', 'edit']) {
     }
     select.value = '';
     assert.equal(read(), null, 'Keep existing expiry');
-    context.syncExpiryFields(prefix);
+    syncExpiryFields(prefix);
     assert.equal(count.disabled, true);
     assert.equal(fields[`${prefix}-expiry-custom`].classList['d-none'], true);
     select.value = 'custom';
-    context.syncExpiryFields(prefix);
+    syncExpiryFields(prefix);
     assert.equal(count.disabled, false);
     assert.equal(unit.disabled, false);
     assert.equal(fields[`${prefix}-expiry-custom`].classList['d-none'], false);
@@ -47,7 +46,7 @@ for (const prefix of ['new', 'edit']) {
         assert(count.reported);
     }
     select.value = '3650';
-    context.syncExpiryFields(prefix);
+    syncExpiryFields(prefix);
     assert.equal(read(), 3650, 'Ignore stale custom input for lifetime');
     assert.equal(count.disabled, true);
 }

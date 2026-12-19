@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { installBrowserGlobals } = require('../cors_dashboard/tests/frontend/support/browser-globals.cjs');
 
 const [option, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (option !== undefined && option !== '--preview')) {
@@ -26,7 +26,8 @@ const React = {
   },
   useRef(initial) {
     const slot = index++;
-    return slots[slot] ||= { current: initial };
+    slots[slot] ||= { current: initial };
+    return slots[slot];
   },
   useEffect(effect, dependencies) {
     const slot = index++;
@@ -36,10 +37,10 @@ const React = {
     }
   },
 };
-const context = vm.createContext({ React, window: {}, console });
-for (const name of ['dashboard-shared', 'dashboard-forms']) {
-  vm.runInContext(fs.readFileSync(path.join(__dirname, `../cors_dashboard/frontend/js/dist/${name}.min.js`), 'utf8'), context);
-}
+const context = { React, window: {}, console };
+process.once('exit', installBrowserGlobals(context));
+require('../cors_dashboard/frontend/js/dist/dashboard-shared.min.js');
+require('../cors_dashboard/frontend/js/dist/dashboard-forms.min.js');
 let device = { serial: 'LP_TEST', service_config: { server1_enabled: true, server2_enabled: true,
   serverhost1: 'caster.test', mountpoint1: 'TV869', password1: 'stored-secret', password2: 'backup-secret' } };
 function render() {
@@ -80,13 +81,14 @@ const submit = async () => { await tree.props.onSubmit({ preventDefault() {} });
   render();
   assert.equal(input('password2').props.value, '', 'Do not carry secrets between stations');
   if (preview) {
+    const attributeNames = new Map([['className', 'class'], ['htmlFor', 'for']]);
     const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
     function html(node) {
       if (node == null || typeof node === 'boolean') return '';
       if (typeof node !== 'object') return escape(node);
       const attributes = Object.entries(node.props).filter(([key, value]) =>
         !key.startsWith('on') && key !== 'children' && key !== 'style' && !(key === 'value' && node.props.type === 'password') && value != null && value !== false)
-        .map(([key, value]) => ` ${key === 'className' ? 'class' : key === 'htmlFor' ? 'for' : key}="${escape(value)}"`).join('');
+        .map(([key, value]) => ` ${attributeNames.get(key) ?? key}="${escape(value)}"`).join('');
       const content = node.children.map(html).join('');
       return `<${node.type}${attributes}>${content}</${node.type}>`;
     }
@@ -95,4 +97,4 @@ const submit = async () => { await tree.props.onSubmit({ preventDefault() {} });
     process.stdout.write(`<!doctype html><html lang="vi" data-bs-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"><style>${css}</style><body class="p-4"><main style="max-width:1100px;margin:auto">${html(tree)}</main></body></html>`);
   }
   log('Service password UI: passed (realtime edits, replacement, repeated save, station switch)');
-})();
+})().catch(error => { console.error(error); process.exitCode = 1; });

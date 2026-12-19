@@ -1,5 +1,10 @@
-(() => {
+((initialize) => {
     'use strict';
+    if (typeof module === 'object' && module.exports) module.exports = initialize;
+    else initialize(globalThis);
+})(function createApiClient(browser) {
+    'use strict';
+    const { window, document, navigator, URL, CustomEvent, WebSocket, AbortController, fetch, setTimeout, clearTimeout, setInterval } = browser;
 
     const ACCESS_TOKEN_KEY = 'access_token';
     const DEFAULT_TIMEOUT_MS = 30000;
@@ -34,7 +39,7 @@
     }
 
     function getToken() {
-        return localStorage.getItem(ACCESS_TOKEN_KEY) || sessionStorage.getItem(ACCESS_TOKEN_KEY);
+        return browser.localStorage.getItem(ACCESS_TOKEN_KEY) || browser.sessionStorage.getItem(ACCESS_TOKEN_KEY);
     }
 
     function hasToken() {
@@ -43,16 +48,16 @@
 
     function setToken(token, remember = false) {
         if (!token) return;
-        const primaryStore = remember ? localStorage : sessionStorage;
-        const secondaryStore = remember ? sessionStorage : localStorage;
+        const primaryStore = remember ? browser.localStorage : browser.sessionStorage;
+        const secondaryStore = remember ? browser.sessionStorage : browser.localStorage;
         primaryStore.setItem(ACCESS_TOKEN_KEY, token);
         secondaryStore.removeItem(ACCESS_TOKEN_KEY);
     }
 
     function clearToken() {
         try {
-            localStorage.removeItem(ACCESS_TOKEN_KEY);
-            sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+            browser.localStorage.removeItem(ACCESS_TOKEN_KEY);
+            browser.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
         } catch (_) {
             // Removing storage tokens is best effort in browsers that block storage.
         }
@@ -193,12 +198,12 @@
 
     function getDeviceId() {
         try {
-            let did = localStorage.getItem('cors_device_id');
+            let did = browser.localStorage.getItem('cors_device_id');
             if (!did) {
                 const arr = new Uint8Array(12);
                 window.crypto.getRandomValues(arr);
                 did = 'dev_' + Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
-                localStorage.setItem('cors_device_id', did);
+                browser.localStorage.setItem('cors_device_id', did);
             }
             return did;
         } catch (error) {
@@ -366,4 +371,5 @@
     window.addEventListener('online', reportSessionPresence);
     window.addEventListener('pageshow', reportSessionPresence);
     void reportSessionPresence();
-})();
+    return window.ApiClient;
+});

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { formatRelativeTime } = require('../../src/js/security.js');
 
 const sourcePath = path.resolve(__dirname, '../../src/js/security.js');
 const source = fs.readFileSync(sourcePath, 'utf8');
@@ -31,16 +32,14 @@ function makeContext(elements = {}) {
 }
 
 test('relative security event time handles empty, recent, and older timestamps', () => {
-    const context = makeContext();
-    context.Date = { now: () => 100_000_000 };
-    evaluate('function formatRelativeTime(', 'document.addEventListener(', context);
+    const format = timestamp => formatRelativeTime(timestamp, 100_000_000);
 
-    assert.equal(context.formatRelativeTime(0), '—');
-    assert.match(context.formatRelativeTime(99_999), /Vừa xong/);
-    assert.match(context.formatRelativeTime(99_950), /50s trước/);
-    assert.equal(context.formatRelativeTime(99_000), '16 phút trước');
-    assert.equal(context.formatRelativeTime(90_000), '2 giờ trước');
-    assert.equal(context.formatRelativeTime(13_600), '1 ngày trước');
+    assert.equal(format(0), '—');
+    assert.match(format(99_999), /Vừa xong/);
+    assert.match(format(99_950), /50s trước/);
+    assert.equal(format(99_000), '16 phút trước');
+    assert.equal(format(90_000), '2 giờ trước');
+    assert.equal(format(13_600), '1 ngày trước');
 });
 
 test('security sessions ignore stale results and update history pagination', () => {
