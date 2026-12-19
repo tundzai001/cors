@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {createRoverDataSync, createMountpointInventory} = require('../cors_dashboard/src/js/rovers-global.js');
+const {createRoverPage} = require('../cors_dashboard/src/js/rovers-global.js');
 
 const [option, ...extraArgs] = process.argv.slice(2);
 if (extraArgs.length || (option !== undefined && option !== '--preview')) {
@@ -23,20 +23,24 @@ const snapshot = { total: 1, last_synced_at: 1700000000,
   by_host: { 'caster.test': [{}] }, by_domain: { 'caster.test': [{}] } };
 let inventory = snapshot, releaseSync, failInventory = false;
 const document = { getElementById: id => fields[id], querySelector: () => null, querySelectorAll: () => [] };
-const loadAndRenderMountpoints = createMountpointInventory({
-  document, API_HEADERS: {}, updateCasterSourcesCache() {}, fetchCasterSources: async () => {},
-  window: { CorsUI: { confirmAction: async () => restoreConfirmed } },
-  showToast: (message, type) => messages.push({ message, type }),
-  apiFetchRaw: async (url, options = {}) => {
-    calls.push({ url, method: options.method || 'GET', body: options.body });
-    if (url.endsWith('/restore')) return { ok: !restoreFails, json: async () => restoreFails ? {detail:'Caster unavailable; retry'} : {status:'restored'} };
-    if (url.endsWith('/sync')) return new Promise(resolve => { releaseSync = result => resolve({ ok: true, json: async () => result }); });
-    return { ok: !failInventory, json: async () => inventory };
+const {loadAndRenderMountpoints, syncData} = createRoverPage({
+  document, token: 'fixture', initialUser: {role: 'admin'},
+  window: {
+    CorsUI: {
+      confirmAction: async () => restoreConfirmed,
+      showToast: (type, message) => messages.push({ message, type }),
+    },
+    ApiClient: {
+      async apiFetch(url, options = {}) {
+        if (url === '/api/rovers/all') return {ok: true, json: async () => []};
+        if (url === '/api/caster/users') return {ok: true, json: async () => ({items: []})};
+        calls.push({ url, method: options.method || 'GET', body: options.body });
+        if (url.endsWith('/restore')) return { ok: !restoreFails, json: async () => restoreFails ? {detail:'Caster unavailable; retry'} : {status:'restored'} };
+        if (url.endsWith('/sync')) return new Promise(resolve => { releaseSync = result => resolve({ ok: true, json: async () => result }); });
+        return { ok: !failInventory, json: async () => inventory };
+      },
+    },
   },
-});
-const syncData = createRoverDataSync({
-  document, getCurrentUser: () => ({role: 'admin'}), isAnyRoverModalOpen: () => false,
-  fetchRovers: async () => {}, fetchCasterUsers: async () => {}, renderTable() {}, loadAndRenderMountpoints,
 });
 (async () => {
   await loadAndRenderMountpoints();

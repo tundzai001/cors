@@ -20,11 +20,11 @@ const document = {
     querySelector: () => ({value: deliveryMode}),
     querySelectorAll: () => [],
 };
-let otpRequests = 0;
-let apiFetch = async () => { otpRequests++; };
+const otpRequests = [];
+let apiFetch = async ({url}) => { otpRequests.push(url); };
 const controller = createZaloSettings({
     ApiRoutes: {admin: {referenceNetworkSettings: '/api/admin/reference-network-settings'}, auth: {}},
-    ApiClient: {apiFetch: (...args) => apiFetch(...args)},
+    ApiClient: {apiFetch: (url, options) => apiFetch({url, options})},
 }, document);
 const { state, renderBindings, updateScopeEditor, updateGroupOtpFields, generateGroupOtp, updateCorsCheck } = controller;
 state.isAdmin = true;
@@ -79,7 +79,7 @@ assert.equal(field('group-otp-scope-field').classList.hidden, true);
 assert.equal(field('group-otp-result').classList.hidden, true);
 (async () => {
     await generateGroupOtp();
-    assert.equal(otpRequests, 0, 'Public CORS must never create a registration OTP');
+    assert.equal(otpRequests.length, 0, 'Public CORS must never create a registration OTP');
     field('group-otp-type').value = 'group_public';
     updateGroupOtpFields();
     assert.equal(field('group-public-guide').classList.hidden, true);
@@ -96,7 +96,7 @@ assert.equal(field('group-otp-result').classList.hidden, true);
     const ok = data => ({ok: true, json: async () => data});
     const check = enabled => ({rtcm_check_enabled: enabled,
         web_check_interval_seconds: 30, rtcm_check_interval_seconds: 900});
-    apiFetch = async (url, options) => {
+    apiFetch = async ({url, options}) => {
         calls.push({url, options});
         return ok(check(options.method === 'PUT' ? JSON.parse(options.body).rtcm_check_enabled : true));
     };
@@ -110,26 +110,30 @@ assert.equal(field('group-otp-result').classList.hidden, true);
     assert.equal(calls.at(-1).url, '/api/admin/reference-network-settings');
     assert.equal(calls.at(-1).options.method, 'PUT');
     let resolve;
-    let pendingRequests = 0;
-    apiFetch = () => new Promise(done => { pendingRequests++; resolve = done; });
+    const pendingRequests = [];
+    apiFetch = request => new Promise(done => { pendingRequests.push(request); resolve = done; });
     const pending = updateCorsCheck(true);
     assert.equal(field('cors-check-toggle').disabled, true);
     assert(field('cors-check-note').textContent.includes('Đang cập nhật'));
     await updateCorsCheck(true);
-    assert.equal(pendingRequests, 1);
+    assert.equal(pendingRequests.length, 1);
+    assert.equal(pendingRequests[0].options.method, 'PUT');
     resolve(ok(check(true)));
     await pending;
     assert.equal(field('cors-check-toggle').checked, true);
-    apiFetch = async () => { throw new Error('Lưu thất bại'); };
+    apiFetch = async ({options}) => {
+        assert.equal(options.method, 'PUT');
+        throw new Error('Lưu thất bại');
+    };
     await updateCorsCheck(false);
     assert.equal(field('cors-check-toggle').checked, true, 'Failed save restores persisted switch state');
     assert.equal(field('cors-check-error').textContent, 'Lưu thất bại');
     assert.equal(field('cors-check-error').classList.hidden, false);
     state.isAdmin = false;
-    let nonAdminCalls = 0;
-    apiFetch = async () => { nonAdminCalls++; };
+    const nonAdminCalls = [];
+    apiFetch = async ({url}) => { nonAdminCalls.push(url); };
     await updateCorsCheck(false);
-    assert.equal(nonAdminCalls, 0, 'Non-admin must not send a request');
+    assert.equal(nonAdminCalls.length, 0, 'Non-admin must not send a request');
     assert.equal(state.corsCheck.error, 'Lưu thất bại');
     console.log('PASS: Zalo RTCM switch loads shared settings, saves, blocks duplicate writes, handles errors, and requires admin');
 })().catch(error => { console.error(error); process.exitCode = 1; });

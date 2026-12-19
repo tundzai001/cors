@@ -26,7 +26,7 @@
                                 </select>
                             </div>
                             <button type="button" id="swap" disabled>
-                                <i className="bi bi-arrow-left-right" aria-hidden="true" />
+                                <i className="bi bi-arrow-left-right" aria-hidden="true" />{' '}
                                 Đảo chiều
                             </button>
                         </div>
@@ -55,7 +55,7 @@
                             <div id="point-rows" />
 
                             <button type="button" id="add-point" className="tool-add" disabled>
-                                <i className="bi bi-plus-lg" aria-hidden="true" />
+                                <i className="bi bi-plus-lg" aria-hidden="true" />{' '}
                                 Thêm điểm
                             </button>
 

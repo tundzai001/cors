@@ -1,13 +1,38 @@
-(factory => {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory;
-    } else {
-        const i18n = factory(window, document);
-        window.AppI18n = i18n.api;
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', i18n.init, { once: true });
-        else i18n.init();
+(() => {
+function exactLabel(value, labels) {
+    const content = value.trim();
+    const match = labels.get(content.toLowerCase());
+    if (match !== undefined) return value.replace(content, () => match);
+    let end = content.length;
+    while (end > 0 && '.!?'.includes(content[end - 1])) end--;
+    const base = labels.get(content.slice(0, end).toLowerCase());
+    if (base === undefined) return value;
+    const punctuation = content.slice(end);
+    return value.replace(content, () => /[.!?]$/u.test(base) ? base : base + punctuation);
+}
+
+function isVisible(element) {
+    return Boolean(element && getComputedStyle(element).display !== 'none' && element.getClientRects().length);
+}
+
+function positionLanguageButton(button, host, body) {
+    if (!button) return;
+    if (host) {
+        if (button.classList.contains('app-language-switcher-floating')) {
+            button.classList.remove('app-language-switcher-floating');
+        }
+        if (button.parentElement !== host.container || (host.before && button.nextElementSibling !== host.before)) {
+            host.container.insertBefore(button, host.before);
+        }
+        return;
     }
-})(function createI18n(window, document) {
+    if (!button.classList.contains('app-language-switcher-floating')) {
+        button.classList.add('app-language-switcher-floating');
+    }
+    if (button.parentElement !== body) body.appendChild(button);
+}
+
+function createI18n(window, document) {
     const STORAGE_KEY = 'aitogy_language';
     const NON_TRANSLATABLE = 'script,style,textarea,pre,code,kbd,samp,noscript,[data-no-translate],[translate="no"]';
     const ATTRIBUTE_NAMES = ['placeholder', 'title', 'aria-label', 'alt', 'content', 'data-label'];
@@ -1563,18 +1588,6 @@
     const HOST_NAME = /\b(?:[a-z\d-]{1,63}\.){1,126}[a-z]{2,63}(?::\d{1,5})?\b/giu;
     const UPPERCASE_ID = /\b[A-Z\d]+(?:[-_][A-Z\d]+)+\b/gu;
 
-    function exactLabel(value, labels) {
-        const content = value.trim();
-        const match = labels.get(content.toLowerCase());
-        if (match !== undefined) return value.replace(content, () => match);
-        let end = content.length;
-        while (end > 0 && '.!?'.includes(content[end - 1])) end--;
-        const base = labels.get(content.slice(0, end).toLowerCase());
-        if (base === undefined) return value;
-        const punctuation = content.slice(end);
-        return value.replace(content, () => /[.!?]$/u.test(base) ? base : base + punctuation);
-    }
-
     function translateText(value, language = currentLanguage) {
         const direction = language === 'vi' ? 'vi' : 'en';
         const numericPattern = numericUnitPatterns[direction];
@@ -1723,10 +1736,6 @@
         });
     }
 
-    function isVisible(element) {
-        return Boolean(element && getComputedStyle(element).display !== 'none' && element.getClientRects().length);
-    }
-
     function findLanguageHost() {
         const landingNavbar = Array.from(document.querySelectorAll('.landing-navbar')).find(isVisible);
         const landingActions = landingNavbar?.querySelector('.landing-nav-actions');
@@ -1741,23 +1750,6 @@
             if (container) return { container, before: accountButton?.parentElement === container ? accountButton : null };
         }
         return null;
-    }
-
-    function positionLanguageButton(button, host, body) {
-        if (!button) return;
-        if (host) {
-            if (button.classList.contains('app-language-switcher-floating')) {
-                button.classList.remove('app-language-switcher-floating');
-            }
-            if (button.parentElement !== host.container || (host.before && button.nextElementSibling !== host.before)) {
-                host.container.insertBefore(button, host.before);
-            }
-            return;
-        }
-        if (!button.classList.contains('app-language-switcher-floating')) {
-            button.classList.add('app-language-switcher-floating');
-        }
-        if (button.parentElement !== body) body.appendChild(button);
     }
 
     function placeLanguageButton() {
@@ -1871,4 +1863,14 @@
         init,
         positionLanguageButton
     };
-});
+}
+
+if (typeof module === 'object' && module.exports) {
+    module.exports = createI18n;
+} else {
+    const i18n = createI18n(window, document);
+    window.AppI18n = i18n.api;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', i18n.init, { once: true });
+    else i18n.init();
+}
+})();

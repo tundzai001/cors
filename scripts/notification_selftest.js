@@ -21,7 +21,7 @@ let openDialog = null;
 const shown = [];
 const document = {
     body, getElementById: id => elements.get(id),
-    createElement: () => element('DIV'), querySelector: () => openDialog,
+    createElement: tagName => element(tagName.toUpperCase()), querySelector: () => openDialog,
 };
 const bootstrap = { Toast: class {
     constructor(node, options) { shown.push({ node, options }); }
@@ -30,11 +30,12 @@ const bootstrap = { Toast: class {
 const corsUI = createCorsUI(document, () => bootstrap);
 const legacyContainer = element('DIV');
 legacyContainer.id = 'toast-container'; legacyContainer.className = 'bottom-0'; body.appendChild(legacyContainer);
-for (const type of ['success', 'danger', 'warning', 'info']) corsUI.showToast(type, '<img src=x onerror=alert(1)>');
+const message = 'Máy A & B <đang chờ>';
+for (const type of ['success', 'danger', 'warning', 'info']) corsUI.showToast(type, message);
 assert(shown.every(({ options }) => options.delay === 5000));
 assert(legacyContainer.className.includes('top-0') && legacyContainer.className.includes('end-0'));
 assert(!legacyContainer.className.includes('bottom-0'));
-assert(shown.every(({ node }) => node.innerHTML.includes('&lt;img') && !node.innerHTML.includes('<img')));
+assert(shown.every(({ node }) => node.children[0].children[0].textContent === message));
 shown[0].node.listeners['hidden.bs.toast']();
 assert.equal(legacyContainer.children.length, 3, 'dismissed notifications are removed');
 openDialog = dialog;

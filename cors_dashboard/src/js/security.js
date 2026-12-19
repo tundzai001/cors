@@ -20,8 +20,12 @@ function escapeHtml(value) {
     }
 
 if (typeof module === 'object' && module.exports) {
-    module.exports = { createSecurityRenderers, formatRelativeTime };
-} else document.addEventListener('DOMContentLoaded', async () => {
+    module.exports = { createSecurityRenderers, formatRelativeTime, startSecurityDashboard };
+} else {
+    document.addEventListener('DOMContentLoaded', startSecurityDashboard);
+}
+
+async function startSecurityDashboard() {
     const currentUser = await window.ApiClient.requireAuthenticatedPage();
     if (!currentUser) {
         return;
@@ -846,8 +850,8 @@ if (typeof module === 'object' && module.exports) {
         window.addEventListener('beforeunload', stopPolling);
     }
     
-    init().catch(error => console.error('init failed:', error));
-});
+    return init().catch(error => console.error('init failed:', error));
+}
 
 function createSecurityRenderers({ document, blacklistTableBody, tempBlockedTableBody, updateThreatLevel }) {
     function updateDashboardMetrics(stats, settings) {

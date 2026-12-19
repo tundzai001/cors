@@ -1,10 +1,36 @@
-((initialize) => {
-    'use strict';
-    if (typeof module === 'object' && module.exports) module.exports = initialize;
-    else window.CorsUI = initialize(document, () => globalThis.bootstrap);
-})(function createCorsUI(document, getBootstrap) {
-    'use strict';
+(() => {
+'use strict';
 
+function formatDistance(meters) {
+    const value = Number(meters || 0);
+    if (!Number.isFinite(value)) return '--';
+    if (value < 1000) return `${Math.round(value)} m`;
+    return `${(value / 1000).toFixed(value < 10000 ? 1 : 0)} km`;
+}
+
+function formatSpeed(bitsPerSecond) {
+    const value = Number(bitsPerSecond || 0);
+    if (!Number.isFinite(value) || value <= 0) return '0 bps';
+    if (value < 1000) return `${Math.round(value)} bps`;
+    if (value < 1000000) return `${(value / 1000).toFixed(value < 10000 ? 1 : 0)} kbps`;
+    return `${(value / 1000000).toFixed(value < 10000000 ? 2 : 1)} Mbps`;
+}
+
+function formatTime(value) {
+    if (!value) return '--';
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString();
+}
+
+function createElement(document, tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    if (text !== undefined) element.textContent = String(text ?? '');
+    return element;
+}
+
+function createCorsUI(document, getBootstrap) {
     const statusMap = {
         online: { key: 'online', label: 'Online', color: '#22c55e', className: 'bg-success' },
         streaming: { key: 'online', label: 'Online', color: '#22c55e', className: 'bg-success' },
@@ -22,28 +48,6 @@
         return statusMap[key] || { key, label: key ? key.replaceAll('_', ' ') : 'Unknown', color: '#64748b', className: 'bg-secondary' };
     }
 
-    function formatDistance(meters) {
-        const value = Number(meters || 0);
-        if (!Number.isFinite(value)) return '--';
-        if (value < 1000) return `${Math.round(value)} m`;
-        return `${(value / 1000).toFixed(value < 10000 ? 1 : 0)} km`;
-    }
-
-    function formatSpeed(bitsPerSecond) {
-        const value = Number(bitsPerSecond || 0);
-        if (!Number.isFinite(value) || value <= 0) return '0 bps';
-        if (value < 1000) return `${Math.round(value)} bps`;
-        if (value < 1000000) return `${(value / 1000).toFixed(value < 10000 ? 1 : 0)} kbps`;
-        return `${(value / 1000000).toFixed(value < 10000000 ? 2 : 1)} Mbps`;
-    }
-
-    function formatTime(value) {
-        if (!value) return '--';
-        const date = value instanceof Date ? value : new Date(value);
-        if (Number.isNaN(date.getTime())) return String(value);
-        return date.toLocaleString();
-    }
-
     function getToastContainer() {
         let container = document.getElementById('toast-container');
         if (!container) {
@@ -58,24 +62,20 @@
         return container;
     }
 
-    function escapeHtml(value) {
-        return String(value ?? '').replace(/[&<>"']/g, char => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        })[char]);
-    }
-
     function showToast(type, message) {
         const normalizedType = ['success', 'danger', 'warning', 'info'].includes(type) ? type : 'info';
         const container = getToastContainer();
-        const toastEl = document.createElement('div');
-        toastEl.className = `toast ops-toast ${normalizedType}`;
+        const toastEl = createElement(document, 'div', `toast ops-toast ${normalizedType}`);
         toastEl.setAttribute('role', 'alert');
-        toastEl.innerHTML = `
-            <div class="d-flex align-items-center">
-                <div class="toast-body">${escapeHtml(message)}</div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng thông báo"></button>
-            </div>
-        `;
+        const layout = createElement(document, 'div', 'd-flex align-items-center');
+        const content = createElement(document, 'div', 'toast-body', message ?? '');
+        const close = createElement(document, 'button', 'btn-close btn-close-white me-2 m-auto');
+        close.type = 'button';
+        close.setAttribute('data-bs-dismiss', 'toast');
+        close.setAttribute('aria-label', 'Đóng thông báo');
+        layout.appendChild(content);
+        layout.appendChild(close);
+        toastEl.appendChild(layout);
         container.appendChild(toastEl);
         const { Toast } = getBootstrap();
         const toast = new Toast(toastEl, { delay: 5000 });
@@ -88,21 +88,26 @@
         const message = options.message || 'Continue?';
         const confirmText = options.confirmText || 'Confirm';
         const cancelText = options.cancelText || 'Cancel';
-        const tone = options.tone === 'danger' ? 'danger' : 'primary';
+        const confirmButtonClass = options.tone === 'danger' ? 'btn-danger' : 'btn-primary';
 
         return new Promise((resolve) => {
-            const backdrop = document.createElement('div');
-            backdrop.className = 'ops-confirm-backdrop';
-            backdrop.innerHTML = `
-                <div class="ops-confirm" role="dialog" aria-modal="true">
-                    <div class="ops-confirm-head">${escapeHtml(title)}</div>
-                    <div class="ops-confirm-body">${escapeHtml(message)}</div>
-                    <div class="ops-confirm-actions">
-                        <button type="button" class="btn btn-outline-secondary ops-confirm-cancel">${escapeHtml(cancelText)}</button>
-                        <button type="button" class="btn btn-${tone} ops-confirm-ok">${escapeHtml(confirmText)}</button>
-                    </div>
-                </div>
-            `;
+            const backdrop = createElement(document, 'div', 'ops-confirm-backdrop');
+            const dialog = createElement(document, 'div', 'ops-confirm');
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+            const heading = createElement(document, 'div', 'ops-confirm-head', title);
+            const body = createElement(document, 'div', 'ops-confirm-body', message);
+            const actions = createElement(document, 'div', 'ops-confirm-actions');
+            const cancel = createElement(document, 'button', 'btn btn-outline-secondary ops-confirm-cancel', cancelText);
+            const confirm = createElement(document, 'button', `btn ${confirmButtonClass} ops-confirm-ok`, confirmText);
+            cancel.type = 'button';
+            confirm.type = 'button';
+            actions.appendChild(cancel);
+            actions.appendChild(confirm);
+            dialog.appendChild(heading);
+            dialog.appendChild(body);
+            dialog.appendChild(actions);
+            backdrop.appendChild(dialog);
             const done = (value) => {
                 backdrop.remove();
                 resolve(value);
@@ -122,7 +127,7 @@
                 }
             });
             document.body.appendChild(backdrop);
-            backdrop.querySelector('.ops-confirm-ok')?.focus();
+            confirm.focus();
         });
     }
 
@@ -134,4 +139,8 @@
         showToast,
         confirmAction
     };
-});
+}
+
+if (typeof module === 'object' && module.exports) module.exports = createCorsUI;
+else window.CorsUI = createCorsUI(document, () => globalThis.bootstrap);
+})();

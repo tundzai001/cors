@@ -1,11 +1,65 @@
-(factory => {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory;
-    } else {
-        const app = factory(window, document);
-        document.addEventListener('DOMContentLoaded', app.initialize);
+(() => {
+function bindingLabel(item) {
+    return ({ cors_public: 'Public · CORS Cục', group_admin: 'Group quản trị', group_public: 'Group tra cứu', private: 'Theo tài khoản web' })[item.binding_type] || item.binding_type;
+}
+
+function botLabel(item) {
+    return item.bot_name || (item.bot_key === 'tb' ? 'Bot TB CORS' : 'Bot CORS Manager');
+}
+
+function scopeLabel(item) {
+    if (item.delivery_mode === 'cors_only' || item.binding_type === 'cors_public') return 'Chỉ tình trạng CORS Cục';
+    if (item.chat_type === 'private') {
+        return (item.dashboard_role === 'admin') ? 'Toàn quyền' : 'Theo tài khoản web';
     }
-})(function createZaloSettings(window, document) {
+    if (item.binding_type === 'group_admin') return 'Toàn quyền';
+    if (item.station_scope_mode === 'none') return 'Không có trạm';
+    if (item.station_scope_mode === 'selected') return `${(item.allowed_bases || []).length} trạm được chọn`;
+    return 'Tất cả trạm';
+}
+
+function syncSystemBadge(badge, enabled, running, available) {
+    if (!badge) return;
+    badge.className = 'badge';
+    let style = 'bg-secondary', text = 'Đã tắt';
+    if (!available) {
+        style = 'bg-warning text-dark'; text = 'Thiếu token';
+    } else if (enabled && running) {
+        style = 'bg-success'; text = 'Đang chạy';
+    } else if (enabled) {
+        style = 'bg-info text-dark'; text = 'Đã bật';
+    }
+    badge.classList.add(...style.split(' '));
+    badge.textContent = text;
+}
+
+function getSystemDescription(available, sdkAvailable, tokenConfigured) {
+    if (available) return 'Điều khiển cả Bot CORS Manager (Tun) và Bot TB CORS (Trường). Mỗi bot có liên kết và quyền riêng.';
+    if (!sdkAvailable) return 'Thiếu Zalo SDK trong môi trường hiện tại nên không thể bật bot.';
+    if (!tokenConfigured) return 'Chưa cấu hình token cho bot nào nên không thể bật hệ thống.';
+    return 'Bot chưa sẵn sàng để bật.';
+}
+
+function corsCheckBadgeText(control) {
+    if (control.loading) return 'Đang lưu / tải…';
+    if (!control.loaded) return 'Chưa tải được';
+    return control.rtcm_check_enabled ? 'Đang bật' : 'Đã tắt';
+}
+
+function corsCheckNoteText(control) {
+    if (control.loading) return 'Đang cập nhật cài đặt…';
+    if (!control.loaded) return 'Chưa tải được cài đặt. Nhấn Làm mới để thử lại.';
+    if (control.rtcm_check_enabled) {
+        return 'Đang bật: có RTCM hợp lệ mới báo hoạt động. Nhận dữ liệu là đóng kết nối ngay.';
+    }
+    return 'Đang tắt: chỉ kiểm tra form đăng nhập như cũ, không kết nối NTRIP tự động.';
+}
+
+function formatCheckInterval(seconds) {
+    return seconds % 60 === 0 ? `${seconds / 60} phút` : `${seconds} giây`;
+}
+
+function createZaloSettings(window, document) {
     'use strict';
 
     const OTP_INTERVAL_MS = 30000;
@@ -33,14 +87,6 @@
         return data;
     }
 
-    function bindingLabel(item) {
-        return ({ cors_public: 'Public · CORS Cục', group_admin: 'Group quản trị', group_public: 'Group tra cứu', private: 'Theo tài khoản web' })[item.binding_type] || item.binding_type;
-    }
-
-    function botLabel(item) {
-        return item.bot_name || (item.bot_key === 'tb' ? 'Bot TB CORS' : 'Bot CORS Manager');
-    }
-
     function renderBotOverview() {
         const target = document.getElementById('zalo-bot-overview');
         if (!target) return;
@@ -65,17 +111,6 @@
         }).join('');
     }
 
-    function scopeLabel(item) {
-        if (item.delivery_mode === 'cors_only' || item.binding_type === 'cors_public') return 'Chỉ tình trạng CORS Cục';
-        if (item.chat_type === 'private') {
-            return (item.dashboard_role === 'admin') ? 'Toàn quyền' : 'Theo tài khoản web';
-        }
-        if (item.binding_type === 'group_admin') return 'Toàn quyền';
-        if (item.station_scope_mode === 'none') return 'Không có trạm';
-        if (item.station_scope_mode === 'selected') return `${(item.allowed_bases || []).length} trạm được chọn`;
-        return 'Tất cả trạm';
-    }
-
     function scopeBadgeClass(item) {
         const label = scopeLabel(item);
         return label === 'Toàn quyền' ? 'scope-full' : 'scope-partial';
@@ -97,28 +132,6 @@
             column.classList.toggle('col-md-3', state.isAdmin);
             column.classList.toggle('col-md-4', !state.isAdmin);
         });
-    }
-
-    function syncSystemBadge(badge, enabled, running, available) {
-        if (!badge) return;
-        badge.className = 'badge';
-        let style = 'bg-secondary', text = 'Đã tắt';
-        if (!available) {
-            style = 'bg-warning text-dark'; text = 'Thiếu token';
-        } else if (enabled && running) {
-            style = 'bg-success'; text = 'Đang chạy';
-        } else if (enabled) {
-            style = 'bg-info text-dark'; text = 'Đã bật';
-        }
-        badge.classList.add(...style.split(' '));
-        badge.textContent = text;
-    }
-
-    function getSystemDescription(available, sdkAvailable, tokenConfigured) {
-        if (available) return 'Điều khiển cả Bot CORS Manager (Tun) và Bot TB CORS (Trường). Mỗi bot có liên kết và quyền riêng.';
-        if (!sdkAvailable) return 'Thiếu Zalo SDK trong môi trường hiện tại nên không thể bật bot.';
-        if (!tokenConfigured) return 'Chưa cấu hình token cho bot nào nên không thể bật hệ thống.';
-        return 'Bot chưa sẵn sàng để bật.';
     }
 
     function syncSystemLabels(section, enabled, available, sdkAvailable, tokenConfigured) {
@@ -166,25 +179,6 @@
         syncSystemBadge(badge, enabled, running, available);
         syncSystemLabels(section, enabled, available, sdkAvailable, tokenConfigured);
         syncSystemActions(enabled, state.system.loading, state.isAdmin);
-    }
-
-    function corsCheckBadgeText(control) {
-        if (control.loading) return 'Đang lưu / tải…';
-        if (!control.loaded) return 'Chưa tải được';
-        return control.rtcm_check_enabled ? 'Đang bật' : 'Đã tắt';
-    }
-
-    function corsCheckNoteText(control) {
-        if (control.loading) return 'Đang cập nhật cài đặt…';
-        if (!control.loaded) return 'Chưa tải được cài đặt. Nhấn Làm mới để thử lại.';
-        if (control.rtcm_check_enabled) {
-            return 'Đang bật: có RTCM hợp lệ mới báo hoạt động. Nhận dữ liệu là đóng kết nối ngay.';
-        }
-        return 'Đang tắt: chỉ kiểm tra form đăng nhập như cũ, không kết nối NTRIP tự động.';
-    }
-
-    function formatCheckInterval(seconds) {
-        return seconds % 60 === 0 ? `${seconds / 60} phút` : `${seconds} giây`;
     }
 
     function syncCorsCheckControls() {
@@ -850,4 +844,12 @@
     }
 
     return {initialize, state, renderBindings, updateScopeEditor, updateGroupOtpFields, generateGroupOtp, updateCorsCheck};
-});
+}
+
+if (typeof module === 'object' && module.exports) {
+    module.exports = createZaloSettings;
+} else {
+    const app = createZaloSettings(window, document);
+    document.addEventListener('DOMContentLoaded', app.initialize);
+}
+})();

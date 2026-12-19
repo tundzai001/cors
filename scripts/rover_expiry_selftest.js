@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const {createRoverExpiryFields} = require('../cors_dashboard/src/js/rovers-global.js');
+const {createRoverPage} = require('../cors_dashboard/src/js/rovers-global.js');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../cors_dashboard/src/js/rovers-global.js'), 'utf8');
 const fields = {};
@@ -14,7 +14,9 @@ for (const prefix of ['new', 'edit']) {
         };
     }
 }
-const {readExpiryDays, syncExpiryFields} = createRoverExpiryFields({getElementById: id => fields[id]});
+const {readExpiryDays, syncExpiryFields} = createRoverPage({
+    document: {getElementById: id => fields[id]}, window: {}, token: 'fixture',
+});
 for (const prefix of ['new', 'edit']) {
     const read = () => readExpiryDays(prefix);
     const select = fields[`${prefix}-expiry`];

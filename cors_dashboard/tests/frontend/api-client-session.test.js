@@ -116,6 +116,15 @@ test('API client reports local address when available and degrades safely when b
 
     const failedPeer = loadClient({RTCPeerConnection: class { constructor() { throw new Error('unavailable'); } }});
     assert.equal(await failedPeer.api.detectLocalIP(), null);
-    assert.equal(failedPeer.api.isAuthWebSocketClose({reason: 'token expired'}), true);
-    assert.equal(failedPeer.api.isAuthWebSocketClose(null), false);
+});
+
+test('API client only treats policy or authentication WebSocket closes as logout', () => {
+    const {api} = loadClient();
+    assert.equal(api.isAuthWebSocketClose(null), false);
+    assert.equal(api.isAuthWebSocketClose({code: 1008}), true);
+    assert.equal(api.isAuthWebSocketClose({code: 1006}), false);
+    assert.equal(api.isAuthWebSocketClose({code: 1012, reason: 'Server restart'}), false);
+    assert.equal(api.isAuthWebSocketClose({reason: 'AUTHENTICATION required'}), true);
+    assert.equal(api.isAuthWebSocketClose({reason: 'Token expired'}), true);
+    assert.equal(api.isAuthWebSocketClose({reason: 'UNAUTHORIZED session'}), true);
 });

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {loadDashboard} = require('../cors_dashboard/tests/frontend/support/dashboard-test-runtime.cjs');
 
 const app = loadDashboard({Image: class Image {
-    constructor() { this.src = ''; }
+    src = '';
 }});
 try {
     verifyLiveStatus(app);

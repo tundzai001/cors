@@ -1,9 +1,14 @@
-((initialize) => {
-    'use strict';
-    if (typeof module === 'object' && module.exports) module.exports = initialize;
-    else initialize(globalThis);
-})(function createApiClient(browser) {
-    'use strict';
+(() => {
+'use strict';
+
+function isAuthWebSocketClose(event) {
+    if (!event) return false;
+    if (event.code === 1008) return true;
+    const reason = String(event.reason || '').toLowerCase();
+    return reason.includes('auth') || reason.includes('token') || reason.includes('unauthorized');
+}
+
+function createApiClient(browser) {
     const { window, document, navigator, URL, CustomEvent, WebSocket, AbortController, fetch, setTimeout, clearTimeout, setInterval } = browser;
 
     const ACCESS_TOKEN_KEY = 'access_token';
@@ -88,13 +93,6 @@
 
     function isSessionInvalidated() {
         return sessionInvalidated;
-    }
-
-    function isAuthWebSocketClose(event) {
-        if (!event) return false;
-        if (event.code === 1008) return true;
-        const reason = String(event.reason || '').toLowerCase();
-        return reason.includes('auth') || reason.includes('token') || reason.includes('unauthorized');
     }
 
     async function requireAuthenticatedPage() {
@@ -372,4 +370,8 @@
     window.addEventListener('pageshow', reportSessionPresence);
     void reportSessionPresence();
     return window.ApiClient;
-});
+}
+
+if (typeof module === 'object' && module.exports) module.exports = createApiClient;
+else createApiClient(globalThis);
+})();
