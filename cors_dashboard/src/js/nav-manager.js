@@ -193,7 +193,7 @@ const NavigationManager = {
         if (userInfo && !document.getElementById('connection-status-pill')) {
             const pill = document.createElement('span');
             pill.id = 'connection-status-pill';
-            pill.className = 'badge text-bg-dark border border-secondary me-2';
+            pill.className = 'badge border me-2';
             pill.innerHTML = '<span class="ops-connection-dot online me-1"></span>Connected';
             userInfo.parentElement?.insertBefore(pill, userInfo);
         }

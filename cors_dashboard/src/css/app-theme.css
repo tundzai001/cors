@@ -86,14 +86,28 @@ body.ops-admin-page {
 }
 
 .ops-admin-page .ops-table,
-.ops-admin-page .ops-table > :not(caption) > * > * {
+.ops-admin-page .ops-table > :not(caption) > * > *,
+.ops-admin-page .table,
+.ops-admin-page .table > :not(caption) > * > * {
     background-color: var(--app-surface) !important;
     color: var(--app-ink) !important;
     border-color: var(--app-line) !important;
 }
 
-.ops-admin-page :is(.ops-page-head, .ops-card, .ops-panel, .ops-kpi, .ops-stat-card, .station-ops-card, .zalo-card, .zalo-stat-card, .api-key-card, .api-keys-shell .card, .ops-rovers-page .card, .ops-operations-page .card) {
+.ops-admin-page .table thead th,
+.ops-admin-page .ops-table thead th {
+    background-color: var(--app-subtle) !important;
+    color: var(--app-muted) !important;
+}
+
+.ops-admin-page :is(.ops-page-head, .ops-card, .ops-panel, .ops-kpi, .ops-stat-card, .ops-stat-item, .stat-card, .card-glass, .station-ops-card, .zalo-card, .zalo-stat-card, .api-key-card, .api-keys-shell .card, .ops-rovers-page .card, .ops-operations-page .card, .ops-rovers-page .ops-toolbar) {
     background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+
+#connection-status-pill {
+    background: var(--app-subtle) !important;
     color: var(--app-ink) !important;
     border-color: var(--app-line) !important;
 }
@@ -150,16 +164,16 @@ body #app-preloader { background: var(--app-canvas); color: var(--app-ink); }
 body #app-preloader :is(.app-preloader__title, .app-preloader__subtitle) { color: var(--app-muted); }
 
 body.dashboard-fixed-layout > nav.navbar,
-body.ops-admin-page > nav.ops-admin-nav { background: var(--app-surface) !important; border-color: var(--app-line) !important; }
+body.ops-admin-page nav.ops-admin-nav { background: var(--app-surface) !important; border-color: var(--app-line) !important; }
 body.dashboard-fixed-layout > nav.navbar :is(.navbar-brand, .nav-link, .navbar-text),
-body.ops-admin-page > nav.ops-admin-nav :is(.navbar-brand, .nav-link, .navbar-text) { color: var(--app-ink) !important; }
+body.ops-admin-page nav.ops-admin-nav :is(.navbar-brand, .nav-link, .navbar-text) { color: var(--app-ink) !important; }
 body.dashboard-fixed-layout > nav.navbar .nav-link:hover,
-body.ops-admin-page > nav.ops-admin-nav .nav-link:hover {
+body.ops-admin-page nav.ops-admin-nav .nav-link:hover {
     background: var(--app-selection) !important;
     color: var(--app-accent) !important;
 }
 body.dashboard-fixed-layout > nav.navbar .nav-link.active,
-body.ops-admin-page > nav.ops-admin-nav .nav-link.active {
+body.ops-admin-page nav.ops-admin-nav .nav-link.active {
     background: var(--app-selection);
     border-color: var(--app-selection-line);
     color: var(--app-accent) !important;
