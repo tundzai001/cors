@@ -397,7 +397,7 @@ def _drain_mqtt_control_acks() -> None:
             if len(topic_parts) < 4 or topic_parts[-1] != "status":
                 continue
             serial = topic_parts[2]
-            data = json.loads(payload.decode("utf-8", errors="replace"))
+            data = json.loads(payload.decode("utf-8", errors="replace"), strict=False)
             control_ack = build_control_plane_ack(data, channel="mqtt", serial=serial)
             if not control_ack:
                 continue
@@ -952,7 +952,7 @@ async def _handle_raw_rtcm(serial, payload):
 
 def _decode_status_payload(topic, serial, payload):
     try:
-        data = json.loads(payload.decode("utf-8", errors="replace"))
+        data = json.loads(payload.decode("utf-8", errors="replace"), strict=False)
         if not isinstance(data, dict):
             logging.warning("⚠️ Received non-dict payload on topic %s: %s", topic, type(data))
             return None
