@@ -1273,10 +1273,10 @@ function resizeDashboardSkyplot(backgroundCanvas, satelliteCanvas, drawBackgroun
 function DashboardMetricsSummary({metrics, fixInfo, isReadonly4g, quality, accuracy, baseCoords}) {
     return <>
         {window.MetricCard && <div className="dashboard-metric-grid">
-            <window.MetricCard title="Lưu lượng RTCM" value={(metrics.throughput.value / 1024).toFixed(1)} unit="KB/s" sparklineData={metrics.throughput.history} color="#16714d" />
-            <window.MetricCard title="Vệ tinh RTCM" value={metrics.satellites.value ?? "—"} unit="" sparklineData={metrics.satellites.history} color="#0d6efd" />
-            <window.MetricCard title="hAcc (ước lượng)" value={accuracy.value} unit={accuracy.unit} sparklineData={metrics.accuracy?.history || []} color={accuracy.color} />
-            <window.MetricCard title="C/N0 RTCM" value={metrics.signalStrength.value} unit="dB-Hz" sparklineData={metrics.signalStrength.history} color="#174ea6" />
+            <window.MetricCard title="Lưu lượng RTCM" value={(metrics.throughput.value / 1024).toFixed(1)} unit="KB/s" sparklineData={metrics.throughput.history} color="#16a34a" icon="bi-activity" />
+            <window.MetricCard title="Vệ tinh RTCM" value={metrics.satellites.value ?? "—"} unit="" sparklineData={metrics.satellites.history} color="#0284c7" icon="bi-broadcast" />
+            <window.MetricCard title="hAcc (ước lượng)" value={accuracy.value} unit={accuracy.unit} sparklineData={metrics.accuracy?.history || []} color={accuracy.color} icon="bi-bullseye" />
+            <window.MetricCard title="C/N0 RTCM" value={metrics.signalStrength.value} unit="dB-Hz" sparklineData={metrics.signalStrength.history} color="#38bdf8" icon="bi-reception-4" />
         </div>}
         <div className="stats-strip dashboard-receiver-summary">
             <div className="stat-item">

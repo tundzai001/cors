@@ -2200,7 +2200,48 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 .cors-dashboard .dashboard-detail-card {
     border-radius: 14px;
     border: 1px solid var(--app-line);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--app-shadow) 30%, transparent);
     overflow: hidden;
+}
+.cors-dashboard .dashboard-list-root {
+    border-radius: 12px;
+    border: 1px solid var(--app-line);
+    overflow: hidden;
+}
+.cors-dashboard .metric-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border: 1px solid var(--app-line);
+    border-radius: 12px;
+    background: var(--app-surface);
+    overflow: hidden;
+    transition: border-color 150ms ease;
+}
+.cors-dashboard .metric-card:hover {
+    border-color: var(--app-line-control);
+}
+.cors-dashboard .metric-card__title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--app-muted);
+}
+.cors-dashboard .metric-card__value {
+    color: var(--app-ink);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+}
+.cors-dashboard .metric-card__sparkline {
+    height: 30px;
+    margin: 6px -16px -14px;
+}
+.cors-dashboard .sky-panel .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--app-line);
+    font-weight: 600;
+    color: var(--app-ink);
 }
 .cors-dashboard .dashboard-detail-header {
     padding: 14px 20px !important;

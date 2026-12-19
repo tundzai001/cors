@@ -36,23 +36,27 @@ const MetricCard = memo(function MetricCard({ title, value, unit, trend, sparkli
     const max = Math.max(...sparklineData, 1);
     const min = Math.min(...sparklineData, 0);
     const range = max - min || 1;
+    const strokeColor = color || '#0ea5e9';
+    const gradientId = React.useId ? React.useId() : `mc-${Math.random().toString(36).slice(2, 8)}`;
 
-    const points = sparklineData.map((d, i) => {
+    const coords = sparklineData.map((d, i) => {
         const x = (i / Math.max(sparklineData.length - 1, 1)) * 100;
-        const y = 30 - ((d - min) / range) * 30;
-        return `${x},${y}`;
-    }).join(' ');
+        const y = 28 - ((d - min) / range) * 24;
+        return [x, y];
+    });
+    const points = coords.map(([x, y]) => `${x},${y}`).join(' ');
+    const areaPoints = coords.length > 1 ? `0,30 ${points} 100,30` : '';
 
     return (
-        <div className="metric-card bg-dark border-secondary">
-            <div className="d-flex justify-content-between mb-2">
-                <div>
-                    <div className="text-muted small text-uppercase mb-1">
-                        {icon && <i className={`bi ${icon} me-1`}></i>}
+        <div className="metric-card">
+            <div className="d-flex justify-content-between align-items-start mb-2">
+                <div className="min-w-0">
+                    <div className="metric-card__title text-muted small text-uppercase mb-1">
+                        {icon && <i className={`bi ${icon} me-1`} aria-hidden="true"></i>}
                         {title}
                     </div>
-                    <div className="fs-4 fw-bold text-light">
-                        {value} <span className="fs-6 text-muted">{unit}</span>
+                    <div className="metric-card__value fs-4 fw-bold">
+                        {value} <span className="fs-6 fw-normal text-muted">{unit}</span>
                     </div>
                 </div>
                 {trend !== undefined && (
@@ -62,10 +66,17 @@ const MetricCard = memo(function MetricCard({ title, value, unit, trend, sparkli
                     </div>
                 )}
             </div>
-            {sparklineData.length > 0 && (
-                <div style={{ height: '30px', margin: '0 -15px -15px -15px' }}>
-                    <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 30" preserveAspectRatio="none">
-                        <polyline points={points} fill="none" stroke={color || '#0d6efd'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            {sparklineData.length > 1 && (
+                <div className="metric-card__sparkline">
+                    <svg aria-hidden="true" width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none">
+                        <defs>
+                            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.24" />
+                                <stop offset="100%" stopColor={strokeColor} stopOpacity="0" />
+                            </linearGradient>
+                        </defs>
+                        <polygon points={areaPoints} fill={`url(#${gradientId})`} />
+                        <polyline points={points} fill="none" stroke={strokeColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                 </div>
             )}
