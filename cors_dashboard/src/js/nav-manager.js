@@ -197,6 +197,18 @@ const NavigationManager = {
             pill.innerHTML = '<span class="ops-connection-dot online me-1"></span>Connected';
             userInfo.parentElement?.insertBefore(pill, userInfo);
         }
+
+        const logoutBtn = document.getElementById('logout-btn');
+        const actionsBar = logoutBtn?.parentElement;
+        if (actionsBar && !actionsBar.querySelector('[data-app-theme-toggle]')) {
+            const themeBtn = document.createElement('button');
+            themeBtn.type = 'button';
+            themeBtn.className = 'app-theme-toggle app-theme-toggle-desktop';
+            themeBtn.setAttribute('data-app-theme-toggle', '');
+            themeBtn.setAttribute('aria-label', 'Đổi giao diện sáng tối');
+            themeBtn.innerHTML = '<i class="bi bi-moon-stars app-theme-moon" aria-hidden="true"></i><i class="bi bi-sun app-theme-sun" aria-hidden="true"></i>';
+            actionsBar.insertBefore(themeBtn, logoutBtn);
+        }
     },
 
     setupLogoutButton() {

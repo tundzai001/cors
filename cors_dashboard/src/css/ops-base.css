@@ -72,16 +72,16 @@ body.ops-admin-page {
 
 @media (min-width: 992px) {
     .ops-admin-nav {
-        min-height: 92px;
+        min-height: 88px;
     }
 
     .ops-admin-nav .container-fluid {
         display: grid;
-        gap: 6px 16px;
+        gap: 4px 16px;
         grid-template-areas: "brand account" "navigation navigation";
         grid-template-columns: minmax(0, 1fr) auto;
-        padding-bottom: 8px;
-        padding-top: 8px;
+        padding-bottom: 6px;
+        padding-top: 6px;
     }
 
     .ops-admin-nav .navbar-brand { grid-area: brand; }
@@ -150,7 +150,7 @@ body.ops-admin-page {
     }
 
     body.dashboard-fixed-layout > nav.ops-admin-nav ~ main.container-fluid {
-        height: calc(100vh - 92px);
+        height: calc(100vh - 88px);
     }
 }
 

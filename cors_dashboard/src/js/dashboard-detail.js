@@ -1217,10 +1217,10 @@ function DetailsPanelStatusBadges({device, isReadonly4g, canEdit, displayStatusK
                 Last: {STATUS_TEXT_MAP[lifecycleStatus] || lifecycleStatus.toUpperCase()}
             </span>}
             {device.is_synced
-                ? <i className="bi bi-check-circle-fill text-success" title="Đã đồng bộ" style={{fontSize: '1rem'}}></i>
-                : <i className="bi bi-exclamation-triangle-fill text-warning"
+                ? <i className="bi bi-check-circle-fill text-success" title="Đã đồng bộ" style={{fontSize: '0.95rem'}}></i>
+                : (!canEdit && <i className="bi bi-exclamation-triangle-fill text-warning"
                     title={device.sync_errors && device.sync_errors.length > 0 ? device.sync_errors.join('\n') : 'Không đồng bộ'}
-                    style={{fontSize: '1rem'}}></i>}
+                    style={{fontSize: '0.95rem'}}></i>)}
         </div>
         {isDeviceLocked && <span className="badge bg-danger ms-2">
             <i className="bi bi-lock-fill me-1"></i>{lockedServerLabel}

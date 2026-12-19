@@ -1,61 +1,89 @@
 :root {
-    --app-canvas: #f1f4f8;
-    --app-surface: #fff;
-    --app-subtle: #f5f7fb;
-    --app-raised: #edf2f9;
-    --app-line: #d8e0eb;
-    --app-line-control: #a3b4ca;
-    --app-ink: #14243b;
-    --app-muted: #526178;
-    --app-accent: #174ea6;
-    --app-accent-hover: #103e88;
-    --app-accent-ink: #fff;
-    --app-selection: #e1ecff;
-    --app-selection-line: #9bbcfa;
-    --app-success: #16714d;
-    --app-warning: #744609;
-    --app-warning-bg: #fff6e5;
-    --app-warning-line: #e8ca99;
-    --app-danger: #a21e34;
-    --app-danger-bg: #fff0f2;
-    --app-shadow: #15294826;
+    --app-canvas: #f4f6f9;
+    --app-surface: #ffffff;
+    --app-subtle: #f8fafc;
+    --app-raised: #eef2f6;
+    --app-line: #e2e8f0;
+    --app-line-control: #cbd5e1;
+    --app-ink: #0f172a;
+    --app-muted: #64748b;
+    --app-accent: #0284c7;
+    --app-accent-hover: #0369a1;
+    --app-accent-ink: #ffffff;
+    --app-selection: #e0f2fe;
+    --app-selection-line: #7dd3fc;
+    --app-success: #15803d;
+    --app-warning: #b45309;
+    --app-warning-bg: #fffbeb;
+    --app-warning-line: #fde68a;
+    --app-danger: #be123c;
+    --app-danger-bg: #fff1f2;
+    --app-shadow: #0f172a1a;
 }
 
 :root[data-bs-theme="dark"] {
-    --app-canvas: #0b1320;
-    --app-surface: #111d2d;
-    --app-subtle: #152337;
-    --app-raised: #1b2b41;
-    --app-line: #30445e;
-    --app-line-control: #607a98;
-    --app-ink: #edf4fc;
-    --app-muted: #b6c7db;
-    --app-accent: #9cc4ff;
-    --app-accent-hover: #c4ddff;
-    --app-accent-ink: #0b2039;
-    --app-selection: #213a59;
-    --app-selection-line: #739bd1;
-    --app-success: #78dcb5;
-    --app-warning: #f5d48f;
-    --app-warning-bg: #352b1b;
-    --app-warning-line: #715a37;
-    --app-danger: #ffa9b4;
-    --app-danger-bg: #38252f;
-    --app-shadow: #0006;
+    --app-canvas: #090d14;
+    --app-surface: #0f1520;
+    --app-subtle: #141c2b;
+    --app-raised: #1a2436;
+    --app-line: rgba(148, 163, 184, 0.16);
+    --app-line-control: rgba(148, 163, 184, 0.28);
+    --app-ink: #f1f5f9;
+    --app-muted: #94a3b8;
+    --app-accent: #38bdf8;
+    --app-accent-hover: #7dd3fc;
+    --app-accent-ink: #082f49;
+    --app-selection: rgba(56, 189, 248, 0.12);
+    --app-selection-line: rgba(56, 189, 248, 0.36);
+    --app-success: #4ade80;
+    --app-warning: #fbbf24;
+    --app-warning-bg: rgba(245, 158, 11, 0.12);
+    --app-warning-line: rgba(245, 158, 11, 0.32);
+    --app-danger: #fb7185;
+    --app-danger-bg: rgba(244, 63, 94, 0.12);
+    --app-shadow: #00000066;
 }
 
 .base-landing,
 #view-map,
-#publicMapModal {
+#publicMapModal,
+.ops-admin-page {
     --ops-bg: var(--app-canvas);
+    --ops-surface: var(--app-surface);
+    --ops-surface-2: var(--app-subtle);
+    --ops-surface-3: var(--app-raised);
+    --ops-border: var(--app-line-control);
+    --ops-border-soft: var(--app-line);
     --ops-panel: var(--app-surface);
     --ops-panel-soft: var(--app-subtle);
     --ops-line: var(--app-line);
     --ops-text: var(--app-ink);
     --ops-muted: var(--app-muted);
+    --ops-primary: var(--app-accent);
     --ops-cyan: var(--app-accent);
     --ops-green: var(--app-success);
     --ops-red: var(--app-danger);
+}
+
+.ops-admin-page .ops-input,
+.ops-admin-page .form-control,
+.ops-admin-page .form-select {
+    background-color: var(--app-surface);
+    color: var(--app-ink);
+    border-color: var(--app-line-control);
+}
+
+.ops-admin-page .modal-content {
+    background-color: var(--app-surface);
+    color: var(--app-ink);
+    border-color: var(--app-line);
+}
+
+.ops-admin-page .ops-table,
+.ops-admin-page .ops-table > :not(caption) > * > * {
+    background-color: var(--app-surface);
+    color: var(--app-ink);
+    border-color: var(--app-line);
 }
 
 .base-landing { color-scheme: inherit; --base-control-line: var(--app-line-control); }

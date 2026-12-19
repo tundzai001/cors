@@ -323,9 +323,9 @@ const DeviceListItem = memo(function DeviceListItem({ device, index = 0, isSelec
                         </span>
                         {!metrics.hideStatusBadge && (
                             device.is_synced ? (
-                                <i className="bi bi-check-circle-fill text-success flex-shrink-0" title="Đã đồng bộ" style={{ fontSize: '0.82rem' }}></i>
+                                <span className="dashboard-sync-dot synced flex-shrink-0" title="Đã đồng bộ" aria-label="Đã đồng bộ" />
                             ) : (
-                                <i className="bi bi-exclamation-triangle-fill text-warning flex-shrink-0" title={device.sync_errors && device.sync_errors.length > 0 ? device.sync_errors.join('\n') : "Không đồng bộ"} style={{ fontSize: '0.82rem' }}></i>
+                                <span className="dashboard-sync-dot unsynced flex-shrink-0" title={device.sync_errors && device.sync_errors.length > 0 ? device.sync_errors.join('\n') : "Không đồng bộ"} aria-label="Không đồng bộ" />
                             )
                         )}
                     </div>
