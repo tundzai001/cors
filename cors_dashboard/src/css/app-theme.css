@@ -152,6 +152,81 @@ html.is-embedded-page #app-language-switcher {
     min-height: calc(100vh - 88px);
     border: 0;
     background: var(--app-canvas);
+    opacity: 1;
+    transition: opacity 180ms ease;
+}
+
+.ops-subpage-frame.is-loading {
+    opacity: 0;
+}
+
+/* Operations, API Keys, Users, Rovers light/dark overrides */
+.ops-operations-page :is(.ops-alert-item, .ops-event-item) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.ops-operations-page .ops-count-pill {
+    background: var(--app-selection) !important;
+    color: var(--app-accent) !important;
+    border-color: var(--app-selection-line) !important;
+}
+.ops-operations-page .ops-json-output {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+}
+
+.ak-page {
+    --ak-bg: var(--app-surface);
+    --ak-text: var(--app-ink);
+    --ak-muted: var(--app-muted);
+    --ak-border: var(--app-line);
+    --ak-accent: var(--app-accent);
+}
+.ak-page :is(.ak-metrics > div, .ak-panel, .ak-dialog) {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.ak-page :is(.ak-search, .form-control, .form-select, .ak-table th, .ak-table-footer) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
+.ak-page .ak-table tbody tr:hover {
+    background: var(--app-subtle) !important;
+}
+
+.ops-users-page .ops-toolbar,
+.ops-users-page .input-group-text,
+.ops-rovers-page .ops-toolbar,
+.ops-rovers-page .input-group-text,
+.ops-rovers-page .rover-filters,
+.ops-rovers-page #create-rover-form :is(.form-control, .form-select, .input-group-text, .bg-dark-subtle, .premium-card-inner),
+.ops-rovers-page #station-checklist,
+.ops-rovers-page #admin-live-mountpoints-list {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.ops-rovers-page #create-rover-form .form-label {
+    color: var(--app-ink) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ops-admin-page :is(.ops-page-head, .ak-heading, .ops-toolbar, .ops-kpi, .ops-stat-card, .ak-metrics > div, .security-counters article, .ops-card, .ak-panel, .zalo-otp-section) {
+        animation: opsPageReveal 260ms cubic-bezier(.22, 1, .36, 1) var(--ops-enter-delay, 0ms) backwards;
+    }
+    .ops-admin-page :is(.ops-toolbar, .ak-metrics > div, .ops-stat-card, .security-counters article) {
+        --ops-enter-delay: 45ms;
+    }
+    .ops-admin-page :is(.ops-card, .ak-panel, .zalo-otp-section) {
+        --ops-enter-delay: 90ms;
+    }
+    @keyframes opsPageReveal {
+        from { opacity: 0; translate: 0 10px; }
+        to { opacity: 1; translate: 0 0; }
+    }
 }
 
 .ops-admin-page :is(h1, h2, h3, h4, h5, h6, .ops-page-title, .ops-section-title, .ops-card-title) {

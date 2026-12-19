@@ -200,7 +200,11 @@ const NavigationManager = {
             window.switchView(id === 'map' ? 'map' : 'dashboard');
         } else {
             const frame = document.getElementById('ops-subpage-frame');
-            if (frame && frame.getAttribute('src') !== href) frame.src = href;
+            if (frame && frame.getAttribute('src') !== href) {
+                frame.classList.add('is-loading');
+                frame.onload = () => frame.classList.remove('is-loading');
+                frame.src = href;
+            }
             window.switchView('subpage');
         }
         if (pushHistory) window.history.pushState({ spaPageId: id, href }, '', href);
