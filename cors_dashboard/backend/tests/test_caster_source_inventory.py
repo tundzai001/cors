@@ -180,6 +180,77 @@ class CasterSourceInventoryTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException):
             await caster_routes.get_admin_caster_sources(db=self.db, current_user=viewer)
 
+    async def test_inventory_uses_only_fresh_successful_observations(self):
+        for host in ('fresh.test', 'stale.test', 'failed.test'):
+            await store.save_sources(self.db, host, 2101, [self.source], 100)
+        await self.db.commit()
+        cache = {
+            'fresh': {'host': 'FRESH.TEST', 'sources_last_update': 180},
+            'stale': {'host': 'stale.test', 'sources_last_update': 10},
+            'failed': {'host': 'failed.test', 'sources_last_update': 180, 'sources_error': 'offline'},
+        }
+        with (
+            patch.object(caster_routes, '_get_all_caster_cache', AsyncMock(return_value=cache)),
+            patch.object(caster_routes, '_read_caster_config_from_env', return_value=([], {})),
+            patch.object(caster_routes.time, 'time', return_value=200),
+        ):
+            result = await caster_routes.get_admin_caster_sources(db=self.db, current_user=self.admin)
+        self.assertEqual(
+            {row['host']: row['on_caster'] for row in result['all']},
+            {'fresh.test': False, 'stale.test': None, 'failed.test': None},
+        )
+
+    async def test_restore_missing_source_or_password_never_attempts_create(self):
+        request = schemas.CasterSourceRestoreRequest(host='caster.test', mountpoint='BASE')
+        with (
+            patch('app.caster_client.CasterClient') as client,
+            patch.object(caster_routes, 'lock_source_host', AsyncMock()),
+            patch.object(caster_routes, 'validate_caster_hosts', return_value=['caster.test']),
+            patch.object(caster_routes, '_read_caster_config_from_env', return_value=([], {'port': 2101})),
+        ):
+            with self.assertRaises(HTTPException) as missing:
+                await caster_routes.restore_admin_caster_source(request, self.db, self.admin)
+            self.assertEqual(missing.exception.status_code, 404)
+            client.assert_not_called()
+
+            await store.save_sources(self.db, 'caster.test', 2101, [{**self.source, 'password': ''}], 100)
+            await self.db.commit()
+            caster = client.return_value
+            caster.get_sources = AsyncMock(return_value=[])
+            caster.create_source = AsyncMock()
+            with self.assertRaises(HTTPException) as incomplete:
+                await caster_routes.restore_admin_caster_source(request, self.db, self.admin)
+            self.assertEqual(incomplete.exception.status_code, 409)
+            caster.create_source.assert_not_awaited()
+        self.assertEqual((await self.rows())[0].last_seen_at, 100)
+
+    async def test_edit_does_not_write_if_caster_list_or_delete_fails(self):
+        await store.save_sources(self.db, 'caster.test', 2101, [self.source], 100)
+        await self.db.commit()
+        request = schemas.CasterSourceUpdateRequest(host='caster.test', mountpoint='BASE', identifier='Edited')
+        with (
+            patch('app.caster_client.CasterClient') as client,
+            patch.object(caster_routes, 'lock_source_host', AsyncMock()),
+            patch.object(caster_routes, 'validate_caster_hosts', return_value=['caster.test']),
+            patch.object(caster_routes, '_read_caster_config_from_env', return_value=([], {'port': 2101})),
+        ):
+            caster = client.return_value
+            caster.get_sources = AsyncMock(return_value=None)
+            caster.delete_source = AsyncMock(return_value=False)
+            caster.create_source = AsyncMock()
+            with self.assertRaises(HTTPException) as unreachable:
+                await caster_routes.update_admin_caster_source(request, self.db, self.admin)
+            self.assertEqual(unreachable.exception.status_code, 502)
+            caster.delete_source.assert_not_awaited()
+
+            caster.get_sources.return_value = [{'mountpoint': 'BASE', 'identifier': 'Station'}]
+            with self.assertRaises(HTTPException) as rejected:
+                await caster_routes.update_admin_caster_source(request, self.db, self.admin)
+            self.assertEqual(rejected.exception.status_code, 502)
+            caster.delete_source.assert_awaited_once_with('Station', 'BASE')
+            caster.create_source.assert_not_awaited()
+        self.assertEqual((await self.rows())[0].source_data['identifier'], 'Station')
+
     async def test_create_delete_updates_saved_inventory_only_after_caster_success(self):
         request = schemas.CasterSourceCreateRequest(host='caster.test', identifier='Station', mountpoint='BASE', password='private')
         delete_request = schemas.CasterSourceDeleteRequest(host='caster.test', identifier='Station', mountpoint='BASE')

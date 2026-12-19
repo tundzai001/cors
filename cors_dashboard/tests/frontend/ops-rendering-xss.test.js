@@ -45,7 +45,7 @@ test('operations alerts and events escape untrusted text and attributes', () => 
 
 function mockElement(tagName) {
     return {
-        tagName, children: [], attributes: {}, events: {}, style: {},
+        tagName, children: [], attributes: {}, dataset: {}, events: {}, style: {},
         setAttribute(key, value) { this.attributes[key] = value; },
         addEventListener(name, callback) { this.events[name] = callback; },
         appendChild(child) { this.children.push(child); child.parentElement = this; },
@@ -82,7 +82,7 @@ test('toast renders text and keeps notification attributes and dismissal behavio
     assert.equal(content.innerHTML, undefined);
     assert.equal(close.tagName, 'button');
     assert.equal(close.type, 'button');
-    assert.equal(close.attributes['data-bs-dismiss'], 'toast');
+    assert.equal(close.dataset.bsDismiss, 'toast');
     assert.equal(close.attributes['aria-label'], 'Đóng thông báo');
     first.node.events['hidden.bs.toast']();
     assert.equal(first.node.removed, true);

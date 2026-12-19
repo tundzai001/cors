@@ -55,6 +55,16 @@ state.isAdmin = false;
 renderBindings();
 assert(!table.innerHTML.includes('data-toggle-sending'), 'Only admins can pause entire chats');
 state.isAdmin = true;
+state.items.push(
+    {id: 3, chat_id: 'group-admin', chat_type: 'group', binding_type: 'group_admin', is_active: true},
+    {id: 4, chat_id: 'linked-user', chat_type: 'private', binding_type: 'private',
+        dashboard_username: 'Linked User', dashboard_role: 'member', is_active: true},
+);
+renderBindings();
+assert.match(table.innerHTML, /Mọi thành viên có quyền quản trị/);
+assert.match(table.innerHTML, /scope-full">Toàn quyền/);
+assert.match(table.innerHTML, /Linked User/);
+assert.match(table.innerHTML, /scope-partial">Theo tài khoản web/);
 field('edit-binding-id').value = 1;
 field('edit-binding-type').value = 'cors_public';
 updateScopeEditor();

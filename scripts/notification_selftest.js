@@ -4,7 +4,7 @@ const createCorsUI = require('../cors_dashboard/src/js/ops-ui.js');
 const elements = new Map();
 function element(tagName) {
     return {
-        tagName, children: [], listeners: {}, style: {},
+        tagName, children: [], listeners: {}, dataset: {}, style: {},
         setAttribute() {},
         appendChild(child) {
             if (child.parentElement) child.parentElement.children.splice(child.parentElement.children.indexOf(child), 1);

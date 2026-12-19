@@ -59,6 +59,34 @@ function formatCheckInterval(seconds) {
     return seconds % 60 === 0 ? `${seconds / 60} phút` : `${seconds} giây`;
 }
 
+function scopeBadgeClass(item) {
+    const label = scopeLabel(item);
+    return label === 'Toàn quyền' ? 'scope-full' : 'scope-partial';
+}
+
+function bindingAccountDetails(item, isPublic, isGroup) {
+    if (isPublic) {
+        return {
+            primary: 'Chỉ CORS Cục',
+            secondary: item.binding_type === 'cors_public'
+                ? 'Không cần /sign hoặc OTP'
+                : 'Quyền gốc được giữ, không dùng để gửi tin',
+        };
+    }
+    if (isGroup) {
+        return {
+            primary: bindingLabel(item),
+            secondary: item.binding_type === 'group_admin'
+                ? 'Mọi thành viên có quyền quản trị'
+                : 'Mọi thành viên chỉ được tra cứu',
+        };
+    }
+    return {
+        primary: item.dashboard_username || 'Tài khoản không khả dụng',
+        secondary: item.dashboard_role || 'Không xác định',
+    };
+}
+
 function createZaloSettings(window, document) {
     'use strict';
 
@@ -109,11 +137,6 @@ function createZaloSettings(window, document) {
                 <div class="small mt-3">${count} liên kết${state.isAdmin ? '' : ' của bạn'}</div>
             </div></div>`;
         }).join('');
-    }
-
-    function scopeBadgeClass(item) {
-        const label = scopeLabel(item);
-        return label === 'Toàn quyền' ? 'scope-full' : 'scope-partial';
     }
 
     function renderStats() {
@@ -290,29 +313,6 @@ function createZaloSettings(window, document) {
         if (!query) return true;
         return [item.display_name, item.chat_id, item.dashboard_username, item.binding_type, botLabel(item), item.bot_owner]
             .some(value => String(value || '').toLocaleLowerCase('vi').includes(query));
-    }
-
-    function bindingAccountDetails(item, isPublic, isGroup) {
-        if (isPublic) {
-            return {
-                primary: 'Chỉ CORS Cục',
-                secondary: item.binding_type === 'cors_public'
-                    ? 'Không cần /sign hoặc OTP'
-                    : 'Quyền gốc được giữ, không dùng để gửi tin',
-            };
-        }
-        if (isGroup) {
-            return {
-                primary: bindingLabel(item),
-                secondary: item.binding_type === 'group_admin'
-                    ? 'Mọi thành viên có quyền quản trị'
-                    : 'Mọi thành viên chỉ được tra cứu',
-            };
-        }
-        return {
-            primary: item.dashboard_username || 'Tài khoản không khả dụng',
-            secondary: item.dashboard_role || 'Không xác định',
-        };
     }
 
     function bindingAdminActions(item, isPublic) {

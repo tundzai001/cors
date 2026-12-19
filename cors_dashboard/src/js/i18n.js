@@ -1820,6 +1820,18 @@ function createI18n(window, document) {
         }
     }
 
+    function applyObservedTranslations(records) {
+        for (const record of records) {
+            if (record.type === 'characterData') {
+                translateTextNode(record.target);
+            } else if (record.type === 'attributes') {
+                translateAttribute(record.target, record.attributeName);
+            } else {
+                for (const node of record.addedNodes) apply(node);
+            }
+        }
+    }
+
     function init() {
         let savedLanguage = '';
         try { savedLanguage = localStorage.getItem(STORAGE_KEY) || ''; } catch (_) {}
@@ -1829,13 +1841,7 @@ function createI18n(window, document) {
         installStyles();
         installButton();
         apply(document.documentElement);
-        observer = new MutationObserver(records => {
-            records.forEach(record => {
-                if (record.type === 'characterData') translateTextNode(record.target);
-                else if (record.type === 'attributes') translateAttribute(record.target, record.attributeName);
-                else record.addedNodes.forEach(node => apply(node));
-            });
-        });
+        observer = new MutationObserver(applyObservedTranslations);
         observer.observe(document.documentElement, {
             attributes: true,
             attributeFilter: ATTRIBUTE_NAMES,

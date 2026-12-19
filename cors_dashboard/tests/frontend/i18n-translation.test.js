@@ -120,6 +120,21 @@ test('boot applies the saved language and keeps a single switcher through navbar
         window.alert('RTK positioning');
         assert.deepEqual(alerts, ['Định vị RTK']);
 
+        const editedLabel = createElement();
+        editedLabel.setAttribute('aria-label', 'Status');
+        const newText = { nodeType: 3, nodeValue: 'RTK positioning' };
+        text.nodeValue = 'Status';
+        observers[0]([
+            { type: 'characterData', target: text },
+            { type: 'attributes', target: editedLabel, attributeName: 'aria-label' },
+            { type: 'childList', addedNodes: [newText] },
+        ]);
+        assert.equal(text.nodeValue, 'Trạng thái');
+        assert.equal(editedLabel.getAttribute('aria-label'), 'Trạng thái');
+        assert.equal(newText.nodeValue, 'Định vị RTK');
+        text.nodeValue = 'RTK positioning';
+        observers[0]([{ type: 'characterData', target: text }]);
+
         en.fire('click');
         assert.equal(stored.get('aitogy_language'), 'en');
         assert.equal(root.lang, 'en');
