@@ -8,8 +8,10 @@ const sourcePath = path.resolve(__dirname, '../../src/js/main.js');
 const source = fs.readFileSync(sourcePath, 'utf8');
 const start = source.indexOf('const PUBLIC_ROUTES =');
 const end = source.indexOf("if (document.readyState === 'loading')", start);
-assert.notEqual(start, -1);
-assert.notEqual(end, -1);
+test.before(() => {
+    assert.notEqual(start, -1);
+    assert.notEqual(end, -1);
+});
 const lineOffset = source.slice(0, start).split('\n').length - 1;
 
 function loadBootstrap() {

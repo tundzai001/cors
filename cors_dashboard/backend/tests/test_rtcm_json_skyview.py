@@ -336,10 +336,10 @@ class MqttStatusPayloadTests(unittest.TestCase):
                 "command_source": {"mode": "fixed"},
             })
             unchanged = mqtt._prepare_status_sync("S1", {"command_source": {"mode": "fixed"}})
-        self.assertEqual(result[0], False)
+        self.assertIs(result[0], False)
         self.assertTrue(any("Agent version" in error for error in result[1]))
         self.assertTrue(result[2])
-        self.assertEqual(unchanged[2], False)
+        self.assertIs(unchanged[2], False)
         update_cache.assert_any_call("S1", {"version": "1.0", "ntrip_stats": {"server1_bps": "3", "server2_bps": 4, "other_bps": 9}, "command_source": {"mode": "fixed"}, "bps": 7, "system_info": {"command_source": {"mode": "fixed"}}})
 
     def test_disabled_service_inputs_are_ignored_only_when_both_sides_disable_them(self):

@@ -104,5 +104,5 @@ test('theme works without storage and honors reduced motion', () => {
 });
 
 test('shared public navigation renders the active route and preserves role-gated dashboard links', () => {
-    require('../../../scripts/coordinate_navigation_selftest.js');
+    assert.doesNotThrow(() => require('../../../scripts/coordinate_navigation_selftest.js'));
 });

@@ -86,10 +86,11 @@ class ExportReportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(context["headers"], ["Số sê-ri", "Vĩ độ Base", "Tài khoản luồng 1", "Lưu lượng 1 (B/s)"])
         self.assertIn("1 trạm", context["subtitle"])
 
+        denied_context = report_context(request={"device_fields": ["password1"]})
         with patch("app.export_routes._visible_export_devices", AsyncMock(return_value=[device])), \
-             patch("app.export_routes._export_device_coordinators", AsyncMock(return_value={})), \
-             self.assertRaises(HTTPException):
-            await export_routes._export_devices_report(report_context(request={"device_fields": ["password1"]}))
+             patch("app.export_routes._export_device_coordinators", AsyncMock(return_value={})):
+            with self.assertRaises(HTTPException):
+                await export_routes._export_devices_report(denied_context)
 
     async def test_visible_devices_filter_is_case_insensitive_and_scoped(self):
         visible = [SimpleNamespace(serial="S1"), SimpleNamespace(serial="S2")]
@@ -118,9 +119,10 @@ class ExportReportTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rover_scope_rejects_an_unassigned_name(self):
         user = SimpleNamespace(role=auth.Role.COORDINATOR)
+        context = report_context(current_user=user, rover_name="private")
         with patch("app.export_routes._ops_visible_rovers", AsyncMock(return_value=[])):
             with self.assertRaises(HTTPException) as error:
-                await export_routes._visible_export_rovers(report_context(current_user=user, rover_name="private"))
+                await export_routes._visible_export_rovers(context)
         self.assertEqual(error.exception.status_code, 404)
 
     async def test_caster_users_blocklist_and_alert_reports(self):

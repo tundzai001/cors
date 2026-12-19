@@ -3,6 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const rfHelpers = require('../../src/js/dashboard-rf.js');
+const telemetryHelpers = require('../../src/js/dashboard-telemetry.js');
+const shared = {...rfHelpers, ...telemetryHelpers};
 
 function loadHelpers() {
     const sourcePath = path.resolve(__dirname, '../../src/js/dashboard-live.js');
@@ -25,7 +28,8 @@ function loadHelpers() {
         'getReceptionStatus', 'getSatelliteUsage', 'getDashboardBaseFixInfo',
         'getDashboardFixInfo', 'getHardwareTelemetryState',
     ];
-    const extracted = names.map(name => extractFunction(source, name));
+    const localNames = names.filter(name => !Object.hasOwn(shared, name));
+    const extracted = localNames.map(name => extractFunction(source, name));
     const functionLines = Array(source.split('\n').length).fill('');
     for (const {lineOffset, code} of extracted) {
         code.split('\n').forEach((line, index) => { functionLines[lineOffset + index] = line; });
@@ -39,7 +43,7 @@ function loadHelpers() {
             c: 'cn', beidou: 'cn', compass: 'cn', j: 'jp', qzss: 'jp'},
     });
     vm.runInContext(functionLines.join('\n'), context, {filename: sourcePath});
-    return Object.fromEntries(names.map(name => [name, context[name]]));
+    return {...shared, ...Object.fromEntries(localNames.map(name => [name, context[name]]))};
 }
 
 function extractFunction(source, name) {

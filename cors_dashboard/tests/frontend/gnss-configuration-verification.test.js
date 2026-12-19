@@ -9,24 +9,27 @@ const names = ['getMsmMessage', 'formatPortEnabledState', 'formatPortValue', 'fo
     'verificationAdvice', 'verificationGroups', 'verificationGroupStatus'];
 const sourcePath = path.resolve(__dirname, '../../src/js/forms/gnss-configuration.js');
 const source = fs.readFileSync(sourcePath, 'utf8');
-const lines = Array(source.split('\n').length).fill('');
-for (const name of names) {
-    const start = source.search(new RegExp(`\\b(?:const|function)\\s+${name}\\s*(?:=|\\()`));
-    assert.notEqual(start, -1, `source helper ${name} exists`);
-    const next = source.slice(start + 1).search(/\n(?=(?:export\s+)?(?:function|const|let|class)\s)/);
-    assert.notEqual(next, -1, `source helper ${name} has a following top-level declaration`);
-    const line = source.slice(0, start).split('\n').length - 1;
-    source.slice(start, start + 1 + next).trimEnd().split('\n')
-        .forEach((content, offset) => { lines[line + offset] = content; });
-}
-lines.push(`window.__gnssConfigurationTestHelpers = {${names.join(',')}};`);
-const context = vm.createContext({window: {}, GNSS_CONSTELLATIONS: [
-    ['gps', 'GPS', '1074', '1077', '1019'], ['glo', 'GLONASS', '1084', '1087', '1020'],
-    ['gal', 'Galileo', '1094', '1097', '1045'], ['bds', 'BeiDou', '1124', '1127', '1042'],
-    ['qzss', 'QZSS', '1114', '1117', '1044'],
-]});
-vm.runInContext(lines.join('\n'), context, {filename: sourcePath});
-const h = context.window.__gnssConfigurationTestHelpers;
+let h;
+test.before(() => {
+    const lines = Array(source.split('\n').length).fill('');
+    for (const name of names) {
+        const start = source.search(new RegExp(`\\b(?:const|function)\\s+${name}\\s*(?:=|\\()`));
+        assert.notEqual(start, -1, `source helper ${name} exists`);
+        const next = source.slice(start + 1).search(/\n(?=(?:export\s+)?(?:function|const|let|class)\s)/);
+        assert.notEqual(next, -1, `source helper ${name} has a following top-level declaration`);
+        const line = source.slice(0, start).split('\n').length - 1;
+        source.slice(start, start + 1 + next).trimEnd().split('\n')
+            .forEach((content, offset) => { lines[line + offset] = content; });
+    }
+    lines.push(`window.__gnssConfigurationTestHelpers = {${names.join(',')}};`);
+    const context = vm.createContext({window: {}, GNSS_CONSTELLATIONS: [
+        ['gps', 'GPS', '1074', '1077', '1019'], ['glo', 'GLONASS', '1084', '1087', '1020'],
+        ['gal', 'Galileo', '1094', '1097', '1045'], ['bds', 'BeiDou', '1124', '1127', '1042'],
+        ['qzss', 'QZSS', '1114', '1117', '1044'],
+    ]});
+    vm.runInContext(lines.join('\n'), context, {filename: sourcePath});
+    h = context.window.__gnssConfigurationTestHelpers;
+});
 
 test('GNSS verification copy distinguishes unsupported, stale, failed, and matched results', () => {
     assert.equal(h.verificationResultText(true, false, 'match'), 'Thiết bị ngoại tuyến. Kết quả là lần xác minh gần nhất.');

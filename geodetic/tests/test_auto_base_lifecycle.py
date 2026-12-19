@@ -683,8 +683,9 @@ class NtripClientProtocolTests(unittest.TestCase):
         self.assertEqual(self.worker._read_client_response_header(icy), b'ICY 200 OK\r\n')
         self.assertTrue(icy.incoming.startswith(self.packet))
 
+        sock = self.Socket()
         with self.assertRaisesRegex(ConnectionError, 'closed connection'):
-            self.worker._read_client_response_header(self.Socket())
+            self.worker._read_client_response_header(sock)
 
         oversized = self.Socket(b'x' * (16 * 1024))
         with self.assertRaisesRegex(ConnectionError, '16 KiB limit'):
@@ -699,8 +700,9 @@ class NtripClientProtocolTests(unittest.TestCase):
                 now[0] = 16.0
                 return b'x'
 
+        sock = SlowSocket()
         with self.assertRaisesRegex(TimeoutError, 'timed out'):
-            self.worker._read_client_response_header(SlowSocket())
+            self.worker._read_client_response_header(sock)
 
         self.scope['time'] = time
         accepted = self.Socket(b'HTTP/1.1 200 OK\r\n\r\n')

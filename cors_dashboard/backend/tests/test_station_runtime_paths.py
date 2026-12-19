@@ -300,7 +300,7 @@ class StationTelemetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(device.bps, 0)
         self.assertFalse(device.ntrip_connected)
         self.assertEqual(payload["service_config"], {"mountpoint1": "BASE"})
-        self.assertEqual(payload["is_synced"], True)
+        self.assertIs(payload["is_synced"], True)
         db.commit.assert_awaited_once()
 
         with patch.object(station_runtime, "device_session_scope") as scope, \
