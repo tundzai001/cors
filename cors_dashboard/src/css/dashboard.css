@@ -2152,10 +2152,13 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 
     .cors-dashboard .dashboard-device-card__top .dashboard-device-card__delete {
         position: absolute;
-        inset: 7px 7px auto auto;
+        inset: 8px 26px auto auto;
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
         border-color: transparent;
-        background: transparent;
-        box-shadow: none;
+        background: var(--app-surface);
+        box-shadow: 0 1px 4px color-mix(in srgb, var(--app-shadow) 40%, transparent);
         opacity: 0;
         pointer-events: none;
     }
