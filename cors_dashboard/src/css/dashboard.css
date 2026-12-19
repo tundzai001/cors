@@ -7,8 +7,8 @@
    ============================================================================== */
 
 .gnss-output-policy {
-    background: #111827;
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: var(--app-surface, #111827);
+    border: 1px solid var(--app-line, rgba(148, 163, 184, 0.22));
     border-radius: 8px;
     padding: 1rem;
 }
@@ -210,7 +210,7 @@
 .gnss-output-policy__title {
     display: flex;
     align-items: center;
-    color: #e5e7eb;
+    color: var(--app-ink, #e5e7eb);
     font-size: 0.875rem;
     font-weight: 700;
     letter-spacing: 0;
@@ -218,7 +218,7 @@
 
 .gnss-output-policy__title i,
 .gnss-output-policy__label--accent i {
-    color: #38bdf8;
+    color: var(--app-accent, #38bdf8);
 }
 
 .gnss-output-policy__admin {
@@ -226,10 +226,10 @@
     align-items: center;
     min-height: 1.5rem;
     padding: 0.1875rem 0.625rem;
-    border: 1px solid rgba(248, 113, 113, 0.4);
+    border: 1px solid color-mix(in srgb, var(--app-danger, #f87171) 35%, transparent);
     border-radius: 999px;
-    background: #4c0519;
-    color: #fca5a5;
+    background: var(--app-danger-bg, #4c0519);
+    color: var(--app-danger, #fca5a5);
     font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1;
@@ -251,16 +251,17 @@
     display: flex;
     align-items: center;
     margin-bottom: 0.45rem;
-    color: #cbd5e1;
+    color: var(--app-ink, #cbd5e1);
     font-size: 0.75rem;
     font-weight: 700;
 }
 
 .gnss-output-policy__select {
     min-height: 2.25rem;
-    border-color: rgba(148, 163, 184, 0.22);
+    border-color: var(--app-line, rgba(148, 163, 184, 0.22));
     border-radius: 8px;
-    background-color: #1f2937;
+    background-color: var(--app-subtle, #1f2937);
+    color: var(--app-ink, #e5e7eb);
 }
 
 .gnss-output-policy__info {
@@ -269,14 +270,14 @@
     gap: 0.75rem;
     height: 100%;
     padding: 0.875rem;
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    border: 1px solid var(--app-line, rgba(148, 163, 184, 0.16));
     border-radius: 8px;
-    background: #0f172a;
+    background: var(--app-subtle, #0f172a);
 }
 
 .gnss-output-policy__section-title {
     margin-bottom: 0.45rem;
-    color: #e5e7eb;
+    color: var(--app-ink, #e5e7eb);
     font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.35;
@@ -293,34 +294,34 @@
     align-items: center;
     min-height: 1.5rem;
     padding: 0.1875rem 0.55rem;
-    border: 1px solid rgba(56, 189, 248, 0.32);
+    border: 1px solid var(--app-selection-line, rgba(56, 189, 248, 0.32));
     border-radius: 999px;
-    background: #0c2a40;
-    color: #bae6fd;
+    background: var(--app-selection, #0c2a40);
+    color: var(--app-accent, #bae6fd);
     font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1;
 }
 
 .gnss-output-policy__chip--muted {
-    border-color: rgba(148, 163, 184, 0.32);
-    background: #1e293b;
-    color: #cbd5e1;
+    border-color: var(--app-line, rgba(148, 163, 184, 0.32));
+    background: var(--app-raised, #1e293b);
+    color: var(--app-muted, #cbd5e1);
 }
 
 .gnss-output-policy__divider {
     height: 1px;
-    background: rgba(148, 163, 184, 0.16);
+    background: var(--app-line, rgba(148, 163, 184, 0.16));
 }
 
 .gnss-output-policy__copy {
-    color: #94a3b8;
+    color: var(--app-muted, #94a3b8);
     font-size: 0.75rem;
     line-height: 1.45;
 }
 
 .gnss-output-policy__copy strong {
-    color: #dbeafe;
+    color: var(--app-ink, #dbeafe);
 }
 
 .base-config-submit {
@@ -2188,6 +2189,27 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 .cors-dashboard .dashboard-tab-content :is(fieldset,.bg-dark,.bg-dark-subtle,.bg-dark-tertiary) {
     background: var(--app-subtle) !important;
     color: var(--app-ink);
+    border-color: var(--app-line) !important;
+}
+.cors-dashboard .dashboard-tab-content :is(.card, .card-body, .list-group-item, .accordion-item, .accordion-collapse, .accordion-body, .accordion-button) {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.cors-dashboard .dashboard-tab-content :is(.card-header, .accordion-button:not(.collapsed)) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.cors-dashboard .dashboard-tab-content .table,
+.cors-dashboard .dashboard-tab-content .table > :not(caption) > * > * {
+    background-color: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.cors-dashboard .dashboard-tab-content .table thead th {
+    background-color: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
 }
 .cors-dashboard .dashboard-tab-content :is(.text-light,.text-white,.text-white-50,.form-label) { color: var(--app-ink) !important; }
 .cors-dashboard .dashboard-tab-content :is(.form-control,.form-select) { background-color: var(--app-surface); color: var(--app-ink); border-color: var(--app-line); }

@@ -2,7 +2,7 @@
 const NavigationManager = {
     currentUser: null,
     currentPage: '',
-    publicRoutes: ['/', '/station/', '/network-status', '/coverage', '/blog', '/api/docs', '/coordinates'],
+    publicRoutes: ['/', '/station/', '/network-status', '/coverage', '/blog', '/api/docs'],
 
     isPublicRoute(pathname = window.location.pathname) {
         return pathname === '/login' || this.publicRoutes.some(route => route === '/' ? pathname === '/' : pathname.startsWith(route));
@@ -12,10 +12,8 @@ const NavigationManager = {
         try {
             this.renderPublicNavigation();
             this.detectCurrentPage();
-            if (document.body.classList.contains('coordinates-page')) return;
             if (!window.ApiClient?.hasToken?.()) {
                 if (!this.isPublicRoute()) this.forceLogout('missing_token');
-                if (this.currentPage === 'coordinates') this.renderNavigation();
                 return;
             }
 
@@ -68,7 +66,6 @@ const NavigationManager = {
             ['/network-status', 'Mạng lưới', path === '/network-status' || path === '/coverage' || path.startsWith('/station/')],
             ['/blog', 'Bài viết', path === '/blog' || path.startsWith('/blog/')],
             ['/api/docs', 'Tài liệu API', path === '/api/docs'],
-            ['/coordinates', 'Công cụ', path === '/coordinates' || path === '/coordinates.html'],
         ];
         const signedIn = Boolean(window.ApiClient?.hasToken?.());
         host.innerHTML = `

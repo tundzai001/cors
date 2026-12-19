@@ -21,8 +21,8 @@ try {
     nav.addNavItem = (_, item) => records.push(item);
     nav.detectCurrentPage();
     assert.equal(nav.currentPage, 'coordinates');
-    assert.equal(nav.isPublicRoute('/coordinates'), true);
-    for (const user of [null, { role: 'viewer' }, { role: 'admin' }, { role: 'coordinator', can_create_users: true }]) {
+    assert.equal(nav.isPublicRoute('/coordinates'), false);
+    for (const user of [{ role: 'viewer' }, { role: 'admin' }, { role: 'coordinator', can_create_users: true }]) {
         records.length = 0;
         nav.currentUser = user;
         nav.renderNavigation();
@@ -30,19 +30,20 @@ try {
         assert.equal(records.at(-1).id, 'coordinates');
         assert.equal(records.at(-1).active, true);
         assert.equal(records.filter(item => item.id === 'coordinates').length, 1);
-        if (user) assert(records.findIndex(item => item.id === 'dashboard') < records.findIndex(item => item.id === 'coordinates'));
+        assert(records.findIndex(item => item.id === 'dashboard') < records.findIndex(item => item.id === 'coordinates'));
         if (user?.role === 'admin') for (const id of ['operations', 'security', 'api-keys', 'users', 'rovers']) assert(records.some(item => item.id === id), id);
         else assert(!records.some(item => item.id === 'security'));
     }
     const html = fs.readFileSync(path.join(root, 'cors_dashboard/frontend/coordinates.html'), 'utf8');
     const view = fs.readFileSync(path.join(root, 'cors_dashboard/src/js/coordinate-view.js'), 'utf8');
     nav.renderPublicNavigation();
-    assert.match(publicHost.innerHTML, /href="\/coordinates" aria-current="page"/);
-    for (const route of ['/network-status', '/blog', '/api/docs', '/coordinates']) {
+    assert(!publicHost.innerHTML.includes('href="/coordinates"'), 'Public navigation must not expose Tools');
+    for (const route of ['/network-status', '/blog', '/api/docs']) {
         assert(publicHost.innerHTML.includes(`href="${route}"`));
     }
-    assert(html.includes('id="public-navigation"'));
-    assert(!view.includes('id="main-nav"'), 'Coordinates uses the public navigation host');
+    assert(html.includes('id="main-nav"'), 'Coordinates uses authenticated admin navbar');
+    assert(!html.includes('id="public-navigation"'));
+    assert(view.includes('CoordinateToolShell'));
     assert(html.includes('id="coordinate-root"'));
     assert(html.indexOf('coordinate-view.min.js') < html.indexOf('nav-manager.min.js'));
     assert(!html.includes('<form'), 'Coordinate UI is rendered by JS');

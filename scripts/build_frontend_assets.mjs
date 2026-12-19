@@ -12,7 +12,7 @@ const jsx = [
     'homepage-enterprise.v2.js', 'enterprise-station-detail.js',
     'blog-system.js', 'api-docs.js', 'advanced-features.js',
     'base-location-map.js',
-    'dashboard-widgets.js', 'satellite-sky-view.js',
+    'dashboard-widgets.js', 'satellite-sky-view.js', 'coordinate-view.js',
 ];
 const css = [
     'style.css', 'enterprise-theme.css', 'cinematic-cards.css',
