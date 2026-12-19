@@ -2297,9 +2297,60 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     padding: 8px;
     border-radius: 8px;
 }
+.cors-dashboard .system-info-panel {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-left: 1px solid var(--app-line) !important;
+    transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear 0.35s;
+}
+.cors-dashboard .system-info-panel.open {
+    visibility: visible;
+    transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear 0s;
+}
 .cors-dashboard .system-info-panel:not(.open) {
     visibility: hidden;
     box-shadow: none;
+    pointer-events: none;
+}
+.cors-dashboard .dashboard-station-controls {
+    margin: 0 0 14px;
+    padding: 0;
+    border: 1px solid var(--app-line);
+    border-radius: 10px;
+    background: var(--app-subtle);
+}
+.cors-dashboard .dashboard-station-controls > summary {
+    min-height: 38px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--app-ink);
+}
+.cors-dashboard .dashboard-station-commands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 14px 12px;
+}
+.cors-dashboard .dashboard-station-commands .btn {
+    min-height: 34px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.cors-dashboard .dashboard-station-commands .btn-outline-secondary {
+    background: var(--app-surface);
+    border-color: var(--app-line-control);
+    color: var(--app-ink);
+}
+.cors-dashboard .dashboard-station-commands .btn-outline-secondary:hover {
+    background: var(--app-selection);
+    border-color: var(--app-accent);
+    color: var(--app-accent);
 }
 body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher {
     background: var(--app-subtle);
