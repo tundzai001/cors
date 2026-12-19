@@ -461,3 +461,92 @@ body.ops-admin-page nav.ops-admin-nav .nav-link.active {
     background: #143454;
     color: #fff;
 }
+
+/* Keep foreground colors paired with the intentionally dark inner panels. */
+:root[data-bs-theme="light"] .ops-admin-page .ops-section-head .ops-section-title {
+    color: #f8fafc !important;
+}
+
+:root[data-bs-theme="light"] .ops-operations-page .ops-center-stat strong {
+    color: var(--app-ink);
+}
+
+:root[data-bs-theme="light"] .ops-operations-page :is(.ops-alert-item, .ops-event-item) {
+    --ops-muted: #cbd5e1;
+}
+
+:root[data-bs-theme="light"] .ops-zalo-page .zalo-otp-section {
+    --ops-text: #f1f5f9;
+    --ops-muted: #cbd5e1;
+    color: var(--ops-text);
+}
+
+:root[data-bs-theme="light"] .ops-zalo-page .zalo-otp-section .text-muted {
+    color: #cbd5e1 !important;
+}
+
+:root[data-bs-theme="light"] .ops-zalo-page .zalo-group-station-item {
+    background: #1e293b;
+    border-color: #475569;
+    color: #f1f5f9;
+    --ops-muted: #cbd5e1;
+}
+
+/* API Keys uses a dark list/dialog inside the light admin shell. */
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-toolbar h2,
+:root[data-bs-theme="light"] .ops-admin-page .ak-dialog :is(h2, h3, h4, h5, h6) {
+    color: var(--ak-text) !important;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-eyebrow {
+    color: #1d4ed8;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-heading p {
+    color: #475569;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .ak-subtext {
+    color: #475569;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .ak-row-token summary {
+    color: #1d4ed8;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .ak-state.active {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .ak-state.expired {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #92400e;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .ak-state.revoked {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+    color: #334155;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .btn-outline-secondary {
+    background: #fff;
+    border-color: #64748b;
+    color: #334155;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .btn-outline-secondary:hover {
+    background: #e2e8f0;
+    border-color: #475569;
+    color: #0f172a;
+}
+
+:root[data-bs-theme="light"] .ops-admin-page .ak-page .ak-table .btn-outline-secondary:disabled {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+    color: #475569;
+    opacity: 1;
+}
