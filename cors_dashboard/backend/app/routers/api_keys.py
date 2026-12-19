@@ -119,7 +119,7 @@ async def api_keys_page(user: models.User = Depends(auth.get_current_user)):
     return FileResponse(
         Path(__file__).resolve().parents[3] / "frontend" / "api-keys.html",
         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-                 "Content-Security-Policy": "frame-ancestors 'none'"},
+                 "Content-Security-Policy": "frame-ancestors 'self'"},
     )
 
 

@@ -729,8 +729,8 @@ class ValidationSecretTests(unittest.IsolatedAsyncioTestCase):
             state=SimpleNamespace(), url=SimpleNamespace(path="/security"), method="GET"
         )
         response = await main.RequestIDMiddleware(object()).dispatch(request, AsyncMock(return_value=Response()))
-        self.assertEqual(response.headers["x-frame-options"], "DENY")
-        self.assertEqual(response.headers["content-security-policy"], "frame-ancestors 'none'")
+        self.assertEqual(response.headers["x-frame-options"], "SAMEORIGIN")
+        self.assertEqual(response.headers["content-security-policy"], "frame-ancestors 'self'")
         self.assertEqual(response.headers["x-content-type-options"], "nosniff")
 
     async def test_user_management_coordinator_cannot_read_admin_settings_or_logs(self):

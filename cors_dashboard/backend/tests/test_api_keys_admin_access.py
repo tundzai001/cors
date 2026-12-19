@@ -96,7 +96,7 @@ class ApiKeysAdminAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('id="key-form"', response.text)
         self.assertEqual(response.headers['cache-control'], 'no-store')
-        self.assertEqual(response.headers['content-security-policy'], "frame-ancestors 'none'")
+        self.assertEqual(response.headers['content-security-policy'], "frame-ancestors 'self'")
         self.db.execute.return_value = SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: []))
         response = await self.client.get('/api/admin/api-keys', headers=headers)
         self.assertEqual(response.json(), [])

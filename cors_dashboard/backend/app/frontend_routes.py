@@ -45,7 +45,7 @@ async def serve_api_keys():
     # the page itself is fetched through the authenticated admin endpoint.
     return FileResponse("../frontend/api-keys-gate.html", headers={
         "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "frame-ancestors 'none'",
+        "Content-Security-Policy": "frame-ancestors 'self'",
     })
 
 @router.get('/analytics', include_in_schema=False)

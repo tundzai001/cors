@@ -411,9 +411,9 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         process_time = (time.time() - start_time) * 1000
 
         response.headers['X-Request-ID'] = request_id
-        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
         if not quiet_success_path or response.status_code >= 400:
             logger.info(f"<-- {request.method} {request.url.path} - Completed in {process_time:.2f}ms, Status: {response.status_code}")
 
