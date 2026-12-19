@@ -80,6 +80,12 @@ function createApiClient(browser) {
         sessionInvalidated = true;
         clearToken();
         window.dispatchEvent(new CustomEvent('cors:session-expired', { detail: { reason } }));
+        if (window.self !== window.top) {
+            try {
+                window.top.location.replace('/');
+                return;
+            } catch (_) {}
+        }
         if (goHomeSoft()) return;
 
         // During bootstrap there is no mounted homepage root yet. Reload once
