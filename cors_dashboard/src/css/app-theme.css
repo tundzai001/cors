@@ -65,25 +65,49 @@
     --ops-red: var(--app-danger);
 }
 
+.ops-admin-page,
+body.ops-admin-page {
+    background: var(--app-canvas) !important;
+    color: var(--app-ink) !important;
+}
+
 .ops-admin-page .ops-input,
 .ops-admin-page .form-control,
 .ops-admin-page .form-select {
-    background-color: var(--app-surface);
-    color: var(--app-ink);
-    border-color: var(--app-line-control);
+    background-color: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
 }
 
 .ops-admin-page .modal-content {
-    background-color: var(--app-surface);
-    color: var(--app-ink);
-    border-color: var(--app-line);
+    background-color: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
 }
 
 .ops-admin-page .ops-table,
 .ops-admin-page .ops-table > :not(caption) > * > * {
-    background-color: var(--app-surface);
-    color: var(--app-ink);
-    border-color: var(--app-line);
+    background-color: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+
+.ops-admin-page :is(.ops-page-head, .ops-card, .ops-panel, .ops-kpi, .ops-stat-card, .station-ops-card, .zalo-card, .zalo-stat-card, .api-key-card, .api-keys-shell .card, .ops-rovers-page .card, .ops-operations-page .card) {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+
+.ops-admin-page :is(h1, h2, h3, h4, h5, h6, .ops-page-title, .ops-section-title, .ops-card-title) {
+    color: var(--app-ink) !important;
+}
+
+.ops-admin-page :is(.ops-page-subtitle, .ops-card-subtitle, .ops-card-meta, .text-white-50) {
+    color: var(--app-muted) !important;
+}
+
+.ops-admin-page :is(.text-light, .text-white):not(.btn, .badge, .btn *, .badge *) {
+    color: var(--app-ink) !important;
 }
 
 .base-landing { color-scheme: inherit; --base-control-line: var(--app-line-control); }

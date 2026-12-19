@@ -2242,9 +2242,16 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 }
 .cors-dashboard .sky-panel .panel-header {
     padding: 12px 16px;
-    border-bottom: 1px solid var(--app-line);
+    background: var(--app-subtle) !important;
+    border-bottom: 1px solid var(--app-line) !important;
     font-weight: 600;
-    color: var(--app-ink);
+    color: var(--app-ink) !important;
+}
+.cors-dashboard .signals-panel .system-header,
+.cors-dashboard .signals-panel .constellation-header {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
 }
 .cors-dashboard .dashboard-detail-header {
     padding: 14px 20px !important;
