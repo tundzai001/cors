@@ -951,8 +951,10 @@ async def _handle_raw_rtcm(serial, payload):
 
 
 def _decode_status_payload(topic, serial, payload):
+    raw_text = ""
     try:
-        data = json.loads(payload.decode("utf-8", errors="replace"), strict=False)
+        raw_text = payload.decode("utf-8", errors="replace")
+        data = json.loads(raw_text, strict=False)
         if not isinstance(data, dict):
             logging.warning("⚠️ Received non-dict payload on topic %s: %s", topic, type(data))
             return None
@@ -972,9 +974,10 @@ def _decode_status_payload(topic, serial, payload):
                 data["base_mode_active"] = False
         return data
     except json.JSONDecodeError as exc:
-        logging.exception("❌ JSON decode error on topic %s: %s", topic, exc)
+        snippet = raw_text[max(0, exc.pos - 30):exc.pos + 30]
+        logging.warning("⚠️ Malformed JSON on topic %s: %s | near=%r", topic, exc, snippet)
     except UnicodeDecodeError as exc:
-        logging.exception("❌ Unicode decode error on topic %s: %s", topic, exc)
+        logging.warning("⚠️ Unicode decode error on topic %s: %s", topic, exc)
     return None
 
 
