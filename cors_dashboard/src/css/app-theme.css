@@ -249,6 +249,38 @@ html.is-embedded-page #app-language-switcher {
     color: var(--app-muted) !important;
 }
 
+:root[data-bs-theme="light"] .ops-users-page .ops-user-avatar {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #0369a1;
+}
+:root[data-bs-theme="light"] .ops-users-page .ops-role-admin {
+    background: #ffe4e6;
+    border-color: #fecdd3;
+    color: #be123c;
+}
+:root[data-bs-theme="light"] .ops-users-page .ops-role-coordinator {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #0369a1;
+}
+:root[data-bs-theme="light"] .ops-users-page .ops-role-operator {
+    background: #cffafe;
+    border-color: #a5f3fc;
+    color: #0e7490;
+}
+:root[data-bs-theme="light"] .ops-users-page .ops-role-viewer,
+:root[data-bs-theme="light"] .ops-users-page .ops-status-pill.is-inactive {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+:root[data-bs-theme="light"] .ops-users-page .ops-status-pill.is-active {
+    background: #dcfce7;
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+
 .ops-confirm {
     background: var(--app-surface) !important;
     color: var(--app-ink) !important;
