@@ -55,7 +55,7 @@
     }
 
     function targetHref(alert) {
-        if (alert.rover_username) return `/rovers-global.html?rover=${encodeURIComponent(alert.rover_username)}`;
+        if (alert.rover_username) return `/rovers-global?rover=${encodeURIComponent(alert.rover_username)}`;
         if (alert.device_serial) return `/?view=dashboard&station=${encodeURIComponent(alert.device_serial)}`;
         return '#';
     }

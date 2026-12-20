@@ -119,25 +119,25 @@ const NavigationManager = {
         this.addGroup(navContainer, 'Operate');
         this.addNavItem(navContainer, { id: 'dashboard', icon: 'bi-grid-1x2-fill', text: 'Dashboard', href: '/', active: this.currentPage === 'dashboard' });
         this.addNavItem(navContainer, { id: 'map', icon: 'bi-map-fill', text: 'Station Map', href: '/?view=map', active: this.currentPage === 'map' });
-        this.addNavItem(navContainer, { id: 'zalo', icon: 'bi-chat-dots-fill', text: 'Zalo Bot', href: '/zalo.html', active: this.currentPage === 'zalo' });
+        this.addNavItem(navContainer, { id: 'zalo', icon: 'bi-chat-dots-fill', text: 'Zalo Bot', href: '/zalo', active: this.currentPage === 'zalo' });
 
         if (this.currentUser?.role === 'admin') {
             this.addGroup(navContainer, 'Admin');
-            this.addNavItem(navContainer, { id: 'operations', icon: 'bi-activity', text: 'Operations', href: '/operations.html', active: this.currentPage === 'operations' });
-            this.addNavItem(navContainer, { id: 'security', icon: 'bi-shield-lock-fill', text: 'Security', href: '/security.html', active: this.currentPage === 'security' });
-            this.addNavItem(navContainer, { id: 'api-keys', icon: 'bi-key-fill', text: 'API Keys', href: '/api-keys.html', active: this.currentPage === 'api-keys' });
+            this.addNavItem(navContainer, { id: 'operations', icon: 'bi-activity', text: 'Operations', href: '/operations', active: this.currentPage === 'operations' });
+            this.addNavItem(navContainer, { id: 'security', icon: 'bi-shield-lock-fill', text: 'Security', href: '/security', active: this.currentPage === 'security' });
+            this.addNavItem(navContainer, { id: 'api-keys', icon: 'bi-key-fill', text: 'API Keys', href: '/api-keys', active: this.currentPage === 'api-keys' });
         }
 
         if (this.currentUser?.role === 'admin' || (this.currentUser?.role === 'coordinator' && this.currentUser?.can_create_users)) {
             if (this.currentUser?.role !== 'admin') {
                 this.addGroup(navContainer, 'Admin');
             }
-            this.addNavItem(navContainer, { id: 'users', icon: 'bi-people-fill', text: 'Users', href: '/users.html', active: this.currentPage === 'users' });
+            this.addNavItem(navContainer, { id: 'users', icon: 'bi-people-fill', text: 'Users', href: '/users', active: this.currentPage === 'users' });
         }
 
         if (this.currentUser?.role === 'admin' || this.currentUser?.can_view_rovers || this.currentUser?.permissions?.includes('view:rovers')) {
             this.addGroup(navContainer, 'System');
-            this.addNavItem(navContainer, { id: 'rovers', icon: 'bi-hdd-network-fill', text: 'Rover & Caster', href: '/rovers-global.html', active: this.currentPage === 'rovers' });
+            this.addNavItem(navContainer, { id: 'rovers', icon: 'bi-hdd-network-fill', text: 'Rover & Caster', href: '/rovers-global', active: this.currentPage === 'rovers' });
         }
 
         this.addTools(navContainer);
