@@ -269,17 +269,42 @@ html.is-embedded-page #app-language-switcher {
 .ops-rovers-page .ops-toolbar,
 .ops-rovers-page .input-group-text,
 .ops-rovers-page .rover-filters,
+.ops-rovers-page .rover-create-modal :is(.modal-content, .modal-header, .modal-body, .modal-footer),
+.ops-rovers-page #create-rover-form > .row > [class*="col-"] {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.ops-rovers-page .rover-create-modal .modal-body {
+    background: var(--app-canvas) !important;
+}
+.ops-rovers-page .rover-create-modal .rover-modal-icon {
+    background: var(--app-selection) !important;
+    border-color: var(--app-selection-line) !important;
+    color: var(--app-accent) !important;
+}
+.ops-rovers-page .rover-create-modal .rover-modal-title-wrap p {
+    color: var(--app-muted) !important;
+}
+.ops-rovers-page #create-rover-form h6 {
+    background: var(--app-selection) !important;
+    border-color: var(--app-selection-line) !important;
+    color: var(--app-accent) !important;
+}
+.ops-rovers-page #create-rover-form .form-label {
+    color: var(--app-ink) !important;
+}
+.ops-rovers-page #create-rover-form :is(.form-control, .form-select, .input-group-text) {
+    background-color: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
 .ops-rovers-page #create-rover-form :is(.bg-dark-subtle, .premium-card-inner),
 .ops-rovers-page #station-checklist,
 .ops-rovers-page #admin-live-mountpoints-list {
     background: var(--app-subtle) !important;
     color: var(--app-ink) !important;
     border-color: var(--app-line) !important;
-}
-:root[data-bs-theme="light"] .ops-rovers-page .rover-section-header {
-    background: #e0f2fe !important;
-    color: #0369a1 !important;
-    border-color: #bae6fd !important;
 }
 .ops-rovers-page #create-rover-form .form-label {
     color: var(--app-ink) !important;
