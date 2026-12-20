@@ -61,10 +61,17 @@ class SimpleRateLimiter:
     async def is_rate_limited(self, identifier: str) -> bool:
         async with self.lock:
             now = datetime.now()
-            self.requests[identifier] = [t for t in self.requests[identifier] if now - t < self.window]
-            if len(self.requests[identifier]) >= self.max_requests:
+            recent = [t for t in self.requests.get(identifier, ()) if now - t < self.window]
+            if len(recent) >= self.max_requests:
+                self.requests[identifier] = recent
                 return True
-            self.requests[identifier].append(now)
+            if not recent and identifier in self.requests:
+                self.requests.pop(identifier, None)
+            if identifier not in self.requests and len(self.requests) >= 10000:
+                for stale_id in [k for k, ts in self.requests.items() if not ts or now - ts[-1] >= self.window]:
+                    self.requests.pop(stale_id, None)
+            recent.append(now)
+            self.requests[identifier] = recent
             return False
 
 login_rate_limiter = SimpleRateLimiter(max_requests=5, window_seconds=300)
@@ -161,6 +168,8 @@ SESSION_ONLINE_WINDOW_SECONDS = 45
 SESSION_ACTIVITY_INTERVAL_SECONDS = 10
 
 def revoke_session_in_memory(session_id: str):
+    if session_id not in REVOKED_SESSIONS and len(REVOKED_SESSIONS) >= 50000:
+        REVOKED_SESSIONS.pop()
     REVOKED_SESSIONS.add(session_id)
 
 def block_device_in_memory(device_id: str):
@@ -233,6 +242,10 @@ async def _touch_session(db: AsyncSession, session_id: str) -> None:
             .values(last_active_at=int(now))
         )
         await db.commit()
+        if len(SESSION_LAST_ACTIVE_CACHE) > 2000:
+            cutoff_ts = now - SESSION_ONLINE_WINDOW_SECONDS * 2
+            for stale_sid in [sid for sid, seen in SESSION_LAST_ACTIVE_CACHE.items() if seen < cutoff_ts]:
+                SESSION_LAST_ACTIVE_CACHE.pop(stale_sid, None)
         SESSION_LAST_ACTIVE_CACHE[session_id] = now
     except Exception as e:
         await db.rollback()

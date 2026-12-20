@@ -235,9 +235,17 @@ SECURITY_STRICT_MODE = str(os.getenv("SECURITY_STRICT_MODE", "1")).strip().lower
 # --- IP REPUTATION SYSTEM ---
 VIOLATION_THRESHOLD = 5  # Số lần vi phạm tối đa trước khi BAN
 BAN_DURATION = 3600      # Thời gian BAN (giây) - 1 giờ
+_SECURITY_CACHE_MAX_SIZE = 10000
 security_rep_scores: Dict[str, int] = {} # IP -> score
 banned_ips: Dict[str, float] = {}        # IP -> ban_expiry_timestamp
-security_request_times: Dict[str, deque] = {}
+
+
+def _increment_security_score(client_ip: str) -> int:
+    if client_ip not in security_rep_scores and len(security_rep_scores) >= _SECURITY_CACHE_MAX_SIZE:
+        security_rep_scores.pop(next(iter(security_rep_scores)))
+    score = security_rep_scores.get(client_ip, 0) + 1
+    security_rep_scores[client_ip] = score
+    return score
 
 
 logger = logging.getLogger(__name__)
@@ -331,8 +339,7 @@ async def _record_security_violation(client_ip, method, path):
     rate_limiter.record_block_event(client_ip, f"Security Gate: rejected {method} {path[:160]}", "security_gate")
     if client_ip == "unknown":
         return
-    score = security_rep_scores.get(client_ip, 0) + 1
-    security_rep_scores[client_ip] = score
+    score = _increment_security_score(client_ip)
     if score < VIOLATION_THRESHOLD:
         return
     await redis_client.ban_ip(client_ip)
@@ -345,7 +352,7 @@ async def _record_security_violation(client_ip, method, path):
             )
     except Exception as exc:
         logger.exception("Could not persist automatic IP ban: %s", exc)
-    security_rep_scores[client_ip] = 0
+    security_rep_scores.pop(client_ip, None)
     logger.critical(f"🚨 AUTOMATIC BAN: IP {client_ip} has been BANNED after {score} violations.")
 
 
@@ -1723,10 +1730,16 @@ async def custom_http_exception_handler(request: Request, exc: StarletteHTTPExce
 
         # Ghi nhận vi phạm
         if client_ip != "unknown":
-            score = security_rep_scores.get(client_ip, 0) + 1
-            security_rep_scores[client_ip] = score
+            score = _increment_security_score(client_ip)
             if score >= VIOLATION_THRESHOLD:
-                banned_ips[client_ip] = time.time() + BAN_DURATION
+                now = time.time()
+                if len(banned_ips) >= _SECURITY_CACHE_MAX_SIZE:
+                    for stale_ip in [ip for ip, exp in banned_ips.items() if exp <= now]:
+                        banned_ips.pop(stale_ip, None)
+                    while len(banned_ips) >= _SECURITY_CACHE_MAX_SIZE:
+                        banned_ips.pop(next(iter(banned_ips)))
+                banned_ips[client_ip] = now + BAN_DURATION
+                security_rep_scores.pop(client_ip, None)
                 logger.critical(f"🚨 AUTOMATIC BAN (API PROBE): IP {client_ip} BANNED after {score} violations.")
 
         return JSONResponse(
