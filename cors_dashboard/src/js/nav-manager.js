@@ -264,6 +264,12 @@ const NavigationManager = {
         }
         localStorage.removeItem('access_token');
         sessionStorage.removeItem('access_token');
+        if (window.self !== window.top) {
+            try {
+                window.top.location.replace('/');
+                return;
+            } catch (_) {}
+        }
         if (window.location.pathname === '/' || this.isPublicRoute()) return;
         try {
             window.history.replaceState({}, '', '/');

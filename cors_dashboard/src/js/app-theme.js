@@ -1,6 +1,6 @@
 (() => {
     const root = document.documentElement;
-    if (window.self !== window.top) root.classList.add('is-embedded-page');
+    if (typeof window !== 'undefined' && window.self !== window.top) root.classList.add('is-embedded-page');
     const storageKey = 'aitogy_theme';
     const systemDark = matchMedia('(prefers-color-scheme: dark)');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,11 +23,13 @@
     systemDark.addEventListener('change', () => {
         if (!preference) applyTheme();
     });
-    window.addEventListener?.('storage', event => {
-        if (event.key !== storageKey) return;
-        preference = event.newValue === 'light' || event.newValue === 'dark' ? event.newValue : undefined;
-        applyTheme();
-    });
+    if (typeof window !== 'undefined') {
+        window.addEventListener?.('storage', event => {
+            if (event.key !== storageKey) return;
+            preference = event.newValue === 'light' || event.newValue === 'dark' ? event.newValue : undefined;
+            applyTheme();
+        });
+    }
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-app-theme-toggle]');
