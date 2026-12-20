@@ -55,10 +55,12 @@
 .public-navbar #app-language-switcher { background: var(--app-subtle); border-color: var(--app-line); margin: 0; }
 .public-navbar #app-language-switcher .app-language-option { color: var(--app-muted); }
 .public-navbar #app-language-switcher .app-language-option[aria-pressed="true"] {
-    background: var(--app-selection); color: var(--app-accent); box-shadow: none;
+    background: var(--app-selection); color: var(--app-accent); box-shadow: inset 0 0 0 1px var(--app-selection-line);
 }
-.public-navbar #app-language-switcher .app-language-option img { display: none; }
-.public-navbar #app-language-switcher .app-language-option span { display: inline; }
+.public-navbar .public-action {
+    min-width: 108px;
+    justify-content: center;
+}
 
 body.public-page-active { background: var(--app-canvas); color: var(--app-ink); }
 .base-resource {

@@ -68,44 +68,59 @@
 .base-footer a {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 44px;
     color: var(--ops-muted);
     text-decoration: none;
     font-size: .875rem;
     font-weight: 650;
+    white-space: nowrap;
+}
+.landing-nav-links a {
+    min-width: 82px;
 }
 
 .landing-nav-links a:hover,
 .base-footer a:hover { color: var(--ops-cyan); }
 .base-landing .landing-nav-actions { justify-self: end; max-width: 100%; gap: 10px; }
+.base-landing :is(.btn-login-nav, .base-login-home) {
+    white-space: nowrap;
+    min-width: 110px;
+    justify-content: center;
+}
 
 .base-landing #app-language-switcher {
     margin-inline: 0;
-    padding: 0;
-    gap: 1px;
-    border: 0;
-    border-radius: var(--ops-radius-sm);
-    background: var(--ops-panel);
+    padding: 3px;
+    gap: 3px;
+    border: 1px solid var(--app-line, var(--ops-line));
+    border-radius: 999px;
+    background: var(--app-subtle, var(--ops-panel));
 }
 
 .base-landing #app-language-switcher .app-language-option {
-    min-width: 44px;
-    min-height: 44px;
-    padding-inline: 6px;
-    border-radius: 5px;
+    min-width: 34px;
+    min-height: 30px;
+    padding: 5px 7px;
+    border-radius: 999px;
     background: transparent;
     color: var(--ops-muted);
 }
 
-.base-landing #app-language-switcher .app-language-option img { display: none; }
-.base-landing #app-language-switcher .app-language-option span { display: inline; }
+.base-landing #app-language-switcher .app-language-option img {
+    display: block;
+    width: 22px;
+    height: 15px;
+    border-radius: 3px;
+    object-fit: cover;
+}
 .base-landing #app-language-switcher .app-language-option[aria-pressed="true"] {
-    background: var(--ops-panel-soft);
+    background: var(--app-selection, var(--ops-panel-soft));
     color: var(--ops-text);
-    box-shadow: inset 0 -2px var(--ops-cyan);
+    box-shadow: inset 0 0 0 1px var(--app-selection-line, var(--ops-cyan));
 }
 
-.base-landing #app-language-switcher .app-language-option:hover { background: var(--ops-panel-soft); outline: 0; }
+.base-landing #app-language-switcher .app-language-option:hover { background: rgba(56, 189, 248, .16); outline: 0; }
 
 .base-landing :is(a, button, input, [tabindex]):focus-visible,
 .base-landing #app-language-switcher .app-language-option:focus-visible {
@@ -190,6 +205,10 @@
     text-wrap: pretty;
 }
 .base-hero-actions { gap: 10px; }
+.base-hero-actions .base-button {
+    white-space: nowrap;
+    min-width: 164px;
+}
 
 .base-landing .base-button {
     display: inline-flex;
