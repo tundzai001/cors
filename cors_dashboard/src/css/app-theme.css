@@ -300,11 +300,45 @@ html.is-embedded-page #app-language-switcher {
     border-color: var(--app-line-control) !important;
 }
 .ops-rovers-page #create-rover-form :is(.bg-dark-subtle, .premium-card-inner),
+.ops-rovers-page #create-mp-form :is(.bg-dark-subtle, .premium-card-inner),
 .ops-rovers-page #station-checklist,
 .ops-rovers-page #admin-live-mountpoints-list {
     background: var(--app-subtle) !important;
     color: var(--app-ink) !important;
     border-color: var(--app-line) !important;
+}
+.ops-rovers-page #create-mp-form h6 {
+    color: var(--app-accent) !important;
+}
+.ops-rovers-page :is(#tab-mountpoints-content, #tab-blocklist-content) h3 {
+    color: var(--app-ink) !important;
+}
+.ops-rovers-page :is(.rover-activity-panel, .rover-activity-days, .rover-activity-detail, .rover-activity-machine-panel, .rover-activity-track-panel) {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.ops-rovers-page :is(.rover-activity-heading h2, .rover-activity-section-heading h3, .rover-activity-track-heading strong, .rover-activity-date-form label, .rover-activity-machine-filters label, .rover-activity-total) {
+    color: var(--app-ink) !important;
+}
+.ops-rovers-page :is(.rover-activity-heading p, .rover-activity-section-heading p, .rover-activity-track-heading span, .rover-activity-status, .rover-activity-empty) {
+    color: var(--app-muted) !important;
+}
+.ops-rovers-page :is(.rover-activity-date-form input, .rover-activity-day-button, .rover-activity-machine-button) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
+.ops-rovers-page .rover-activity-day-button.is-active,
+.ops-rovers-page .rover-activity-machine-button.is-active {
+    background: var(--app-selection) !important;
+    border-color: var(--app-selection-line) !important;
+    color: var(--app-accent) !important;
+}
+.ops-rovers-page .rover-history-action-button {
+    background: var(--app-selection) !important;
+    color: var(--app-accent) !important;
+    border-color: var(--app-selection-line) !important;
 }
 .ops-rovers-page #create-rover-form .form-label {
     color: var(--app-ink) !important;

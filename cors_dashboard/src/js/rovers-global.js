@@ -3131,9 +3131,9 @@ function createRoverRowElement(r) {
                 }
             });
         }
+    }
 
-        bindRoverLiveMountpointControls();
-
+    function bindRoverTabAndRefreshControls() {
         const mountpointsTab = document.getElementById('tab-mountpoints-li');
         setupRoverActivity();
         if (mountpointsTab) {
@@ -3375,8 +3375,8 @@ function createRoverRowElement(r) {
                                             </button>
                                         </div>
                                     </td>
-                                    <td><span class="text-white small">${identifier}</span></td>
-                                    <td><span class="badge bg-dark border border-secondary text-secondary fw-normal px-2 py-1">${domain || '--'}</span></td>
+                                    <td><span>${escapeHtml(identifier)}</span></td>
+                                    <td><span class="rover-server-chip">${domain || '--'}</span></td>
                                     <td>
                                         <div class="d-flex gap-2">
                                             <span class="badge-status ${(src.auth_required === 'B' || src.auth_required === true || String(src.auth_required).toLowerCase() === 'true') ? 'blocked' : 'ok'}" style="font-size:10px">
@@ -3713,6 +3713,8 @@ function createRoverRowElement(r) {
         bindAutoSaveDependency('new-auto-save-sessions', 'new-auto-save-fixed-points');
         bindAutoSaveDependency('edit-auto-save-sessions', 'edit-auto-save-fixed-points');
         bindRoverTableControls();
+        bindRoverLiveMountpointControls();
+        bindRoverTabAndRefreshControls();
         bindPasswordToggle();
     }
 
