@@ -281,6 +281,46 @@ html.is-embedded-page #app-language-switcher {
     color: #15803d;
 }
 
+:root[data-bs-theme="light"] .ops-rovers-page .rover-password-chip {
+    background: #fef3c7;
+    border-color: #fde68a;
+    color: #92400e;
+}
+:root[data-bs-theme="light"] .ops-rovers-page .rover-mount-chip {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #0369a1;
+}
+:root[data-bs-theme="light"] .ops-rovers-page .rover-server-chip {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #334155;
+}
+:root[data-bs-theme="light"] .ops-rovers-page .rover-connection-mp {
+    background: #dcfce7;
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+:root[data-bs-theme="light"] .ops-rovers-page .rover-action-btn {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+:root[data-bs-theme="light"] .ops-rovers-page .rover-action-btn:hover {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    color: #0284c7;
+}
+:root[data-bs-theme="light"] .ops-rovers-page .rover-user-avatar {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #0369a1;
+}
+.ops-rovers-page .rover-mountpoint-list {
+    max-height: none;
+    overflow: visible;
+}
+
 .ops-confirm {
     background: var(--app-surface) !important;
     color: var(--app-ink) !important;
