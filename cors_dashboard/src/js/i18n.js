@@ -1648,17 +1648,17 @@ function createI18n(window, document) {
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+mountpoint đã tải\.\s*Chọn đúng MP rồi mới áp dụng Auto Base\.(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} mountpoint${Number(count) === 1 ? '' : 's'} loaded. Select the correct mountpoint before applying Auto Base.`);
             result = result.replace(/(^|[^\p{L}\p{N}])Cập nhật\s+(\d{1,2}:\d{2}(?::\d{2})?)(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, time) => `${prefix}Updated at ${time}`);
             result = result.replace(/(^|[^\p{L}\p{N}])Ngày\s+(\d{4}-\d{2}-\d{2})\s+·\s+đang tải danh sách receiver…(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, date) => `${prefix}Date ${date} · Loading the receiver list…`);
-            result = result.replace(/(^|[^\p{L}\p{N}])Xóa trạm\s+(.+?)\s+khỏi danh sách quản trị\?\s*Thao tác này không reset thiết bị\./giu, (_match, prefix, station) => `${prefix}Remove station ${protect(station)} from the admin list? This does not reset the device.`);
+            result = result.replace(/(?<![\p{L}\p{N}])Xóa trạm ([^?\r\n]{1,80}) khỏi danh sách quản trị\?\s*Thao tác này không reset thiết bị\./giu, (_match, station) => `Remove station ${protect(station.trim())} from the admin list? This does not reset the device.`);
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+giây\s+trước(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} ${Number(count) === 1 ? 'second' : 'seconds'} ago`);
-            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF của\s+(.+?)\s+đều báo không có nhiễu đáng kể ở lần đọc này\./giu, (_match, prefix, bands) => `${prefix}MON-RF on ${bands} reported no significant interference in this reading.`);
-            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF báo nhiễu ở\s+(.+?)\./giu, (_match, prefix, bands) => `${prefix}MON-RF reported interference on ${bands}.`);
+            result = result.replace(/(?<![\p{L}\p{N}])MON-RF của ([^.\r\n]{1,80}) đều báo không có nhiễu đáng kể ở lần đọc này\./giu, (_match, bands) => `MON-RF on ${bands.trim()} reported no significant interference in this reading.`);
+            result = result.replace(/(?<![\p{L}\p{N}])MON-RF báo nhiễu ở ([^.\r\n]{1,80})\./giu, (_match, bands) => `MON-RF reported interference on ${bands.trim()}.`);
             result = result.replace(/^(\s*)Chặn\s+(\S(?:.*?\S)?)\s+\((\d+)\s+trạm hiện tại\)(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, username, count) => `${prefix}Block ${username} (${count} current station${Number(count) === 1 ? '' : 's'})`);
         } else {
             // Vietnamese revoke text must not match the English weekday Thu.
             result = result.replace(/Thu hồi/giu, value => protect(value));
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+seconds?\s+ago(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} giây trước`);
-            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF on\s+(.+?)\s+reported no significant interference in this reading\./giu, (_match, prefix, bands) => `${prefix}MON-RF của ${bands} đều báo không có nhiễu đáng kể ở lần đọc này.`);
-            result = result.replace(/(^|[^\p{L}\p{N}])MON-RF reported interference on\s+(.+?)\./giu, (_match, prefix, bands) => `${prefix}MON-RF báo nhiễu ở ${bands}.`);
+            result = result.replace(/(?<![\p{L}\p{N}])MON-RF on ([^.\r\n]{1,80}) reported no significant interference in this reading\./giu, (_match, bands) => `MON-RF của ${bands.trim()} đều báo không có nhiễu đáng kể ở lần đọc này.`);
+            result = result.replace(/(?<![\p{L}\p{N}])MON-RF reported interference on ([^.\r\n]{1,80})\./giu, (_match, bands) => `MON-RF báo nhiễu ở ${bands.trim()}.`);
             result = result.replace(/(^|[^\p{L}\p{N}])(\d+)\s+position\s+points?(?=$|[^\p{L}\p{N}])/giu, (_match, prefix, count) => `${prefix}${count} điểm vị trí`);
             result = result.replace(/^From$/iu, 'Từ ngày').replace(/^To$/iu, 'Đến ngày');
             result = result.replace(/^Device '(.+)' removed from list by (.+)$/iu, (_match, deviceName, actor) => {

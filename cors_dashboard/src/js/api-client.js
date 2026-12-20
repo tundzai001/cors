@@ -84,7 +84,9 @@ function createApiClient(browser) {
             try {
                 window.top.location.replace('/');
                 return;
-            } catch (_) {}
+            } catch (_) {
+                // Cross-origin or detached top frame; fall through to local redirect.
+            }
         }
         if (goHomeSoft()) return;
 
@@ -325,7 +327,9 @@ function createApiClient(browser) {
                     detectLocalIP(500),
                     new Promise(res => setTimeout(() => res(null), 500))
                 ]);
-            } catch (_) {}
+            } catch (_) {
+                // Cross-origin or detached top frame; fall through to local redirect.
+            }
         }
         return {
             device_id: getDeviceId(),

@@ -1011,13 +1011,6 @@ body.dashboard-fixed-layout > main.container-fluid {
     font-size: 0.6rem;
 }
 
-.cors-dashboard .dashboard-detail-card {
-    border: 1px solid var(--ops-line);
-    border-radius: 8px;
-    background: var(--ops-panel);
-    box-shadow: none;
-}
-
 .cors-dashboard .dashboard-detail-header > .d-flex {
     min-width: 0;
     gap: 12px;
@@ -1056,18 +1049,8 @@ body.dashboard-fixed-layout > main.container-fluid {
     font-size: 0.72rem;
 }
 
-.cors-dashboard .dashboard-tabs .nav-link:hover {
-    color: var(--ops-text);
-    background: rgba(148, 163, 184, 0.08);
-}
-
 .cors-dashboard .dashboard-tab-content {
     padding-top: 0 !important;
-}
-
-.cors-dashboard .dashboard-tab-content .alert {
-    border-radius: 8px;
-    border-width: 1px;
 }
 
 .cors-dashboard .dashboard-tab-content .border,
@@ -1787,14 +1770,6 @@ body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
 
 .cors-dashboard .detail-section { border-radius: 10px; }
 
-.cors-dashboard .dashboard-detail-header {
-    min-height: 66px;
-    border-bottom: 1px solid var(--ops-line) !important;
-    padding: 18px 20px !important;
-    background: var(--workspace-surface) !important;
-    border-color: var(--workspace-line);
-}
-
 .dashboard-station-identity {
     display: flex;
     flex-wrap: wrap;
@@ -1819,12 +1794,6 @@ body.dashboard-fixed-layout:has(#view-dashboard:not(.d-none)) {
     background: var(--app-warning-bg);
     color: var(--app-warning);
     border: 1px solid var(--app-warning-line);
-}
-
-.cors-dashboard .dashboard-tabs .nav-link.active {
-    color: var(--workspace-accent) !important;
-    background: var(--app-selection) !important;
-    box-shadow: none;
 }
 
 .dashboard-station-controls {
@@ -2046,13 +2015,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     color: var(--workspace-text);
 }
 
-.cors-dashboard .dashboard-list-root {
-    min-height: 0;
-    border: 1px solid var(--ops-line);
-    border-radius: 8px;
-    background: var(--app-surface);
-    box-shadow: none;
-}
 .cors-dashboard .dashboard-list-toolbar {
     border-bottom: 1px solid var(--workspace-line);
     background: var(--app-surface) !important;
@@ -2076,16 +2038,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 :root[data-bs-theme="light"] .cors-dashboard .dashboard-device-card {
     --output-live: #166b43;
     --output-idle: #097184;
-}
-
-.cors-dashboard .dashboard-device-card.active {
-    background: var(--app-selection) !important;
-    border-color: var(--app-selection-line);
-    box-shadow: none;
-}
-
-.cors-dashboard .dashboard-device-card:not(.active):hover {
-    background: var(--app-subtle) !important;
 }
 
 .cors-dashboard .dashboard-device-card__top > .badge:not(.bg-primary) {
@@ -2201,12 +2153,16 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 }
 .cors-dashboard .dashboard-detail-meta .badge { color: var(--app-ink) !important; background: var(--app-subtle) !important; border-color: var(--app-line) !important; }
 .cors-dashboard .dashboard-detail-card {
+    background: var(--ops-panel);
     border-radius: 14px;
     border: 1px solid var(--app-line);
     box-shadow: 0 2px 10px color-mix(in srgb, var(--app-shadow) 30%, transparent);
     overflow: hidden;
 }
 .cors-dashboard .dashboard-list-root {
+    min-height: 0;
+    background: var(--app-surface);
+    box-shadow: none;
     border-radius: 12px;
     border: 1px solid var(--app-line);
     overflow: hidden;
@@ -2254,16 +2210,14 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     border-color: var(--app-line) !important;
 }
 .cors-dashboard .dashboard-detail-header {
+    min-height: 66px;
+    background: var(--workspace-surface) !important;
+    border-color: var(--workspace-line);
     padding: 14px 20px !important;
     border-bottom: 1px solid var(--app-line) !important;
 }
-.cors-dashboard .dashboard-station-controls {
-    border: 1px solid var(--app-line);
-    border-radius: 10px;
-    background: var(--app-subtle);
-    padding: 8px 14px;
-}
 .cors-dashboard .dashboard-tab-content .alert {
+    border-width: 1px;
     border-radius: 9px;
     border-left-width: 3px;
     padding: 10px 14px;
@@ -2311,7 +2265,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     color: var(--app-ink) !important;
 }
 .cors-dashboard .dashboard-tab-content :is(.text-light,.text-white,.text-white-50,.form-label) { color: var(--app-ink) !important; }
-.cors-dashboard .dashboard-tab-content :is(.form-control,.form-select) { background-color: var(--app-surface); color: var(--app-ink); border-color: var(--app-line); }
 .cors-dashboard .dashboard-tab-content .text-info { color: var(--app-accent) !important; }
 .cors-dashboard .dashboard-tab-content .text-success { color: var(--app-success) !important; }
 .cors-dashboard .dashboard-tab-content .text-warning { color: var(--app-warning) !important; }
@@ -2334,16 +2287,6 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
 .cors-dashboard .dashboard-receiver-summary .stat-item { background: var(--app-subtle); border-color: var(--app-line); box-shadow: none; }
 .cors-dashboard .dashboard-receiver-summary .stat-label { color: var(--app-muted); }
 .cors-dashboard .dashboard-receiver-summary .stat-value { color: var(--app-ink) !important; text-shadow: none; }
-.cors-dashboard #admin-monitoring-widget .card {
-    border: 1px solid var(--ops-line) !important;
-    border-radius: 8px;
-    box-shadow: none;
-    background: var(--app-surface) !important;
-}
-.cors-dashboard #admin-monitoring-widget .card-body {
-    padding: 12px !important;
-    min-height: 0;
-}
 
 @media (max-width: 991.98px) {
     .cors-dashboard .dashboard-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2464,9 +2407,11 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
     border-radius: 10px;
     border: 1px solid var(--app-line) !important;
     background: var(--app-surface) !important;
+    box-shadow: none;
 }
 .cors-dashboard #admin-monitoring-widget .card-body {
     padding: 10px 12px !important;
+    min-height: 0;
 }
 .cors-dashboard .dashboard-device-card {
     display: flex;
@@ -2492,6 +2437,7 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
 .cors-dashboard .dashboard-device-card.active {
     background: color-mix(in srgb, var(--app-selection) 55%, var(--app-surface));
     border-color: var(--app-selection-line);
+    box-shadow: none;
 }
 .cors-dashboard .dashboard-device-card:not(.active):hover {
     background: var(--app-subtle) !important;
@@ -2605,9 +2551,10 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
     background: var(--app-subtle);
 }
 .cors-dashboard .dashboard-tabs .nav-link.active {
-    color: var(--app-accent);
-    background: var(--app-selection);
+    color: var(--app-accent) !important;
+    background: var(--app-selection) !important;
     border-bottom-color: var(--app-accent);
+    box-shadow: none;
 }
 .cors-dashboard .dashboard-tab-content .row > [class*="col-"],
 .ops-admin-page .row > [class*="col-"] {
@@ -2621,6 +2568,8 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar #app-language-switcher .app-
     margin-bottom: 0.375rem;
 }
 .cors-dashboard .dashboard-tab-content :is(.form-control, .form-select) {
+    background-color: var(--app-surface);
+    color: var(--app-ink);
     min-height: 38px;
     border-radius: 8px;
     border-color: var(--app-line-control);

@@ -309,7 +309,7 @@ html.is-embedded-page #app-language-switcher {
 :root[data-bs-theme="light"] .ops-rovers-page .rover-action-btn:hover {
     background: #e0f2fe;
     border-color: #7dd3fc;
-    color: #0284c7;
+    color: #0369a1;
 }
 :root[data-bs-theme="light"] .ops-rovers-page .rover-user-avatar {
     background: #e0f2fe;
