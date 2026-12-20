@@ -223,7 +223,7 @@ const NavigationManager = {
             const pill = document.createElement('span');
             pill.id = 'connection-status-pill';
             pill.className = 'badge border me-2';
-            pill.innerHTML = '<span class="ops-connection-dot online me-1"></span>Connected';
+            pill.innerHTML = '<span class="ops-connection-dot online me-1"></span><span class="ops-connection-label">Connected</span>';
             userInfo.parentElement?.insertBefore(pill, userInfo);
         }
 

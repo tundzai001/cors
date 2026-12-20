@@ -1563,7 +1563,16 @@ function updateConnectionStatus(connected) {
         dot.classList.toggle('online', Boolean(connected));
         dot.classList.toggle('offline', !connected);
     }
-    pill.title = connected ? 'Đã kết nối' : 'Mất kết nối';
+    const rawText = connected ? 'Đã kết nối' : 'Mất kết nối';
+    const labelText = window.AppI18n?.translate ? window.AppI18n.translate(rawText) : rawText;
+    const label = pill.querySelector('.ops-connection-label');
+    if (label) {
+        label.textContent = labelText;
+    } else if (dot) {
+        while (dot.nextSibling) dot.nextSibling.remove();
+        pill.append(document.createTextNode(labelText));
+    }
+    pill.title = labelText;
 }
 
 function hasPermission(permission) {
