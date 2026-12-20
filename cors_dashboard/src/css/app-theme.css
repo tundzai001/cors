@@ -160,7 +160,31 @@ html.is-embedded-page #app-language-switcher {
     opacity: 0;
 }
 
-/* Operations, API Keys, Users, Rovers light/dark overrides */
+/* Operations, Zalo, API Keys, Users, Rovers light/dark overrides */
+.ops-admin-page .modal-content,
+.ops-admin-page .modal-content.bg-dark {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.ops-admin-page .modal-content :is(.modal-header, .modal-footer, .border-secondary) {
+    border-color: var(--app-line) !important;
+}
+.ops-admin-page .modal-content :is(.modal-title, .form-label, label, h5, h6, strong, .text-white, .text-light) {
+    color: var(--app-ink) !important;
+}
+.ops-admin-page .modal-content :is(.text-white-50, .text-muted, .form-text, small) {
+    color: var(--app-muted) !important;
+}
+.ops-admin-page .modal-content :is(.form-control, .form-select, .input-group-text) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
+:root[data-bs-theme="light"] .ops-admin-page .modal-content .btn-close-white {
+    filter: none !important;
+}
+
 .ops-operations-page :is(.ops-alert-item, .ops-event-item) {
     background: var(--app-subtle) !important;
     color: var(--app-ink) !important;
@@ -171,9 +195,52 @@ html.is-embedded-page #app-language-switcher {
     color: var(--app-accent) !important;
     border-color: var(--app-selection-line) !important;
 }
+.ops-operations-page :is(h1, h2, .ops-section-title, .ops-center-stat strong, .ops-alert-top strong, .ops-export-field-groups legend) {
+    color: var(--app-ink) !important;
+}
+.ops-operations-page :is(.ops-export-controls > .form-label, .ops-export-scope > .form-label, .ops-tool-body .form-label, .ops-export-field-list label) {
+    color: var(--app-ink) !important;
+}
+.ops-operations-page :is(.ops-export-fields summary, .ops-tool-disclosure summary) {
+    color: var(--app-accent) !important;
+}
+.ops-operations-page .ops-export-icon {
+    background: var(--app-selection) !important;
+    border-color: var(--app-selection-line) !important;
+    color: var(--app-accent) !important;
+}
+.ops-operations-page .ops-export-field-actions button {
+    background: var(--app-subtle) !important;
+    border-color: var(--app-line-control) !important;
+    color: var(--app-ink) !important;
+}
+.ops-operations-page :is(.form-control, .form-select) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
 .ops-operations-page .ops-json-output {
     background: var(--app-subtle) !important;
     color: var(--app-ink) !important;
+}
+
+.ops-zalo-page :is(.ops-toolbar, .ops-card, .zalo-stat-card, .zalo-bot-card) {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.ops-zalo-page :is(.ops-section-title, .ops-toolbar label, .ops-toolbar .text-muted) {
+    color: var(--app-ink) !important;
+}
+.ops-zalo-page :is(.form-control, .form-select, .input-group-text) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
+:root[data-bs-theme="light"] .ops-zalo-page :is(.zalo-station-pill, .badge.bg-dark) {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border: 1px solid #bae6fd !important;
 }
 
 .ak-page {
@@ -202,12 +269,17 @@ html.is-embedded-page #app-language-switcher {
 .ops-rovers-page .ops-toolbar,
 .ops-rovers-page .input-group-text,
 .ops-rovers-page .rover-filters,
-.ops-rovers-page #create-rover-form :is(.form-control, .form-select, .input-group-text, .bg-dark-subtle, .premium-card-inner),
+.ops-rovers-page #create-rover-form :is(.bg-dark-subtle, .premium-card-inner),
 .ops-rovers-page #station-checklist,
 .ops-rovers-page #admin-live-mountpoints-list {
-    background: var(--app-surface) !important;
+    background: var(--app-subtle) !important;
     color: var(--app-ink) !important;
     border-color: var(--app-line) !important;
+}
+:root[data-bs-theme="light"] .ops-rovers-page .rover-section-header {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border-color: #bae6fd !important;
 }
 .ops-rovers-page #create-rover-form .form-label {
     color: var(--app-ink) !important;
