@@ -327,6 +327,19 @@ html.is-embedded-page #app-language-switcher {
     border: 1px solid var(--app-line) !important;
     box-shadow: 0 20px 50px var(--app-shadow) !important;
 }
+.ops-toast-container {
+    top: 56px !important;
+}
+.ops-toast {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border: 1px solid var(--app-line) !important;
+    box-shadow: 0 12px 32px var(--app-shadow) !important;
+}
+.ops-toast.success { border-color: rgba(22, 163, 74, 0.45) !important; }
+.ops-toast.danger { border-color: rgba(220, 38, 38, 0.45) !important; }
+.ops-toast.warning { border-color: rgba(217, 119, 6, 0.45) !important; }
+.ops-toast.info { border-color: rgba(2, 132, 199, 0.45) !important; }
 
 .ops-confirm-head {
     color: var(--app-ink) !important;

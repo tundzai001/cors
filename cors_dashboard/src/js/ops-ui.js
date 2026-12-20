@@ -69,7 +69,7 @@ function createCorsUI(document, getBootstrap) {
         toastEl.setAttribute('role', 'alert');
         const layout = createElement(document, 'div', 'd-flex align-items-center');
         const content = createElement(document, 'div', 'toast-body', message ?? '');
-        const close = createElement(document, 'button', 'btn-close btn-close-white me-2 m-auto');
+        const close = createElement(document, 'button', 'btn-close me-2 m-auto');
         close.type = 'button';
         close.dataset.bsDismiss = 'toast';
         close.setAttribute('aria-label', 'Đóng thông báo');

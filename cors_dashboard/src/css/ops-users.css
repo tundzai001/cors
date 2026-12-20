@@ -199,11 +199,11 @@
     animation: opsToastIn 200ms ease-out;
     max-width: calc(100vw - 32px);
     overflow-wrap: anywhere;
-    background: rgba(13, 20, 32, 0.98);
-    border: 1px solid var(--ops-border-soft);
+    background: var(--app-surface, rgba(13, 20, 32, 0.98));
+    border: 1px solid var(--app-line, var(--ops-border-soft));
     border-radius: var(--ops-radius);
     box-shadow: var(--ops-shadow);
-    color: var(--ops-text);
+    color: var(--app-ink, var(--ops-text));
 }
 
 .ops-toast.success { border-color: rgba(34, 197, 94, 0.38); }
