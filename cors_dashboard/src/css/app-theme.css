@@ -213,6 +213,64 @@ html.is-embedded-page #app-language-switcher {
     color: var(--app-ink) !important;
 }
 
+.ops-rovers-page .stat-label {
+    color: var(--app-muted) !important;
+}
+
+.ops-rovers-page .stat-value {
+    color: var(--app-ink) !important;
+}
+
+.ops-rovers-page :is(.filter-row, .premium-table-card, .premium-alert) {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+
+.ops-rovers-page :is(.premium-input, .premium-select) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
+
+.ops-rovers-page .premium-table,
+.ops-rovers-page .premium-table > :not(caption) > * > * {
+    background-color: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+
+.ops-rovers-page .premium-table thead th {
+    background-color: var(--app-subtle) !important;
+    color: var(--app-muted) !important;
+}
+
+.ops-rovers-page .premium-tabs .nav-link:not(.active) {
+    color: var(--app-muted) !important;
+}
+
+.ops-confirm {
+    background: var(--app-surface) !important;
+    color: var(--app-ink) !important;
+    border: 1px solid var(--app-line) !important;
+    box-shadow: 0 20px 50px var(--app-shadow) !important;
+}
+
+.ops-confirm-head {
+    color: var(--app-ink) !important;
+    overflow: visible !important;
+}
+
+.ops-confirm-body {
+    color: var(--app-muted) !important;
+}
+
+.ops-confirm-actions .btn-secondary {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line-control) !important;
+}
+
 @media (prefers-reduced-motion: no-preference) {
     .ops-admin-page :is(.ops-page-head, .ak-heading, .ops-toolbar, .ops-kpi, .ops-stat-card, .ak-metrics > div, .security-counters article, .ops-card, .ak-panel, .zalo-otp-section) {
         animation: opsPageReveal 260ms cubic-bezier(.22, 1, .36, 1) var(--ops-enter-delay, 0ms) backwards;

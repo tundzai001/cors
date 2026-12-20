@@ -929,9 +929,10 @@ function removeDeviceFromList(serial) {
 
 async function handleDeleteDevice(serial, name) {
     const ok = await window.CorsUI.confirmAction({
-        title: 'Remove station',
-        message: `Remove station ${name || serial} from the admin list? This does not reset the Pi.`,
-        confirmText: 'Remove',
+        title: 'Xóa trạm',
+        message: `Xóa trạm ${name || serial} khỏi danh sách quản trị? Thao tác này không reset thiết bị.`,
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
         tone: 'danger'
     });
     if (!ok) return;

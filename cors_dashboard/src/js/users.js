@@ -155,7 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <td>
                     <div class="ops-user-cell">
                         <span class="ops-user-avatar">${escapeHtml(String(user.username || '?').slice(0, 1).toUpperCase())}</span>
-                        <strong>${escapeHtml(user.username)}</strong>
+                        <strong translate="no">${escapeHtml(user.username)}</strong>
                     </div>
                 </td>
                 <td class="ops-muted-cell">${escapeHtml(user.full_name || '--')}</td>
