@@ -8,7 +8,7 @@ function BaseThemeToggle() {
 function finishBaseEntrance(event) {
     for (let element = event.target; element !== event.currentTarget && element; element = element.parentElement) {
         for (const animation of element.getAnimations?.() ?? []) {
-            if (animation.animationName === 'base-slide-in') animation.finish();
+            if (animation.animationName === 'base-hero-arrive') animation.finish();
         }
     }
 }
@@ -245,28 +245,33 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     const isLoggedIn = !!(localStorage.getItem('access_token') || sessionStorage.getItem('access_token'));
     const page = React.useRef(null);
     const journey = React.useRef(null);
+    const terrain = React.useRef(null);
+    const [heroReady, setHeroReady] = React.useState(false);
 
     React.useEffect(() => {
         if (!window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const landing = page.current;
-        const revealAt = .18;
-        const hideAt = .11;
         const observer = new IntersectionObserver(entries => {
             for (const entry of entries) {
-                const classes = entry.target.classList;
-                const threshold = classes.contains('base-in-view') ? hideAt : revealAt;
-                const visible = entry.isIntersecting && entry.intersectionRatio >= threshold;
-                if (!visible) {
-                    classes.toggle('base-reveal-above', entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0));
-                }
-                classes.toggle('base-in-view', visible);
+                if (!entry.isIntersecting) continue;
+                entry.target.classList.add('base-in-view');
+                observer.unobserve(entry.target);
             }
-        }, { rootMargin: '-72px 0px -38px 0px', threshold: [hideAt, revealAt] });
-        landing.classList.add('base-reveal-enabled');
-        landing.querySelectorAll('[data-base-reveal]').forEach(section => observer.observe(section));
+        }, { rootMargin: '0px 0px -6% 0px' });
+        landing.querySelectorAll('[data-base-reveal]').forEach(section => {
+            // Keep content already on screen visible on the first paint.
+            if (section.getBoundingClientRect().top < window.innerHeight * .94) {
+                section.classList.add('base-in-view');
+            } else {
+                section.classList.add('base-reveal-pending');
+                observer.observe(section);
+            }
+        });
         return () => {
             observer.disconnect();
-            landing.classList.remove('base-reveal-enabled');
+            landing.querySelectorAll('.base-reveal-pending').forEach(section => {
+                section.classList.remove('base-reveal-pending', 'base-in-view');
+            });
         };
     }, []);
 
@@ -394,6 +399,23 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         };
     }, []);
 
+    React.useEffect(() => {
+        const image = terrain.current;
+        let active = true;
+        const reveal = () => {
+            if (active) setHeroReady(true);
+        };
+        const timeout = window.setTimeout(reveal, 850);
+        Promise.allSettled([image.decode(), document.fonts.ready]).then(() => {
+            window.clearTimeout(timeout);
+            reveal();
+        });
+        return () => {
+            active = false;
+            window.clearTimeout(timeout);
+        };
+    }, []);
+
     const systemHref = isLoggedIn ? '/' : '/login';
     const openSystem = event => {
         if (!isLoggedIn || !window.switchView || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -411,55 +433,69 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         <div className="base-landing base-home" ref={page} onFocusCapture={event => {
             if (event.target.matches(':focus-visible')) finishBaseEntrance(event);
         }}>
-            <section className="base-hero" aria-labelledby="base-hero-title">
+            <section className="base-hero" data-hero-ready={heroReady} aria-labelledby="base-hero-title">
                 <div className="base-shell base-hero-layout">
-                    <div data-base-reveal>
-                        <div className="base-hero-copy">
-                            <p className="base-eyebrow base-enter" data-i18n-en="CORS Reference Network">Mạng lưới trạm tham chiếu CORS</p>
-                            <h1 id="base-hero-title">
-                                <span className="base-enter" style={{ '--step': 1 }}>Aitogy Base</span>
-                            </h1>
-                            <p className="base-hero-description base-enter" style={{ '--step': 2 }}
-                                data-i18n-en="Continuous GNSS reference infrastructure delivering reliable RTCM corrections over NTRIP for RTK surveying, UAV mapping, and structural monitoring.">
-                                Hạ tầng trạm gốc GNSS cố định phủ sóng liên tục, cung cấp dữ liệu hiệu chỉnh RTCM qua NTRIP ổn định cho đo đạc RTK, UAV và quan trắc công trình.
-                            </p>
-                            <div className="base-hero-actions">
-                                <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 3 }}>
-                                    <i className="bi bi-map" aria-hidden="true" />
-                                    <span data-i18n-en="Open station map">Xem bản đồ trạm</span>
-                                </button>
-                                <a href="#base-installation" className="base-button base-button-ghost base-enter" style={{ '--step': 4 }}>
-                                    <i className="bi bi-hdd-network" aria-hidden="true" />
-                                    <span data-i18n-en="Base hardware">Thiết bị Aitogy Base</span>
-                                </a>
-                            </div>
+                    <div className="base-hero-copy">
+                        <p className="base-eyebrow base-hero-enter" style={{ '--step': 0 }}>
+                            <span className="base-hero-indicator" aria-hidden="true" />
+                            <span data-i18n-en="Aitogy Base · CORS network">Aitogy Base · Mạng lưới CORS</span>
+                        </p>
+                        <h1 id="base-hero-title" className="base-hero-enter" style={{ '--step': 1 }}>
+                            <span data-i18n-en="From the reference station">Từ trạm gốc</span>
+                            <span data-i18n-en="to the survey point.">đến điểm đo.</span>
+                        </h1>
+                        <p className="base-hero-description base-hero-enter" style={{ '--step': 2 }}
+                            data-i18n-en="Find a nearby CORS station and receive GNSS corrections for RTK surveying, stakeout and monitoring.">
+                            Tìm trạm CORS gần khu đo và nhận hiệu chỉnh GNSS để khảo sát, bố trí điểm và quan trắc bằng RTK.
+                        </p>
+                        <div className="base-hero-actions base-hero-enter" style={{ '--step': 3 }}>
+                            <button type="button" className="base-button base-button-primary" onClick={openMap}>
+                                <i className="bi bi-map" aria-hidden="true" />
+                                <span data-i18n-en="Open station map">Xem bản đồ trạm</span>
+                            </button>
+                            <a href="#base-installation" className="base-button base-button-ghost">
+                                <i className="bi bi-hdd-network" aria-hidden="true" />
+                                <span data-i18n-en="Base hardware">Thiết bị Aitogy Base</span>
+                            </a>
                         </div>
                     </div>
-                    <div className="base-product-visual base-hero-showcase" data-base-reveal>
-                        <div className="base-hero-frame base-enter" style={{ '--step': 2 }}>
-                            <img src="/assets/img/aitogy-base-pi-ports.webp"
-                                width="1440" height="960" alt="Aitogy Base" fetchPriority="high" decoding="async" />
-                            <div className="base-hero-badge" aria-hidden="true">
-                                <span className="base-live-dot" />
-                                <span>RTCM 3.x · NTRIP 24/7</span>
-                            </div>
+                    <figure className="base-hero-terrain base-hero-enter" style={{ '--step': 2 }}>
+                        <div className="base-terrain-map" aria-hidden="true">
+                            <img ref={terrain} src="/assets/img/landing-terrain.svg" width="760" height="510"
+                                alt="" fetchPriority="high" decoding="async" />
+                            <svg className="base-terrain-route" viewBox="0 0 760 510" focusable="false">
+                                <path d="M186 340 C228 315 247 274 290 282 S350 330 392 290 456 204 498 205 540 237 580 223" pathLength="1" />
+                                <circle cx="186" cy="340" r="17" />
+                                <circle cx="186" cy="340" r="5" />
+                                <circle cx="580" cy="223" r="17" />
+                                <circle cx="580" cy="223" r="5" />
+                            </svg>
+                            <span className="base-terrain-label base-terrain-start" data-i18n-en="Base station">Trạm gốc</span>
+                            <span className="base-terrain-label base-terrain-end" data-i18n-en="Survey point">Điểm đo</span>
                         </div>
-                    </div>
+                        <figcaption data-i18n-en="Illustration of a base station and survey point">
+                            Minh họa trạm gốc và điểm đo
+                        </figcaption>
+                    </figure>
                 </div>
                 <nav className="base-shell base-hero-links" aria-label="Aitogy">
-                    <a href="#base-ainavi">AiNavi <i className="bi bi-arrow-down" aria-hidden="true" /></a>
-                    <a href="#base-installation">Aitogy Base <i className="bi bi-arrow-down" aria-hidden="true" /></a>
-                    <a href="#base-applications">
-                        <span data-i18n-en="Applications">Ứng dụng</span> <i className="bi bi-arrow-down" aria-hidden="true" />
+                    <a href="#base-ainavi" className="base-hero-enter" style={{ '--step': 4 }}>
+                        <span>AiNavi</span><i className="bi bi-arrow-down-right" aria-hidden="true" />
+                    </a>
+                    <a href="#base-installation" className="base-hero-enter" style={{ '--step': 5 }}>
+                        <span>Aitogy Base</span><i className="bi bi-arrow-down-right" aria-hidden="true" />
+                    </a>
+                    <a href="#base-applications" className="base-hero-enter" style={{ '--step': 6 }}>
+                        <span data-i18n-en="Applications">Ứng dụng</span><i className="bi bi-arrow-down-right" aria-hidden="true" />
                     </a>
                 </nav>
             </section>
 
             <section id="base-ainavi" className="base-product-panel" aria-labelledby="base-ainavi-title">
                 <div className="base-shell base-product-layout" data-base-reveal>
-                    <div className="base-product-copy base-enter">
-                        <h2 id="base-ainavi-title" className="base-story-title" data-i18n-en="Survey and stake out with AiNavi.">
-                            Đo và bố trí điểm với AiNavi.
+                    <div className="base-product-copy">
+                        <h2 id="base-ainavi-title" className="base-story-title" data-i18n-en="Survey and stake out in AiNavi.">
+                            Đo và bố trí điểm ngay trên AiNavi.
                         </h2>
                         <p data-i18n-en="Pair your receiver over Bluetooth, receive RTCM corrections from CORS and work in your project’s coordinate system. Import and export CSV, DXF and KML files.">
                             Kết nối máy thu qua Bluetooth, nhận hiệu chỉnh RTCM từ CORS và làm việc trong hệ tọa độ công trình. Nhập và xuất tệp CSV, DXF và KML.
@@ -475,7 +511,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             </a>
                         </div>
                     </div>
-                    <div className="base-ainavi-screens base-enter" style={{ '--step': 1 }}>
+                    <div className="base-ainavi-screens" style={{ '--step': 1 }}>
                         <figure>
                             <img src="/assets/img/aitogy-ainavi-survey.webp" width="405" height="900" alt="" loading="lazy" decoding="async" />
                             <figcaption data-i18n-en="Survey points">Đo điểm</figcaption>
@@ -578,7 +614,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
 
             <section id="base-installation" className="base-product-panel base-installation" aria-labelledby="base-installation-title">
                 <div className="base-shell base-product-layout" data-base-reveal>
-                    <div className="base-product-copy base-enter">
+                    <div className="base-product-copy">
                         <p className="base-eyebrow" data-i18n-en="Reference station hardware">Phần cứng trạm tham chiếu</p>
                         <h2 id="base-installation-title" className="base-story-title">Aitogy Base</h2>
                         <p data-i18n-en="Dedicated CORS base station hardware engineered for 24/7 operation in a fanless anodized aluminum chassis. Captures multi-frequency GNSS signals and streams low-latency RTCM corrections.">
@@ -591,7 +627,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             </dd>
                         </dl>
                     </div>
-                    <figure className="base-installation-media base-enter" style={{ '--step': 1 }}>
+                    <figure className="base-installation-media" style={{ '--step': 1 }}>
                         <img src="/assets/img/aitogy-base-pi-ports.webp" width="1440" height="960"
                             alt="Aitogy Base" loading="lazy" decoding="async" />
                         <figcaption data-i18n-en="Anodized aluminum chassis and industrial I/O layout on Aitogy Base">

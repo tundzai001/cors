@@ -38,6 +38,7 @@ function loadHomepage({ reducedMotion = false, token = null, search = '', browse
     const window = {
         IntersectionObserver: Observer,
         matchMedia: () => ({ matches: reducedMotion }),
+        innerHeight: 800,
         openPublicMap: () => calls.push('map'),
         switchView: view => calls.push(view),
         ...browser,
@@ -179,7 +180,7 @@ test('keyboard focus finishes the entrance without shifting a control under a po
     const target = {
         matches: () => false,
         parentElement: tree,
-        getAnimations: () => [{ animationName: 'base-slide-in', finish: () => finishes++ }],
+        getAnimations: () => [{ animationName: 'base-hero-arrive', finish: () => finishes++ }],
     };
     tree.props.onFocusCapture({ target, currentTarget: tree });
     assert.equal(finishes, 0);
@@ -231,44 +232,36 @@ test('system access links to the login page and preserves signed-in dashboard ac
     assert.deepEqual(member.calls, ['dashboard']);
 });
 
-test('sections replay from both edges and skip observation in reduced motion', () => {
+test('sections reveal once and visible content stays available immediately', () => {
     const app = loadHomepage();
     const tree = app.render();
-    const classes = new Set();
-    const section = { classList: {
-        contains: name => classes.has(name),
-        toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
-    } };
-    const landingClasses = new Set();
-    tree.props.ref.current = { classList: { add: name => landingClasses.add(name), remove: name => landingClasses.delete(name) },
-        querySelectorAll: () => [section] };
+    const makeSection = top => {
+        const classes = new Set();
+        return {
+            classes,
+            classList: {
+                add: name => classes.add(name),
+                remove: (...names) => names.forEach(name => classes.delete(name)),
+            },
+            getBoundingClientRect: () => ({ top }),
+        };
+    };
+    const visible = makeSection(100);
+    const below = makeSection(1200);
+    tree.props.ref.current = { querySelectorAll: () => [visible, below] };
     const cleanup = app.effects[0]();
-    assert.ok(landingClasses.has('base-reveal-enabled'));
+    assert.ok(visible.classes.has('base-in-view'));
+    assert.ok(below.classes.has('base-reveal-pending'));
     const [observer] = app.observers;
-    assert.equal(observer.observed.has(section), true);
-    const cross = (intersectionRatio, top) => observer.callback([{
-        target: section, isIntersecting: intersectionRatio > 0, intersectionRatio,
-        boundingClientRect: { top }, rootBounds: { top: 72 },
-    }]);
-    cross(0, 900);
-    assert.equal(classes.size, 0);
-    cross(.3, 700);
-    assert.equal(classes.has('base-in-view'), true);
-    cross(.16, 20);
-    assert.equal(classes.has('base-in-view'), true);
-    cross(.08, 12);
-    assert.equal(classes.has('base-in-view'), false);
-    assert.equal(classes.has('base-reveal-above'), true);
-    cross(.4, 40);
-    assert.equal(classes.has('base-in-view'), true);
-    cross(.07, 830);
-    assert.equal(classes.size, 0);
-    cross(.31, 730);
-    assert.equal(classes.has('base-in-view'), true);
-    assert.equal(observer.observed.has(section), true);
+    assert.equal(observer.observed.has(below), true);
+    observer.callback([{ target: below, isIntersecting: false }]);
+    assert.equal(below.classes.has('base-in-view'), false);
+    observer.callback([{ target: below, isIntersecting: true }]);
+    assert.ok(below.classes.has('base-in-view'));
+    assert.equal(observer.observed.has(below), false);
     cleanup();
     assert.equal(observer.observed.size, 0);
-    assert.equal(landingClasses.size, 0);
+    assert.equal(below.classes.size, 0);
 
     const calm = loadHomepage({ reducedMotion: true });
     calm.render();

@@ -68,7 +68,7 @@ build([
 build([
     ...css.map(name => `${source}/css/${name}`),
     `--outdir=${cssDist}`, '--out-extension:.css=.min.css',
-    '--bundle', '--minify',
+    '--bundle', '--minify', '--external:/assets/*',
 ]);
 build([
     `${source}/css/rover-page.css`,

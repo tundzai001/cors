@@ -1971,6 +1971,7 @@ from .frontend_routes import router as frontend_router, PublicAssetFiles
 app.include_router(frontend_router)
 app.mount("/assets/js/dist", PublicAssetFiles("../frontend/js/dist", (".min.js",)), name="asset-scripts")
 app.mount("/assets/css/dist", PublicAssetFiles("../frontend/css/dist", (".min.css",)), name="asset-styles")
+app.mount("/assets/fonts", PublicAssetFiles("../frontend/fonts", (".woff2",), nested=True), name="asset-fonts")
 images = (".png", ".jpg", ".jpeg", ".svg", ".webp", ".ico")
 app.mount("/assets/img", PublicAssetFiles("../frontend/img", images, nested=True), name="asset-images")
 app.mount("/img", PublicAssetFiles("../frontend/img", images, nested=True), name="images")
