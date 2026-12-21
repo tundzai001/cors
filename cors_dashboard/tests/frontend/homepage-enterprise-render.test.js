@@ -177,16 +177,20 @@ test('landing keeps map access available when the station list is empty', () => 
 test('keyboard focus finishes the entrance without shifting a control under a pointer', () => {
     const tree = loadHomepage().render();
     let finishes = 0;
+    const pending = new Set(['base-reveal-pending']);
     const target = {
         matches: () => false,
+        classList: { remove: name => pending.delete(name) },
         parentElement: tree,
         getAnimations: () => [{ animationName: 'base-hero-arrive', finish: () => finishes++ }],
     };
     tree.props.onFocusCapture({ target, currentTarget: tree });
     assert.equal(finishes, 0);
+    assert.ok(pending.has('base-reveal-pending'));
     target.matches = selector => selector === ':focus-visible';
     tree.props.onFocusCapture({ target, currentTarget: tree });
     assert.equal(finishes, 1);
+    assert.equal(pending.size, 0);
 });
 
 test('system access links to the login page and preserves signed-in dashboard access', () => {
@@ -248,12 +252,14 @@ test('sections reveal once and visible content stays available immediately', () 
     };
     const visible = makeSection(100);
     const below = makeSection(1200);
-    tree.props.ref.current = { querySelectorAll: () => [visible, below] };
+    const directory = { ...makeSection(0), hidden: true };
+    tree.props.ref.current = { querySelectorAll: () => [visible, below, directory] };
     const cleanup = app.effects[0]();
     assert.ok(visible.classes.has('base-in-view'));
     assert.ok(below.classes.has('base-reveal-pending'));
     const [observer] = app.observers;
     assert.equal(observer.observed.has(below), true);
+    assert.equal(observer.observed.has(directory), true);
     observer.callback([{ target: below, isIntersecting: false }]);
     assert.equal(below.classes.has('base-in-view'), false);
     observer.callback([{ target: below, isIntersecting: true }]);

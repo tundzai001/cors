@@ -1184,21 +1184,30 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
         from { opacity: 0; transform: translateY(18px); }
         to { opacity: 1; transform: translateY(0); }
     }
-    .base-reveal-pending > * {
+    [data-base-reveal].base-reveal-pending:not(.base-in-view):not(:focus-within) > :not([data-base-reveal-parts]),
+    [data-base-reveal].base-reveal-pending:not(.base-in-view):not(:focus-within) > [data-base-reveal-parts] > *,
+    [data-base-reveal-item].base-reveal-pending:not(.base-in-view):not(:focus-within) {
         opacity: 0;
-        translate: 0 24px;
-        transition: opacity .55s ease-out, translate .7s cubic-bezier(.22, 1, .36, 1);
     }
-    .base-reveal-pending.base-in-view > *,
-    .base-reveal-pending:focus-within > * {
-        opacity: 1;
-        translate: 0 0;
+
+    [data-base-reveal].base-reveal-pending.base-in-view:not(:focus-within) > :not([data-base-reveal-parts]),
+    [data-base-reveal].base-reveal-pending.base-in-view:not(:focus-within) > [data-base-reveal-parts] > *,
+    [data-base-reveal-item].base-reveal-pending.base-in-view:not(:focus-within) {
+        animation: base-scroll-arrive .68s cubic-bezier(.22, 1, .36, 1) calc(var(--reveal-delay, 0ms) + var(--reveal-part-delay, 0ms) + var(--reveal-card-delay, 0ms)) backwards;
     }
-    .base-reveal-pending.base-in-view > :nth-child(2) { transition-delay: 85ms; }
-    .base-reveal-pending:focus-within > * { transition: none; }
-    .base-application-feature.base-in-view .base-application-copy { transition-delay: 70ms; }
-    .base-use-cases article.base-in-view:nth-child(3n + 2) > * { transition-delay: 65ms; }
-    .base-use-cases article.base-in-view:nth-child(3n) > * { transition-delay: 130ms; }
+    [data-base-reveal] > :nth-child(2) { --reveal-delay: 145ms; }
+    [data-base-reveal] > :nth-child(3) { --reveal-delay: 290ms; }
+    [data-base-reveal] > :nth-child(4) { --reveal-delay: 435ms; }
+    [data-base-reveal-parts] > :nth-child(2) { --reveal-part-delay: 110ms; }
+    .base-application-image, .base-field-media { --reveal-distance: 16px; }
+    @media (min-width: 701px) {
+        .base-use-cases article:nth-child(2) { --reveal-card-delay: 145ms; }
+        .base-use-cases article:nth-child(3) { --reveal-card-delay: 290ms; }
+    }
+    @keyframes base-scroll-arrive {
+        from { opacity: 0; translate: 0 var(--reveal-distance, 32px); }
+        to { opacity: 1; translate: 0 0; }
+    }
 
     .base-login-outline.is-ready { animation: base-map-arrive .56s cubic-bezier(.22, 1, .36, 1); }
     .base-auth-page[aria-busy="false"] .base-login-reveal {
@@ -1215,11 +1224,15 @@ html[lang^="en"] .base-welcome { background-image: var(--welcome-en); }
         to { opacity: 1; }
     }
 
-    body:has(#app-preloader) .base-hero :is(.base-hero-enter, .base-terrain-route path),
-    .base-hero[data-hero-ready="false"] :is(.base-hero-enter, .base-terrain-route path) {
+    body:has(#app-preloader) .base-hero :is(.base-hero-enter, .base-terrain-route path, .base-terrain-origin, .base-terrain-destination, .base-terrain-label, .base-hero-terrain figcaption),
+    .base-hero[data-hero-ready="false"] :is(.base-hero-enter, .base-terrain-route path, .base-terrain-origin, .base-terrain-destination, .base-terrain-label, .base-hero-terrain figcaption) {
         animation-play-state: paused;
     }
-    .base-terrain-route path { animation: base-route-draw .8s ease-out .45s backwards; }
+    .base-terrain-route path { animation: base-route-draw .65s ease-out .48s backwards; }
+    .base-terrain-origin, .base-terrain-start { animation: base-terrain-fade .25s ease-out .36s backwards; }
+    .base-terrain-destination, .base-terrain-end { animation: base-terrain-fade .3s ease-out 1.08s backwards; }
+    .base-hero-terrain figcaption { animation: base-terrain-fade .3s ease-out 1.18s backwards; }
+    @keyframes base-terrain-fade { from { opacity: 0; } }
     @keyframes base-route-draw {
         from { stroke-dasharray: 1; stroke-dashoffset: 1; }
         to { stroke-dasharray: 1; stroke-dashoffset: 0; }
