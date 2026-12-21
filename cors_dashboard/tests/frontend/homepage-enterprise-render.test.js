@@ -147,7 +147,7 @@ test('the product page links to AiNavi and shows the Base connector layout', () 
         '#base-ainavi', '#base-installation', '#base-applications',
     ]);
     const storeLinks = findAll(tree, node => node.type === 'a' && node.props.href?.startsWith('https://play.google.com/'));
-    assert.equal(storeLinks.length, 2);
+    assert.equal(storeLinks.length, 1);
     for (const link of storeLinks) {
         assert.equal(new URL(link.props.href).searchParams.get('id'), 'com.aitogy.ainavi.vn');
     }
@@ -157,7 +157,7 @@ test('the product page links to AiNavi and shows the Base connector layout', () 
     const [photo] = findAll(installation, node => node.type === 'img');
     assert.equal(photo.props.src, '/assets/img/aitogy-base-pi-ports.webp');
     const [ports] = findAll(installation, node => node.type === 'dd');
-    assert.equal(ports.children[0], 'Ăng-ten · LAN RJ45 · 4 cổng USB-A · Nguồn USB-C');
+    assert.equal(ports.children[0], 'Ăng-ten GNSS (SMA) · LAN RJ45 · 4 cổng USB-A · Nguồn USB-C');
 });
 
 test('landing keeps map access available when the station list is empty', () => {

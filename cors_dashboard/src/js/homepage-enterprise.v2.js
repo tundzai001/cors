@@ -415,29 +415,35 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 <div className="base-shell base-hero-layout">
                     <div data-base-reveal>
                         <div className="base-hero-copy">
-                            <p className="base-eyebrow base-enter" data-i18n-en="GNSS RTK receiver">Máy thu GNSS RTK</p>
+                            <p className="base-eyebrow base-enter" data-i18n-en="CORS Reference Network">Mạng lưới trạm tham chiếu CORS</p>
                             <h1 id="base-hero-title">
-                                <span className="base-enter" style={{ '--step': 1 }}>Aitogy B290</span>
+                                <span className="base-enter" style={{ '--step': 1 }}>Aitogy Base</span>
                             </h1>
-                            <p className="base-hero-description base-enter" style={{ '--step': 3 }}
-                                data-i18n-en="Pair the B290 with AiNavi on Android and use corrections from Aitogy Base for surveying and stakeout.">
-                                Kết nối B290 với AiNavi trên Android, nhận hiệu chỉnh từ Aitogy Base để đo và bố trí điểm ngoài thực địa.
+                            <p className="base-hero-description base-enter" style={{ '--step': 2 }}
+                                data-i18n-en="Continuous GNSS reference infrastructure delivering reliable RTCM corrections over NTRIP for RTK surveying, UAV mapping, and structural monitoring.">
+                                Hạ tầng trạm gốc GNSS cố định phủ sóng liên tục, cung cấp dữ liệu hiệu chỉnh RTCM qua NTRIP ổn định cho đo đạc RTK, UAV và quan trắc công trình.
                             </p>
                             <div className="base-hero-actions">
-                                <a href={aiNaviGooglePlay} className="base-button base-button-primary base-enter" style={{ '--step': 4 }}>
-                                    <i className="bi bi-google-play" aria-hidden="true" />
-                                    <span data-i18n-en="Get AiNavi">Tải AiNavi</span>
-                                </a>
-                                <button type="button" className="base-button base-button-ghost base-enter" onClick={openMap} style={{ '--step': 5 }}>
+                                <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 3 }}>
                                     <i className="bi bi-map" aria-hidden="true" />
-                                    <span>Xem bản đồ trạm</span>
+                                    <span data-i18n-en="Open station map">Xem bản đồ trạm</span>
                                 </button>
+                                <a href="#base-installation" className="base-button base-button-ghost base-enter" style={{ '--step': 4 }}>
+                                    <i className="bi bi-hdd-network" aria-hidden="true" />
+                                    <span data-i18n-en="Base hardware">Thiết bị Aitogy Base</span>
+                                </a>
                             </div>
                         </div>
                     </div>
-                    <div className="base-product-visual" data-base-reveal>
-                        <img className="base-enter" src="/assets/img/aitogy-b290-hero.webp"
-                            width="1200" height="800" alt="Aitogy B290" fetchPriority="high" decoding="async" />
+                    <div className="base-product-visual base-hero-showcase" data-base-reveal>
+                        <div className="base-hero-frame base-enter" style={{ '--step': 2 }}>
+                            <img src="/assets/img/aitogy-base-pi-ports.webp"
+                                width="1440" height="960" alt="Aitogy Base" fetchPriority="high" decoding="async" />
+                            <div className="base-hero-badge" aria-hidden="true">
+                                <span className="base-live-dot" />
+                                <span>RTCM 3.x · NTRIP 24/7</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <nav className="base-shell base-hero-links" aria-label="Aitogy">
@@ -573,22 +579,23 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
             <section id="base-installation" className="base-product-panel base-installation" aria-labelledby="base-installation-title">
                 <div className="base-shell base-product-layout" data-base-reveal>
                     <div className="base-product-copy base-enter">
+                        <p className="base-eyebrow" data-i18n-en="Reference station hardware">Phần cứng trạm tham chiếu</p>
                         <h2 id="base-installation-title" className="base-story-title">Aitogy Base</h2>
-                        <p data-i18n-en="A fixed GNSS receiver in a low-profile metal enclosure. The unit sits indoors and connects to an outdoor antenna.">
-                            Bộ thu GNSS cho trạm tham chiếu cố định, với vỏ kim loại dáng thấp. Thiết bị đặt trong nhà và kết nối với ăng-ten ngoài trời.
+                        <p data-i18n-en="Dedicated CORS base station hardware engineered for 24/7 operation in a fanless anodized aluminum chassis. Captures multi-frequency GNSS signals and streams low-latency RTCM corrections.">
+                            Thiết bị trạm gốc CORS chuyên dụng, vận hành 24/7 trong vỏ nhôm nguyên khối tản nhiệt thụ động. Thu tín hiệu GNSS đa tần số và truyền tải hiệu chỉnh RTCM độ trễ thấp.
                         </p>
                         <dl className="base-hardware-ports">
-                            <dt data-i18n-en="Proposed connections">Cổng kết nối trong phối cảnh</dt>
-                            <dd data-i18n-en="Antenna · RJ45 LAN · 4 × USB-A · USB-C power">
-                                Ăng-ten · LAN RJ45 · 4 cổng USB-A · Nguồn USB-C
+                            <dt data-i18n-en="Interfaces & I/O">Giao tiếp & kết nối</dt>
+                            <dd data-i18n-en="SMA GNSS Antenna · RJ45 LAN · 4 × USB-A · USB-C Power">
+                                Ăng-ten GNSS (SMA) · LAN RJ45 · 4 cổng USB-A · Nguồn USB-C
                             </dd>
                         </dl>
                     </div>
                     <figure className="base-installation-media base-enter" style={{ '--step': 1 }}>
                         <img src="/assets/img/aitogy-base-pi-ports.webp" width="1440" height="960"
-                            alt="" loading="lazy" decoding="async" />
-                        <figcaption data-i18n-en="Concept render of the Aitogy Base connector panel">
-                            Phối cảnh thiết kế mặt cổng Aitogy Base
+                            alt="Aitogy Base" loading="lazy" decoding="async" />
+                        <figcaption data-i18n-en="Anodized aluminum chassis and industrial I/O layout on Aitogy Base">
+                            Thiết kế vỏ nhôm nguyên khối cùng hệ thống cổng kết nối công nghiệp trên Aitogy Base
                         </figcaption>
                     </figure>
                 </div>

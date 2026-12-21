@@ -571,17 +571,38 @@ body.ops-admin-page nav.ops-admin-nav .nav-link.active {
     background: radial-gradient(ellipse at 76% 42%, #c8def5, var(--app-canvas) 69%);
 }
 :root[data-bs-theme="light"] .base-network-outline { filter: contrast(1.15); }
-:root[data-bs-theme="light"] .base-landing :is(.base-hero-description, .base-network-chapter .base-journey-copy > p:not(.base-eyebrow), .base-application-copy p, .base-application-results dd, .base-stats dt, .base-login-header p) {
+:root[data-bs-theme="light"] .base-landing :is(.base-hero-description, .base-network-chapter .base-journey-copy > p:not(.base-eyebrow), .base-application-results dd, .base-stats dt, .base-login-header p) {
     color: var(--app-muted);
 }
 :root[data-bs-theme="light"] .base-landing .base-application-copy {
-    background: var(--app-surface);
-    color: var(--app-ink);
-    border-color: var(--app-line);
-    box-shadow: 0 16px 46px var(--app-shadow);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.64), rgba(242, 248, 255, 0.46) 72%);
+    color: #0b1626;
+    border-color: rgba(255, 255, 255, 0.72);
+    box-shadow:
+        0 20px 48px rgba(10, 24, 48, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.90),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(18px) saturate(175%) contrast(1.04);
+    -webkit-backdrop-filter: blur(18px) saturate(175%) contrast(1.04);
 }
-:root[data-bs-theme="light"] .base-application-copy .base-eyebrow { color: var(--app-accent); }
+:root[data-bs-theme="light"] .base-landing .base-application-copy h3 { color: #091322; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45); }
+:root[data-bs-theme="light"] .base-landing .base-application-copy > p:not(.base-eyebrow) { color: #102033; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); }
+:root[data-bs-theme="light"] .base-application-copy .base-eyebrow { color: #0369a1; }
 :root[data-bs-theme="light"] .base-application-results dt { color: var(--app-accent); }
+@media (max-width: 900px) {
+    :root[data-bs-theme="light"] .base-landing .base-application-copy {
+        background: var(--app-surface);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    :root[data-bs-theme="light"] .base-landing .base-application-copy {
+        background: var(--app-surface);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}
 
 /* Keep the photo at full color and tint the glass locally. */
 :root[data-bs-theme="light"] .base-auth-page::before {
