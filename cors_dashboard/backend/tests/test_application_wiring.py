@@ -2,7 +2,12 @@
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
+from starlette.exceptions import HTTPException
+from starlette.requests import Request
+
+from app import main
 from app.main import app
 from app import caster_cache, caster_monitor, lifecycle, operations_routes
 from app import device_command_routes, station_runtime
@@ -56,6 +61,44 @@ class AnalyticsLocationTests(unittest.IsolatedAsyncioTestCase):
                     response = await client.get(path,follow_redirects=False)
                     self.assertEqual(response.status_code,307)
                     self.assertEqual(response.headers['location'],'/security#traffic')
+
+
+class ApiExceptionHandlerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_missing_api_route_keeps_reputation_cache_bounded(self):
+        client_ip = "192.0.2.10"
+        request = Request({
+            "type": "http", "path": "/api/missing-route", "client": (client_ip, 80), "headers": [],
+        })
+        for oldest_expiry in (999, 1200):
+            with self.subTest(oldest_expiry=oldest_expiry):
+                scores = {client_ip: main.VIOLATION_THRESHOLD - 2}
+                bans = {"192.0.2.11": oldest_expiry, "192.0.2.12": 1500}
+                with (
+                    patch.object(main, "security_rep_scores", scores),
+                    patch.object(main, "banned_ips", bans),
+                    patch.object(main, "_SECURITY_CACHE_MAX_SIZE", 2),
+                    patch.object(main.time, "time", return_value=1000),
+                ):
+                    response = await main.custom_http_exception_handler(request, HTTPException(404))
+                    self.assertEqual(response.status_code, 403)
+                    self.assertNotIn(client_ip, bans)
+                    self.assertEqual(scores[client_ip], main.VIOLATION_THRESHOLD - 1)
+                    response = await main.custom_http_exception_handler(request, HTTPException(404))
+
+                self.assertEqual(response.status_code, 403)
+                self.assertNotIn(client_ip, scores)
+                self.assertEqual(bans, {"192.0.2.12": 1500, client_ip: 1000 + main.BAN_DURATION})
+
+    async def test_explicit_api_404_keeps_its_detail_and_headers(self):
+        request = Request({"type": "http", "path": "/api/test-resource"})
+        exc = HTTPException(404, "Resource not found", headers={"X-Test-Header": "present"})
+        with patch.object(main, "_record_api_probe") as record_probe:
+            response = await main.custom_http_exception_handler(request, exc)
+
+        record_probe.assert_not_called()
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(json.loads(response.body), {"detail": "Resource not found"})
+        self.assertEqual(response.headers["X-Test-Header"], "present")
 
 
 if __name__ == '__main__':

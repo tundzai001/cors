@@ -3152,10 +3152,9 @@ function createRoverRowElement(r) {
             });
         }
 
-        document.getElementById('refresh-btn').addEventListener('click', async () => {
-            const btn = document.getElementById('refresh-btn');
-            if (!btn) return;
-            const icon = btn.querySelector('i');
+        const refreshButton = document.getElementById('refresh-btn');
+        refreshButton?.addEventListener('click', async () => {
+            const icon = refreshButton.querySelector('i');
             if (icon) icon.classList.add('spin-anim');
 
             await syncData();

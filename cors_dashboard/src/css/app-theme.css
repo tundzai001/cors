@@ -291,9 +291,6 @@ html.is-embedded-page #app-language-switcher {
     border-color: var(--app-selection-line) !important;
     color: var(--app-accent) !important;
 }
-.ops-rovers-page #create-rover-form .form-label {
-    color: var(--app-ink) !important;
-}
 .ops-rovers-page #create-rover-form :is(.form-control, .form-select, .input-group-text) {
     background-color: var(--app-subtle) !important;
     color: var(--app-ink) !important;

@@ -248,6 +248,24 @@ def _increment_security_score(client_ip: str) -> int:
     return score
 
 
+def _record_api_probe(client_ip: str) -> None:
+    if client_ip == "unknown":
+        return
+    score = _increment_security_score(client_ip)
+    if score < VIOLATION_THRESHOLD:
+        return
+
+    now = time.time()
+    if len(banned_ips) >= _SECURITY_CACHE_MAX_SIZE:
+        for stale_ip in [ip for ip, exp in banned_ips.items() if exp <= now]:
+            banned_ips.pop(stale_ip, None)
+        while len(banned_ips) >= _SECURITY_CACHE_MAX_SIZE:
+            banned_ips.pop(next(iter(banned_ips)))
+    banned_ips[client_ip] = now + BAN_DURATION
+    security_rep_scores.pop(client_ip, None)
+    logger.critical("🚨 AUTOMATIC BAN (API PROBE): IP %s BANNED after %s violations.", client_ip, score)
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -1724,29 +1742,16 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.exception_handler(StarletteHTTPException)
 async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
     """Xử lý 404 cho API và các lỗi HTTP khác"""
-    if exc.status_code == 404 and exc.detail == "Not Found" and request.url.path.startswith("/api/"):
-        client_ip = request.client.host if request.client else "unknown"
-        logger.warning(f"🚫 SECURITY BLOCK (API 404): IP {client_ip} probed non-existent API: {request.url.path}")
+    if exc.status_code != 404 or exc.detail != "Not Found" or not request.url.path.startswith("/api/"):
+        return await http_exception_handler(request, exc)
 
-        # Ghi nhận vi phạm
-        if client_ip != "unknown":
-            score = _increment_security_score(client_ip)
-            if score >= VIOLATION_THRESHOLD:
-                now = time.time()
-                if len(banned_ips) >= _SECURITY_CACHE_MAX_SIZE:
-                    for stale_ip in [ip for ip, exp in banned_ips.items() if exp <= now]:
-                        banned_ips.pop(stale_ip, None)
-                    while len(banned_ips) >= _SECURITY_CACHE_MAX_SIZE:
-                        banned_ips.pop(next(iter(banned_ips)))
-                banned_ips[client_ip] = now + BAN_DURATION
-                security_rep_scores.pop(client_ip, None)
-                logger.critical(f"🚨 AUTOMATIC BAN (API PROBE): IP {client_ip} BANNED after {score} violations.")
-
-        return JSONResponse(
-            status_code=403,
-            content={"detail": "Access Forbidden: API endpoint not found and blocked for security."}
-        )
-    return await http_exception_handler(request, exc)
+    client_ip = request.client.host if request.client else "unknown"
+    logger.warning("🚫 SECURITY BLOCK (API 404): IP %s probed non-existent API: %s", client_ip, request.url.path)
+    _record_api_probe(client_ip)
+    return JSONResponse(
+        status_code=403,
+        content={"detail": "Access Forbidden: API endpoint not found and blocked for security."}
+    )
 
 # ============================================================================
 # HEALTH MONITORING ENDPOINTS

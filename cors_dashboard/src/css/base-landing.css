@@ -280,10 +280,6 @@
     text-wrap: pretty;
 }
 .base-hero-actions { gap: 10px; }
-.base-hero-actions .base-button {
-    white-space: nowrap;
-    min-width: 164px;
-}
 
 .base-landing .base-button {
     display: inline-flex;
@@ -313,7 +309,12 @@
 .base-landing .base-button-outline { color: var(--ops-text); border-color: var(--base-control-line); }
 .base-landing .base-button-ghost:hover,
 .base-landing .base-button-outline:hover { background: var(--ops-panel-soft); border-color: var(--ops-cyan); }
-.base-hero-actions .base-button { min-height: 52px; padding-inline: 19px; }
+.base-hero-actions .base-button {
+    white-space: nowrap;
+    min-width: 164px;
+    min-height: 52px;
+    padding-inline: 19px;
+}
 
 .base-field-scene {
     display: grid;
