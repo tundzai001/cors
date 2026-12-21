@@ -709,6 +709,29 @@ body.ops-admin-page nav.ops-admin-nav .nav-link.active {
     border-color: var(--app-line) !important;
     color: var(--app-ink);
 }
+#publicMapModal .public-map-title-text .modal-title { color: var(--app-ink); }
+#publicMapModal .public-map-title-text span { color: var(--app-muted); }
+:root[data-bs-theme="light"] #publicMapModal .public-map-icon {
+    background: var(--app-selection);
+    color: var(--app-accent);
+    border-color: var(--app-selection-line);
+    box-shadow: none;
+}
+:root[data-bs-theme="light"] #publicMapModal .public-map-chip {
+    background: var(--app-subtle);
+    color: var(--app-ink);
+    border-color: var(--app-line);
+}
+:root[data-bs-theme="light"] #publicMapModal .public-map-close {
+    background: var(--app-subtle);
+    color: var(--app-ink);
+    border-color: var(--app-line-control);
+}
+:root[data-bs-theme="light"] #publicMapModal .public-map-close:hover {
+    background: var(--app-danger-bg);
+    color: var(--app-danger);
+    border-color: var(--app-danger);
+}
 
 #view-map .station-map-frame > .card-header .text-light { color: var(--app-ink) !important; }
 
