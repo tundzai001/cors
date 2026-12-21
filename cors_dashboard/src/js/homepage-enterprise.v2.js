@@ -194,6 +194,7 @@ const BaseLogin = () => {
 };
 
 const activeStatuses = new Set(['online', 'sleep', 'streaming', 'starting']);
+const aiNaviGooglePlay = 'https://play.google.com/store/apps/details?id=com.aitogy.ainavi.vn&hl=en';
 const toStationSlug = (value) => String(value || '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -209,18 +210,15 @@ const photoSignals = {
         points: [['GNSS', 1080, 491, 0]],
     },
     base: {
-        paths: [
-            ['GNSS', 'M914 -36 C937 74 1001 174 1063 242', 0],
-            ['RTCM', 'M1063 242 C1172 179 1284 194 1616 94', 1.36],
-        ],
-        points: [['GNSS', 1063, 242, 1.26], ['RTCM', 1063, 242, 1.36]],
+        paths: [['GNSS', 'M926 -36 C970 21 1038 63 1088 130', 0]],
+        points: [['GNSS', 1088, 130, 1.26]],
     },
     rover: {
         paths: [
-            ['GNSS', 'M838 -32 C943 9 1002 32 1056 61', 0],
-            ['RTCM', 'M710 944 C856 766 1044 727 1195 551', .48],
+            ['GNSS', 'M838 -32 C943 9 1024 51 1092 123', 0],
+            ['RTCM', 'M710 944 C868 776 1106 724 1245 530', .48],
         ],
-        points: [['GNSS', 1056, 61, 1.26], ['RTCM', 1195, 551, 1.74]],
+        points: [['GNSS', 1092, 123, 1.26], ['RTCM', 1245, 530, 1.74]],
     },
 };
 
@@ -251,7 +249,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
     React.useEffect(() => {
         if (!window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const landing = page.current;
-        const revealAt = .23;
+        const revealAt = .18;
         const hideAt = .11;
         const observer = new IntersectionObserver(entries => {
             for (const entry of entries) {
@@ -410,33 +408,76 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
         : '—');
 
     return (
-        <div className="base-landing base-home" ref={page} onFocusCapture={finishBaseEntrance}>
+        <div className="base-landing base-home" ref={page} onFocusCapture={event => {
+            if (event.target.matches(':focus-visible')) finishBaseEntrance(event);
+        }}>
             <section className="base-hero" aria-labelledby="base-hero-title">
-                <img className="base-hero-backdrop" src="/assets/img/base-landing-satellite.webp"
-                    alt="" width="1920" height="654" decoding="async" fetchPriority="high" />
                 <div className="base-shell base-hero-layout">
                     <div data-base-reveal>
                         <div className="base-hero-copy">
-                            <p className="base-eyebrow base-enter">Mạng lưới trạm Base Aitogy</p>
+                            <p className="base-eyebrow base-enter" data-i18n-en="GNSS RTK receiver">Máy thu GNSS RTK</p>
                             <h1 id="base-hero-title">
-                                <span className="base-enter" style={{ '--step': 1 }} data-i18n-en="Precise RTK">Định vị RTK</span>
-                                <span className="base-enter" style={{ '--step': 2 }} data-i18n-en="positioning">chính xác cao</span>
+                                <span className="base-enter" style={{ '--step': 1 }}>Aitogy B290</span>
                             </h1>
                             <p className="base-hero-description base-enter" style={{ '--step': 3 }}
-                                data-i18n-en="Find a reference station and connect your rover to Aitogy’s RTK corrections via NTRIP.">
-                                Tra cứu trạm tham chiếu và kết nối rover với nguồn hiệu chỉnh RTK của Aitogy qua NTRIP.
+                                data-i18n-en="Pair the B290 with AiNavi on Android and use corrections from Aitogy Base for surveying and stakeout.">
+                                Kết nối B290 với AiNavi trên Android, nhận hiệu chỉnh từ Aitogy Base để đo và bố trí điểm ngoài thực địa.
                             </p>
                             <div className="base-hero-actions">
-                                <button type="button" className="base-button base-button-primary base-enter" onClick={openMap} style={{ '--step': 4 }}>
+                                <a href={aiNaviGooglePlay} className="base-button base-button-primary base-enter" style={{ '--step': 4 }}>
+                                    <i className="bi bi-google-play" aria-hidden="true" />
+                                    <span data-i18n-en="Get AiNavi">Tải AiNavi</span>
+                                </a>
+                                <button type="button" className="base-button base-button-ghost base-enter" onClick={openMap} style={{ '--step': 5 }}>
                                     <i className="bi bi-map" aria-hidden="true" />
                                     <span>Xem bản đồ trạm</span>
                                 </button>
-                                <a href="#base-journey" className="base-button base-button-ghost base-enter" style={{ '--step': 5 }}>
-                                    <span data-i18n-en="Follow the signal">Theo dấu tín hiệu</span>
-                                    <i className="bi bi-arrow-down" aria-hidden="true" />
-                                </a>
                             </div>
                         </div>
+                    </div>
+                    <div className="base-product-visual" data-base-reveal>
+                        <img className="base-enter" src="/assets/img/aitogy-b290-hero.webp"
+                            width="1200" height="800" alt="Aitogy B290" fetchPriority="high" decoding="async" />
+                    </div>
+                </div>
+                <nav className="base-shell base-hero-links" aria-label="Aitogy">
+                    <a href="#base-ainavi">AiNavi <i className="bi bi-arrow-down" aria-hidden="true" /></a>
+                    <a href="#base-installation">Aitogy Base <i className="bi bi-arrow-down" aria-hidden="true" /></a>
+                    <a href="#base-applications">
+                        <span data-i18n-en="Applications">Ứng dụng</span> <i className="bi bi-arrow-down" aria-hidden="true" />
+                    </a>
+                </nav>
+            </section>
+
+            <section id="base-ainavi" className="base-product-panel" aria-labelledby="base-ainavi-title">
+                <div className="base-shell base-product-layout" data-base-reveal>
+                    <div className="base-product-copy base-enter">
+                        <h2 id="base-ainavi-title" className="base-story-title" data-i18n-en="Survey and stake out with AiNavi.">
+                            Đo và bố trí điểm với AiNavi.
+                        </h2>
+                        <p data-i18n-en="Pair your receiver over Bluetooth, receive RTCM corrections from CORS and work in your project’s coordinate system. Import and export CSV, DXF and KML files.">
+                            Kết nối máy thu qua Bluetooth, nhận hiệu chỉnh RTCM từ CORS và làm việc trong hệ tọa độ công trình. Nhập và xuất tệp CSV, DXF và KML.
+                        </p>
+                        <div className="base-hero-actions">
+                            <a href={aiNaviGooglePlay} className="base-button base-button-primary">
+                                <i className="bi bi-google-play" aria-hidden="true" />
+                                <span>Google Play</span>
+                            </a>
+                            <a href="#base-journey" className="base-button base-button-ghost">
+                                <span data-i18n-en="Follow the signal">Theo dấu tín hiệu</span>
+                                <i className="bi bi-arrow-down" aria-hidden="true" />
+                            </a>
+                        </div>
+                    </div>
+                    <div className="base-ainavi-screens base-enter" style={{ '--step': 1 }}>
+                        <figure>
+                            <img src="/assets/img/aitogy-ainavi-survey.webp" width="405" height="900" alt="" loading="lazy" decoding="async" />
+                            <figcaption data-i18n-en="Survey points">Đo điểm</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="/assets/img/aitogy-ainavi-stakeout.webp" width="405" height="900" alt="" loading="lazy" decoding="async" />
+                            <figcaption data-i18n-en="Stake out points">Bố trí điểm</figcaption>
+                        </figure>
                     </div>
                 </div>
             </section>
@@ -449,12 +490,12 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                         <BasePhotoSignal shot="satellite" />
                     </div>
                     <div className="base-journey-scene base-journey-reference" data-base-shot="base">
-                        <img className="base-journey-photo" src="/assets/img/base-gnss-reference.webp"
+                        <img className="base-journey-photo" src="/assets/img/aitogy-base-rooftop.webp"
                             width="1599" height="900" alt="" loading="lazy" decoding="async" />
                         <BasePhotoSignal shot="base" />
                     </div>
                     <div className="base-journey-scene base-journey-rover" data-base-shot="rover">
-                        <img className="base-journey-photo" src="/assets/img/base-rover-field.webp"
+                        <img className="base-journey-photo" src="/assets/img/aitogy-b290-rover.webp"
                             width="1599" height="900" alt="" loading="lazy" decoding="async" />
                         <BasePhotoSignal shot="rover" />
                     </div>
@@ -479,17 +520,21 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                             <h2 className="base-story-title" id="base-reference-title" data-i18n-en="From GNSS to RTCM.">
                                 Từ tín hiệu GNSS đến gói RTCM.
                             </h2>
-                            <p data-i18n-en="The Base station receives GNSS at a known position and supplies RTCM corrections to the rover over NTRIP.">
-                                Trạm Base thu tín hiệu GNSS tại vị trí đã biết, rồi cung cấp dữ liệu hiệu chỉnh RTCM cho rover qua NTRIP.
+                            <p data-i18n-en="At a surveyed reference point, Aitogy Base uses GNSS observations to generate RTCM corrections and delivers them to rovers over NTRIP.">
+                                Tại mốc có tọa độ đã biết, Aitogy Base xử lý tín hiệu GNSS để tạo hiệu chỉnh RTCM. Rover nhận hiệu chỉnh qua NTRIP.
                             </p>
+                            <a href="#base-installation" className="base-button base-button-ghost">
+                                <span data-i18n-en="Explore Aitogy Base hardware">Xem thiết bị Aitogy Base</span>
+                                <i className="bi bi-arrow-down" aria-hidden="true" />
+                            </a>
                         </div>
                     </section>
                     <section className="base-shell base-journey-chapter base-rover-chapter" data-base-chapter aria-labelledby="base-rover-title">
                         <div className="base-journey-copy">
-                            <p className="base-eyebrow" data-i18n-en="RTK rover">Rover RTK</p>
+                            <p className="base-eyebrow">Aitogy B290</p>
                             <h2 className="base-story-title" id="base-rover-title" data-i18n-en="Measure in the field.">Đo ngay tại hiện trường.</h2>
-                            <p data-i18n-en="The rover combines the correction stream with its own GNSS observations to refine each measured point in real time.">
-                                Rover kết hợp luồng hiệu chỉnh với tín hiệu GNSS thu tại chỗ để cải thiện tọa độ điểm đo theo thời gian thực.
+                            <p data-i18n-en="The B290 rover combines RTCM corrections with its own GNSS observations to refine each point. Record the result in AiNavi.">
+                                Rover B290 kết hợp hiệu chỉnh RTCM với tín hiệu GNSS thu tại chỗ để cải thiện tọa độ điểm đo. AiNavi lưu kết quả ngay ngoài thực địa.
                             </p>
                             <div className="base-hero-actions">
                                 <a className="base-button base-button-ghost" href="#base-applications">
@@ -525,10 +570,34 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 </div>
             </div>
 
+            <section id="base-installation" className="base-product-panel base-installation" aria-labelledby="base-installation-title">
+                <div className="base-shell base-product-layout" data-base-reveal>
+                    <div className="base-product-copy base-enter">
+                        <h2 id="base-installation-title" className="base-story-title">Aitogy Base</h2>
+                        <p data-i18n-en="A fixed GNSS receiver in a low-profile metal enclosure. The unit sits indoors and connects to an outdoor antenna.">
+                            Bộ thu GNSS cho trạm tham chiếu cố định, với vỏ kim loại dáng thấp. Thiết bị đặt trong nhà và kết nối với ăng-ten ngoài trời.
+                        </p>
+                        <dl className="base-hardware-ports">
+                            <dt data-i18n-en="Proposed connections">Cổng kết nối trong phối cảnh</dt>
+                            <dd data-i18n-en="Antenna · RJ45 LAN · 4 × USB-A · USB-C power">
+                                Ăng-ten · LAN RJ45 · 4 cổng USB-A · Nguồn USB-C
+                            </dd>
+                        </dl>
+                    </div>
+                    <figure className="base-installation-media base-enter" style={{ '--step': 1 }}>
+                        <img src="/assets/img/aitogy-base-pi-ports.webp" width="1440" height="960"
+                            alt="" loading="lazy" decoding="async" />
+                        <figcaption data-i18n-en="Concept render of the Aitogy Base connector panel">
+                            Phối cảnh thiết kế mặt cổng Aitogy Base
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
+
             <section id="base-applications" className="base-applications" aria-labelledby="base-applications-title">
                 <div className="base-field-scene">
                     <div className="base-field-media" aria-hidden="true">
-                        <img className="base-field-photo" src="/assets/img/base-field-survey.webp"
+                        <img className="base-field-photo" src="/assets/img/aitogy-b290-field.webp"
                             width="1599" height="900" alt="" loading="lazy" decoding="async" />
                     </div>
                     <div className="base-shell base-field-copy" data-base-reveal>
@@ -552,10 +621,10 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                 <div className="base-shell base-application-features">
                     <article id="base-uav" className="base-application-feature" data-base-reveal aria-labelledby="base-uav-title">
                         <figure className="base-application-image">
-                            <img src="/assets/img/base-uav-mapping.webp" width="1440" height="960"
+                            <img src="/assets/img/aitogy-b290-uav.webp" width="1440" height="960"
                                 alt="" loading="lazy" decoding="async" />
-                            <figcaption className="visually-hidden" data-i18n-en="Illustration of a mapping drone over a mountain construction site.">
-                                Ảnh minh họa UAV khảo sát trên một công trường miền núi.
+                            <figcaption className="visually-hidden" data-i18n-en="Illustration of an aerial survey with a B290 for ground control.">
+                                Ảnh minh họa khảo sát UAV với máy B290 đo điểm khống chế mặt đất.
                             </figcaption>
                         </figure>
                         <div className="base-application-copy">
@@ -583,7 +652,7 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                     <article id="base-monitoring" className="base-application-feature base-application-monitoring"
                         data-base-reveal aria-labelledby="base-monitoring-title">
                         <figure className="base-application-image">
-                            <img src="/assets/img/base-gnss-monitoring.webp" width="1440" height="960"
+                            <img src="/assets/img/aitogy-base-monitoring.webp" width="1440" height="960"
                                 alt="" loading="lazy" decoding="async" />
                             <figcaption className="visually-hidden" data-i18n-en="Illustration of a fixed GNSS antenna beside a dam.">
                                 Ảnh minh họa ăng-ten GNSS lắp cố định cạnh đập.
@@ -613,46 +682,44 @@ const HomePageEnterprise = ({ devices = [], networkSummary = null }) => {
                     </article>
                 </div>
                 <section className="base-shell" aria-labelledby="base-more-applications">
-                    <h3 className="base-more-applications" id="base-more-applications" data-i18n-en="More RTK applications">
-                        Các ứng dụng RTK khác
+                    <h3 className="base-more-applications" id="base-more-applications" data-i18n-en="RTK in the field">
+                        RTK ngoài thực địa
                     </h3>
                     <div className="base-use-cases">
                         <article data-base-reveal>
-                            <i className="bi bi-compass" aria-hidden="true" />
-                            <h4 data-i18n-en="Land surveying">Khảo sát địa hình</h4>
-                            <p data-i18n-en="Capture control points and elevation to build topographic maps.">
-                                Thu tọa độ điểm khống chế và cao độ để lập bản đồ địa hình.
-                            </p>
+                            <img src="/assets/img/aitogy-b290-topographic-survey.webp" width="960" height="720"
+                                alt="" loading="lazy" decoding="async" />
+                            <div className="base-use-case-copy">
+                                <h4 data-i18n-en="Topographic and GIS surveys">Khảo sát địa hình và GIS</h4>
+                                <p data-i18n-en="Survey control points, elevations and infrastructure for topographic maps and GIS databases.">
+                                    Đo điểm khống chế, cao độ và vị trí hạ tầng để lập bản đồ địa hình và cập nhật dữ liệu GIS.
+                                </p>
+                            </div>
                         </article>
                         <article data-base-reveal>
-                            <i className="bi bi-cone-striped" aria-hidden="true" />
-                            <h4 data-i18n-en="Construction layout">Bố trí thi công</h4>
-                            <p data-i18n-en="Stake out design points, alignments and elevations in the field.">
-                                Đưa tim tuyến, điểm thiết kế và cao độ ra thực địa.
-                            </p>
+                            <img src="/assets/img/aitogy-b290-construction-stakeout.webp" width="960" height="720"
+                                alt="" loading="lazy" decoding="async" />
+                            <div className="base-use-case-copy">
+                                <h4 data-i18n-en="Stakeout and as-built surveys">Bố trí thi công và đo hoàn công</h4>
+                                <p data-i18n-en="Mark design points and alignments at the site. Measure what was built and compare it with the drawings.">
+                                    Bố trí điểm thiết kế và tim tuyến tại công trường. Đo lại vị trí và cao độ sau thi công để đối chiếu với bản vẽ.
+                                </p>
+                            </div>
                         </article>
                         <article data-base-reveal>
-                            <i className="bi bi-layers" aria-hidden="true" />
-                            <h4 data-i18n-en="GIS data collection">Thu thập dữ liệu GIS</h4>
-                            <p data-i18n-en="Record the locations of roads, utilities and other field assets for your GIS.">
-                                Ghi nhận vị trí đường sá, hạ tầng và tài sản để cập nhật dữ liệu GIS.
-                            </p>
-                        </article>
-                        <article data-base-reveal>
-                            <i className="bi bi-flower1" aria-hidden="true" />
-                            <h4 data-i18n-en="Precision agriculture">Nông nghiệp chính xác</h4>
-                            <p data-i18n-en="Guide compatible farm equipment along planned rows and repeat the same passes.">
-                                Dẫn đường cho máy nông nghiệp tương thích chạy theo luống và lặp lại tuyến đã thiết lập.
-                            </p>
-                        </article>
-                        <article data-base-reveal>
-                            <i className="bi bi-clipboard-check" aria-hidden="true" />
-                            <h4 data-i18n-en="As-built surveying">Đo hoàn công</h4>
-                            <p data-i18n-en="Record installed locations and elevations to compare with the design drawings.">
-                                Đo vị trí và cao độ sau thi công để đối chiếu với bản vẽ thiết kế.
-                            </p>
+                            <img src="/assets/img/aitogy-b290-farm-survey.webp" width="960" height="720"
+                                alt="" loading="lazy" decoding="async" />
+                            <div className="base-use-case-copy">
+                                <h4 data-i18n-en="Precision agriculture">Nông nghiệp chính xác</h4>
+                                <p data-i18n-en="Survey field boundaries and plan rows. Compatible guidance equipment can repeat the same paths.">
+                                    Đo ranh thửa, xác định hướng luống và lặp lại tuyến đã thiết lập bằng thiết bị dẫn đường tương thích.
+                                </p>
+                            </div>
                         </article>
                     </div>
+                    <p className="base-use-case-caption" data-i18n-en="Illustrations of B290 field applications">
+                        Phối cảnh ứng dụng B290 tại hiện trường
+                    </p>
                 </section>
             </section>
 

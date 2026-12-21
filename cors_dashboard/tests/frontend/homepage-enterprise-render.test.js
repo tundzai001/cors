@@ -78,7 +78,7 @@ test('landing shows network totals and links only to fixed Base stations', () =>
     assert.deepEqual(links.map(link => link.props.href), ['/station/tram.ha.noi.bac', '/station/station.two']);
     assert.equal(findAll(renderedList, node => node.type === 'li').length, 2);
     const chapters = findAll(tree, node => node.type === 'section' && node.props.id?.startsWith('base-'));
-    assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-network', 'base-applications']);
+    assert.deepEqual(chapters.map(chapter => chapter.props.id), ['base-ainavi', 'base-network', 'base-installation', 'base-applications']);
     const [stats] = findAll(tree, node => node.props.className === 'base-stats');
     assert.deepEqual(findAll(stats, node => node.type === 'dd').map(node => node.children[0]), [12, 7]);
     assert.deepEqual(findAll(renderedList, node => node.type === 'small').map(node => node.children[0]), ['Đang hoạt động', 'Ngoại tuyến']);
@@ -94,12 +94,19 @@ test('UAV mapping and GNSS monitoring pair imagery with their outputs and applic
     assert.deepEqual(links.map(link => link.props.href), features.map(feature => `#${feature.props.id}`));
     const images = findAll(showcase, node => node.type === 'img');
     assert.deepEqual(images.map(image => image.props.src), [
-        '/assets/img/base-uav-mapping.webp', '/assets/img/base-gnss-monitoring.webp',
+        '/assets/img/aitogy-b290-uav.webp', '/assets/img/aitogy-base-monitoring.webp',
     ]);
     assert.ok(images.every(image => image.props.loading === 'lazy'));
     assert.ok(features.every(feature => findAll(feature, node => node.type === 'dd').length === 2));
     const [related] = findAll(tree, node => node.props.className === 'base-use-cases');
-    assert.equal(findAll(related, node => node.type === 'article').length, 5);
+    const fieldCases = findAll(related, node => node.type === 'article');
+    assert.equal(fieldCases.length, 3);
+    assert.deepEqual(findAll(related, node => node.type === 'img').map(image => image.props.src), [
+        '/assets/img/aitogy-b290-topographic-survey.webp',
+        '/assets/img/aitogy-b290-construction-stakeout.webp',
+        '/assets/img/aitogy-b290-farm-survey.webp',
+    ]);
+    assert.ok(fieldCases.every(fieldCase => findAll(fieldCase, node => node.props.loading === 'lazy').length === 1));
 });
 
 test('the public signal journey follows the satellite, Base receiver, and rover before the network map', () => {
@@ -107,8 +114,8 @@ test('the public signal journey follows the satellite, Base receiver, and rover 
     const [journey] = findAll(tree, node => node.props.id === 'base-journey');
     const scenes = findAll(journey, node => node.type === 'img');
     assert.deepEqual(scenes.map(scene => scene.props.src), [
-        '/assets/img/base-gnss-satellite.webp', '/assets/img/base-gnss-reference.webp',
-        '/assets/img/base-rover-field.webp', '/assets/img/vietnam-map.svg',
+        '/assets/img/base-gnss-satellite.webp', '/assets/img/aitogy-base-rooftop.webp',
+        '/assets/img/aitogy-b290-rover.webp', '/assets/img/vietnam-map.svg',
     ]);
     const titles = findAll(journey, node => node.type === 'h2').map(heading => heading.props.id);
     assert.deepEqual(titles, ['base-orbit-title', 'base-reference-title', 'base-rover-title', 'base-network-title']);
@@ -127,10 +134,30 @@ test('the photo effects keep GNSS and RTCM anchored to the photographed devices'
         return effect.type(effect.props);
     });
     assert.equal(findAll(signals[0], node => node.props.className === 'base-photo-signal-rtcm').length, 0);
-    const [incoming, outgoing] = findAll(signals[1], node => node.props.className === 'base-photo-packet');
-    assert.ok(incoming.props.d.endsWith('1063 242'));
-    assert.ok(outgoing.props.d.startsWith('M1063 242'));
-    assert.ok(findAll(signals[2], node => node.props.className === 'base-photo-packet').some(path => path.props.d.endsWith('1195 551')));
+    const rooftopPackets = findAll(signals[1], node => node.props.className === 'base-photo-packet');
+    assert.equal(rooftopPackets.length, 1);
+    assert.ok(rooftopPackets[0].props.d.endsWith('1088 130'));
+    assert.ok(findAll(signals[2], node => node.props.className === 'base-photo-packet').some(path => path.props.d.endsWith('1245 530')));
+});
+
+test('the product page links to AiNavi and shows the Base connector layout', () => {
+    const tree = loadHomepage().render();
+    const [shortcuts] = findAll(tree, node => node.type === 'nav' && node.props.className === 'base-shell base-hero-links');
+    assert.deepEqual(findAll(shortcuts, node => node.type === 'a').map(link => link.props.href), [
+        '#base-ainavi', '#base-installation', '#base-applications',
+    ]);
+    const storeLinks = findAll(tree, node => node.type === 'a' && node.props.href?.startsWith('https://play.google.com/'));
+    assert.equal(storeLinks.length, 2);
+    for (const link of storeLinks) {
+        assert.equal(new URL(link.props.href).searchParams.get('id'), 'com.aitogy.ainavi.vn');
+    }
+    const [baseChapter] = findAll(tree, node => node.props['aria-labelledby'] === 'base-reference-title');
+    assert.equal(findAll(baseChapter, node => node.props.href === '#base-installation').length, 1);
+    const [installation] = findAll(tree, node => node.props.id === 'base-installation');
+    const [photo] = findAll(installation, node => node.type === 'img');
+    assert.equal(photo.props.src, '/assets/img/aitogy-base-pi-ports.webp');
+    const [ports] = findAll(installation, node => node.type === 'dd');
+    assert.equal(ports.children[0], 'Ăng-ten · LAN RJ45 · 4 cổng USB-A · Nguồn USB-C');
 });
 
 test('landing keeps map access available when the station list is empty', () => {
@@ -144,6 +171,21 @@ test('landing keeps map access available when the station list is empty', () => 
         mapButton.props.onClick({ currentTarget: {} });
     }
     assert.deepEqual(app.calls, ['map', 'map']);
+});
+
+test('keyboard focus finishes the entrance without shifting a control under a pointer', () => {
+    const tree = loadHomepage().render();
+    let finishes = 0;
+    const target = {
+        matches: () => false,
+        parentElement: tree,
+        getAnimations: () => [{ animationName: 'base-slide-in', finish: () => finishes++ }],
+    };
+    tree.props.onFocusCapture({ target, currentTarget: tree });
+    assert.equal(finishes, 0);
+    target.matches = selector => selector === ':focus-visible';
+    tree.props.onFocusCapture({ target, currentTarget: tree });
+    assert.equal(finishes, 1);
 });
 
 test('system access links to the login page and preserves signed-in dashboard access', () => {

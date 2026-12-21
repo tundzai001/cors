@@ -570,25 +570,11 @@ body.ops-admin-page nav.ops-admin-nav .nav-link.active {
     color: var(--app-accent) !important;
 }
 
-:root[data-bs-theme="light"] .base-hero::before {
-    background: linear-gradient(90deg, #f1f4f8 2%, #f1f4f8e6 34%, #f1f4f800 74%),
-        linear-gradient(0deg, var(--app-canvas), transparent 32%);
-}
-:root[data-bs-theme="light"] .base-field-media::after {
-    background: linear-gradient(90deg, #f1f4f8eb 4%, #f1f4f89e 42%, transparent 77%),
-        linear-gradient(0deg, var(--app-canvas), transparent 65%);
-}
-:root[data-bs-theme="light"] .base-journey-scene::after {
-    background: linear-gradient(90deg, #f1f4f8f2 3%, #f1f4f8cc 37%, transparent 76%),
-        linear-gradient(0deg, var(--app-canvas), transparent 27%, transparent 82%, var(--app-canvas));
-}
 :root[data-bs-theme="light"] .base-journey-network {
     background: radial-gradient(ellipse at 76% 42%, #c8def5, var(--app-canvas) 69%);
 }
 :root[data-bs-theme="light"] .base-network-outline { filter: contrast(1.15); }
-:root[data-bs-theme="light"] .base-hero h1 span + span,
-:root[data-bs-theme="light"] .base-landing .base-eyebrow { color: var(--app-accent); }
-:root[data-bs-theme="light"] .base-landing :is(.base-hero-description, .base-field-copy p, .base-journey-copy > p:not(.base-eyebrow), .base-application-copy p, .base-application-results dd, .base-stats dt, .base-login-header p) {
+:root[data-bs-theme="light"] .base-landing :is(.base-hero-description, .base-network-chapter .base-journey-copy > p:not(.base-eyebrow), .base-application-copy p, .base-application-results dd, .base-stats dt, .base-login-header p) {
     color: var(--app-muted);
 }
 :root[data-bs-theme="light"] .base-landing .base-application-copy {
@@ -597,9 +583,8 @@ body.ops-admin-page nav.ops-admin-nav .nav-link.active {
     border-color: var(--app-line);
     box-shadow: 0 16px 46px var(--app-shadow);
 }
+:root[data-bs-theme="light"] .base-application-copy .base-eyebrow { color: var(--app-accent); }
 :root[data-bs-theme="light"] .base-application-results dt { color: var(--app-accent); }
-:root[data-bs-theme="light"] .base-application-links .base-button { background: var(--app-surface); }
-:root[data-bs-theme="light"] .base-application-links .base-button:hover { background: var(--app-selection); }
 
 /* Keep the photo at full color and tint the glass locally. */
 :root[data-bs-theme="light"] .base-auth-page::before {
@@ -716,11 +701,6 @@ body.ops-admin-page nav.ops-admin-nav .nav-link.active {
 }
 
 @media (max-width: 700px) {
-    :root[data-bs-theme="light"] .base-hero::before,
-    :root[data-bs-theme="light"] .base-field-media::after,
-    :root[data-bs-theme="light"] .base-journey-scene::after {
-        background: linear-gradient(0deg, var(--app-canvas), #f1f4f8eb 34%, transparent 95%);
-    }
     :root[data-bs-theme="light"] .base-journey-network {
         background: radial-gradient(ellipse at 50% 30%, #c8def5, var(--app-canvas) 69%);
     }
