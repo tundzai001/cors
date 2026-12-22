@@ -423,7 +423,7 @@ window.ProgressRing = React.memo(function ProgressRing({
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
             <div style={{ position: 'relative', width: size, height: size }}>
                 <svg width={size} height={size} aria-hidden="true" style={{ transform: 'rotate(-90deg)' }}>
-                    <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgba(255, 255, 255, 0.1)" strokeWidth={strokeWidth} />
+                    <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--app-line, rgba(255, 255, 255, 0.1))" strokeWidth={strokeWidth} />
                     <circle
                         cx={size / 2} cy={size / 2} r={radius} fill="none"
                         stroke={color} strokeWidth={strokeWidth} strokeLinecap="round"
@@ -438,15 +438,15 @@ window.ProgressRing = React.memo(function ProgressRing({
                 <div style={{
                     position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center'
                 }}>
-                    <div style={{ fontSize: size / 4 + 'px', fontWeight: 700, color: '#e9ecef', fontFamily: 'monospace', lineHeight: 1 }}>
+                    <div style={{ fontSize: size / 4 + 'px', fontWeight: 700, color: 'var(--app-ink, #e9ecef)', fontFamily: 'monospace', lineHeight: 1 }}>
                         {Math.round(percentage)}
                     </div>
-                    <div style={{ fontSize: size / 10 + 'px', color: '#868e96', marginTop: '2px' }}>%</div>
+                    <div style={{ fontSize: size / 10 + 'px', color: 'var(--app-muted, #868e96)', marginTop: '2px' }}>%</div>
                 </div>
             </div>
             
-            {label && <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#e9ecef', textAlign: 'center' }}>{label}</div>}
-            {subLabel && <div style={{ fontSize: '0.7rem', color: '#868e96', textAlign: 'center' }}>{subLabel}</div>}
+            {label && <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--app-ink, #e9ecef)', textAlign: 'center' }}>{label}</div>}
+            {subLabel && <div style={{ fontSize: '0.7rem', color: 'var(--app-muted, #868e96)', textAlign: 'center' }}>{subLabel}</div>}
         </div>
     );
 });

@@ -2306,7 +2306,47 @@ body:has(#view-dashboard:not(.d-none)) > nav.navbar .nav-link.active {
     background: var(--app-surface) !important;
     color: var(--app-ink) !important;
     border-left: 1px solid var(--app-line) !important;
+    box-shadow: -8px 0 28px var(--app-shadow) !important;
     transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear 0.35s;
+}
+.cors-dashboard .system-info-panel .panel-header-sys {
+    background: var(--app-subtle);
+    border-bottom: 1px solid var(--app-line);
+}
+.cors-dashboard .system-info-panel .panel-header-sys h5 {
+    color: var(--app-ink);
+}
+.cors-dashboard .system-info-panel .btn-ghost {
+    border-color: var(--app-line-control);
+    color: var(--app-muted);
+}
+.cors-dashboard .system-info-panel .btn-ghost:hover,
+.cors-dashboard .system-info-panel .btn-ghost:focus-visible {
+    background: var(--app-raised);
+    border-color: var(--app-line-control);
+    color: var(--app-ink);
+}
+.cors-dashboard .system-info-panel .section-title {
+    color: var(--app-muted);
+}
+.cors-dashboard .system-info-panel .metric-card {
+    background: var(--app-subtle);
+    border-color: var(--app-line);
+    color: var(--app-ink);
+}
+.cors-dashboard .system-info-panel :is(.bg-dark, .bg-dark-subtle) {
+    background: var(--app-subtle) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-line) !important;
+}
+.cors-dashboard .system-info-panel :is(.text-light, .text-white, .text-white-50) {
+    color: var(--app-ink) !important;
+}
+.cors-dashboard .system-info-panel .border-secondary {
+    border-color: var(--app-line) !important;
+}
+.cors-dashboard .system-info-panel .panel-body-sys::-webkit-scrollbar-thumb {
+    background: var(--app-line-control);
 }
 .cors-dashboard .system-info-panel.open {
     visibility: visible;

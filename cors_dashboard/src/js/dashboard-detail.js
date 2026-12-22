@@ -663,9 +663,9 @@ const SystemInfoPanel = memo(function SystemInfoPanel({device, isOpen, onClose})
     const info = device.system_info;
     const isEsp = /^esp_/i.test(device.serial || '');
     const healthScore = getSystemHealthScore(info, device);
-    let healthColor = '#fa5252';
-    if (healthScore >= 80) healthColor = '#51cf66';
-    else if (healthScore >= 60) healthColor = '#ffd43b';
+    let healthColor = 'var(--app-danger, #fa5252)';
+    if (healthScore >= 80) healthColor = 'var(--app-success, #51cf66)';
+    else if (healthScore >= 60) healthColor = 'var(--app-warning, #ffd43b)';
     return <div className={`system-info-panel ${isOpen ? 'open' : ''}`}>
         <div className="panel-header-sys">
             <div className="d-flex align-items-center gap-2"><i className="bi bi-cpu text-primary"></i><h5 className="mb-0">System Monitor</h5></div>
