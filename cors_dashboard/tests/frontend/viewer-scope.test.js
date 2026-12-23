@@ -26,6 +26,7 @@ function app() {
     };
     const context = vm.createContext({
         window,
+        navigator: {},
         localStorage: { getItem: () => null },
         sessionStorage: { getItem: () => null },
         document: {
