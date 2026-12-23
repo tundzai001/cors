@@ -26,7 +26,7 @@ class AutoBaseLocationTests(unittest.TestCase):
             resolve_location(float('nan'), 105, 0)
 
     def test_boundary_inclusion(self):
-        ring = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]
+        ring = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0]
         self.assertTrue(_in_ring(0, 0.5, ring))
         self.assertFalse(_in_ring(2, 0.5, ring))
 

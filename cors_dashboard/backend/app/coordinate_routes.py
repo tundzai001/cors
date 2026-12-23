@@ -7,10 +7,6 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, FiniteFloat, model_validator
-from pyproj import CRS, Transformer
-from pyproj.crs import GeocentricCRS
-from pyproj.aoi import AreaOfInterest
-from pyproj.exceptions import ProjError
 
 router = APIRouter(prefix="/api/coordinates", tags=["Coordinates"])
 DATA = Path(__file__).with_name("data")
@@ -23,6 +19,9 @@ EPSGS = [4326, 4756, 32648, 32649, 3405, 3406, 3857, 4978, *TM3.values()]
 
 
 def get_crs(identifier):
+    from pyproj import CRS
+    from pyproj.crs import GeocentricCRS
+
     if identifier == "VN2000:ECEF":
         return GeocentricCRS(name="VN-2000 geocentric", datum=CRS(4756).datum)
     return CRS(identifier)
@@ -86,6 +85,9 @@ class ConversionRequest(BaseModel):
 
 @lru_cache(maxsize=128)
 def transformer(source, target, dimensions=2):
+    from pyproj import Transformer
+    from pyproj.aoi import AreaOfInterest
+
     source_crs, target_crs = get_crs(source), get_crs(target)
     if dimensions == 3:
         # Like land_slide_web's LLH -> ECEF -> Helmert -> LLH -> NEh flow,
@@ -110,6 +112,8 @@ def _validate_conversion_request(request: ConversionRequest):
 
 
 def _transform_conversion(request, source, target, dimensions):
+    from pyproj.exceptions import ProjError
+
     operation = transformer(request.source, request.target, dimensions)
     first = [p[0 if source.is_geocentric else 1] for p in request.points]
     second = [p[1 if source.is_geocentric else 0] for p in request.points]
@@ -146,6 +150,8 @@ def _transform_conversion(request, source, target, dimensions):
 
 @router.post("/convert", responses={422: {"description": "Unprocessable Entity"}})
 def convert(request: ConversionRequest):
+    from pyproj.exceptions import ProjError
+
     source, target, dimensions = _validate_conversion_request(request)
     try:
         return _transform_conversion(request, source, target, dimensions)
@@ -172,6 +178,8 @@ class DisplayProjection(BaseModel):
     false_northing: FiniteFloat = Field(default=0, ge=-1e8, le=1e8)
 
     def crs(self):
+        from pyproj import CRS
+
         return CRS.from_dict({'proj':'tmerc', 'lat_0':0, 'lon_0':self.l0_deg, 'k_0':self.k0,
                                   'x_0':self.false_easting, 'y_0':self.false_northing,
                                   'ellps':'WGS84', 'units':'m'})
@@ -210,6 +218,8 @@ class AutoBaseRecalculation(BaseModel):
 
 
 def _coordinate_frame(lon, lat, height, x, y, z, rx, ry, rz, scale):
+    from pyproj import Transformer
+
     operation = Transformer.from_pipeline(
         '+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad '
         '+step +proj=cart +ellps=WGS84 '
@@ -224,6 +234,9 @@ def _coordinate_frame(lon, lat, height, x, y, z, rx, ry, rz, scale):
 @router.post('/recalculate-auto-base', responses={422: {"description": "Unprocessable Entity"}})
 def recalculate_auto_base(request: AutoBaseRecalculation):
     """ITRF2vn2000.txt: llh2NEH followed by vn20002llh using the selected projection."""
+    from pyproj import CRS, Transformer
+    from pyproj.exceptions import ProjError
+
     point, datum, projection = request.input_coord, request.parameters, request.projection
     try:
         lon, lat, h = _coordinate_frame(point.lon, point.lat, point.alt,
@@ -253,6 +266,9 @@ def recalculate_auto_base(request: AutoBaseRecalculation):
 @router.post('/reproject-display', responses={422: {"description": "Unprocessable Entity"}})
 def reproject_display(request: ReprojectionRequest):
     """Change only the map projection of an existing VN-2000 result; no datum or receiver writes."""
+    from pyproj import Transformer
+    from pyproj.exceptions import ProjError
+
     target = request.source.model_copy(update={'l0_deg':request.target_l0_deg, 'k0':request.target_k0})
     try:
         operation = Transformer.from_crs(request.source.crs(), target.crs(), always_xy=True)

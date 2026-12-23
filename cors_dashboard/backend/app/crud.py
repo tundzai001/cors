@@ -374,9 +374,14 @@ def _build_device_upsert_statement(batch_values, update_is_synced=False):
     )
 
 
+DEVICE_UPSERT_CHUNK_SIZE = 256
+
+
 async def _execute_device_upsert(db: AsyncSession, batch_values: list[dict], update_is_synced: bool = False):
-    if batch_values:
-        await db.execute(_build_device_upsert_statement(batch_values, update_is_synced))
+    # Keep bind and SQL compiler allocations bounded in the caller's transaction.
+    for offset in range(0, len(batch_values), DEVICE_UPSERT_CHUNK_SIZE):
+        chunk = batch_values[offset:offset + DEVICE_UPSERT_CHUNK_SIZE]
+        await db.execute(_build_device_upsert_statement(chunk, update_is_synced))
 
 
 async def _upsert_device_records(db: AsyncSession, values_list: list[dict]):

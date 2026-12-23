@@ -1861,6 +1861,7 @@ async def buffer_metrics_endpoint(
             "total_flushes": buffer_metrics["flush_count"],
             "total_updates_flushed": buffer_metrics["total_updates_flushed"],
             "total_duplicates_deduped": buffer_metrics["total_duplicates_deduped"],
+            "device_buffer_drop_count": buffer_metrics["device_buffer_drop_count"],
             "ui_queue_drop_count": buffer_metrics["ui_queue_drop_count"],
             "pi_ingest_queue_drop_count": buffer_metrics["pi_ingest_queue_drop_count"],
             "status_payload_invalid_count": buffer_metrics["status_payload_invalid_count"],

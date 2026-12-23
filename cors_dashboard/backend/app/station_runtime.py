@@ -11,7 +11,7 @@ import os
 import gc
 import hmac
 import json
-from collections import deque
+from collections import OrderedDict
 
 from . import auth, crud, models, schemas
 from .database import auth_session_scope, device_session_scope, settings
@@ -61,7 +61,7 @@ event_loop_watchdog_metrics = {
     "max_lag_ms": 0.0,
     "warning_count": 0,
 }
-device_update_buffer = deque(maxlen=DEVICE_UPDATE_BUFFER_MAXSIZE)
+device_update_buffer: OrderedDict[str, dict] = OrderedDict()
 device_update_buffer_lock = asyncio.Lock()
 latest_device_telemetry_cache: Dict[str, dict] = {}
 
@@ -69,6 +69,7 @@ buffer_metrics = {
     "flush_count": 0,
     "total_updates_flushed": 0,
     "total_duplicates_deduped": 0,
+    "device_buffer_drop_count": 0,
     "ui_queue_drop_count": 0,
     "pi_ingest_queue_drop_count": 0,
     "status_payload_invalid_count": 0,
@@ -333,7 +334,7 @@ async def pi_status_ingest_worker_task():
                 if serial and mqtt_handler.device_was_deleted(serial):
                     continue
                 async with device_update_buffer_lock:
-                    device_update_buffer.append(payload)
+                    _buffer_device_update(payload)
                 await enqueue_ui_broadcast({"type": "status_update", "data": payload})
 
             # Cập nhật bản tin gần nhất trong bộ nhớ trước khi ghi DB theo lô.
@@ -656,28 +657,30 @@ def _device_update_order(item):
     )
 
 
-def _retain_latest_device_update(unique_updates, item):
-    serial = item.get("serial") if isinstance(item, dict) else None
+def _buffer_device_update(item: dict) -> None:
+    """Keep the newest pending snapshot per serial under the buffer lock."""
+    serial = item.get("serial")
     if not serial:
         return
-    previous = unique_updates.get(serial)
-    previous_order = _device_update_order(previous) if previous else (-1, -1.0)
-    if _device_update_order(item) >= previous_order:
-        unique_updates[serial] = item
+    previous = device_update_buffer.get(serial)
+    if previous is not None:
+        buffer_metrics["total_duplicates_deduped"] += 1
+        if _device_update_order(item) < _device_update_order(previous):
+            return
+        device_update_buffer.move_to_end(serial)
+    elif len(device_update_buffer) >= DEVICE_UPDATE_BUFFER_MAXSIZE:
+        buffer_metrics["device_buffer_drop_count"] += 1
+        if not device_update_buffer:
+            return
+        device_update_buffer.popitem(last=False)
+    device_update_buffer[serial] = item
 
 
 async def _take_device_update_snapshot():
-    global device_update_buffer
     async with device_update_buffer_lock:
-        if not device_update_buffer:
-            return None
-
-        # Dedup in-place to avoid duplicating the whole buffer in memory.
-        snapshot_size = len(device_update_buffer)
-        unique_updates = {}
-        while device_update_buffer:
-            _retain_latest_device_update(unique_updates, device_update_buffer.popleft())
-    return snapshot_size, list(unique_updates.values())
+        batch = list(device_update_buffer.values())
+        device_update_buffer.clear()
+        return batch
 
 
 async def _persist_device_update_batch(db: AsyncSession, batch: list[dict]):
@@ -694,10 +697,9 @@ async def _persist_device_update_batch(db: AsyncSession, batch: list[dict]):
     return remaining
 
 
-def _record_device_buffer_flush(snapshot_size: int, updates_flushed: int, duplicates_count: int) -> None:
+def _record_device_buffer_flush(snapshot_size: int, updates_flushed: int) -> None:
     buffer_metrics["flush_count"] += 1
     buffer_metrics["total_updates_flushed"] += updates_flushed
-    buffer_metrics["total_duplicates_deduped"] += duplicates_count
     buffer_metrics["last_flush_time"] = time.time()
     buffer_metrics["last_buffer_size"] = snapshot_size
     if buffer_metrics["flush_count"] % 100 == 0:
@@ -709,11 +711,7 @@ def _record_device_buffer_flush(snapshot_size: int, updates_flushed: int, duplic
 
 
 async def flush_device_buffer(db: AsyncSession):
-    snapshot = await _take_device_update_snapshot()
-    if snapshot is None:
-        return
-    snapshot_size, batch = snapshot
-    duplicates_count = snapshot_size - len(batch)
+    batch = await _take_device_update_snapshot()
     if not batch:
         return
 
@@ -721,7 +719,7 @@ async def flush_device_buffer(db: AsyncSession):
         final_batch = await _persist_device_update_batch(db, batch)
         if not final_batch:
             return
-        _record_device_buffer_flush(snapshot_size, len(final_batch), duplicates_count)
+        _record_device_buffer_flush(len(batch), len(final_batch))
     except Exception as error:
         logger.exception(f"Error flushing DB: {error}")
 

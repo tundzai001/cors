@@ -195,6 +195,14 @@ class StationHostLockTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("THEN devices.service_config", sql)
         self.assertNotIn("server_config_lock =", sql)
 
+    async def test_telemetry_upsert_splits_large_batches_in_one_transaction(self):
+        db = SimpleNamespace(execute=AsyncMock(), commit=AsyncMock(), rollback=AsyncMock())
+        updates = [{"serial": f"TEST{i}", "timestamp": 100} for i in range(crud.DEVICE_UPSERT_CHUNK_SIZE + 1)]
+        self.assertEqual(await crud.batch_update_devices(db, updates), len(updates))
+        self.assertEqual(db.execute.await_count, 2)
+        db.commit.assert_awaited_once()
+        db.rollback.assert_not_awaited()
+
     def test_agent_blocked_host_cannot_publish_even_in_fail_open(self):
         import threading
         source = Path(__file__).parents[3] / 'geodetic' / 'agent_universal.py'

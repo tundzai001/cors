@@ -550,12 +550,7 @@ async def delete_device_from_list(
         await db.commit()
         await mqtt_handler.mark_device_metadata_missing(serial)
         async with device_update_buffer_lock:
-            retained_updates = [
-                item for item in device_update_buffer
-                if str((item or {}).get("serial") or "") != str(serial)
-            ]
-            device_update_buffer.clear()
-            device_update_buffer.extend(retained_updates)
+            device_update_buffer.pop(str(serial), None)
 
     # Dọn dẹp in-memory MQTT cache để tránh thiết bị bị zombie hóa
     for cache in [

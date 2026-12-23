@@ -77,26 +77,40 @@ class StationStatusBufferTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(queue.get_nowait(), {"serial": "new"})
         self.assertEqual(station_runtime.buffer_metrics["ui_queue_drop_count"], before + 1)
 
-    async def test_device_update_snapshot_keeps_latest_per_serial_and_skips_invalid_entries(self):
+    async def test_device_update_buffer_coalesces_before_flushing(self):
         buffer = station_runtime.device_update_buffer
         buffer.clear()
-        buffer.extend([
-            {"serial": "S1", "status_revision": 1, "timestamp": 10},
-            {"status": "invalid"},
-            {"serial": "S2", "timestamp": 20},
-            {"serial": "S1", "status_revision": 2, "timestamp": 5},
-            {"serial": "S2", "timestamp": 19},
-        ])
-
-        snapshot_size, batch = await station_runtime._take_device_update_snapshot()
-
-        self.assertEqual(snapshot_size, 5)
-        self.assertEqual(batch, [
+        self.addCleanup(buffer.clear)
+        with patch.dict(station_runtime.buffer_metrics):
+            before = station_runtime.buffer_metrics["total_duplicates_deduped"]
+            for update in [
+                {"serial": "S1", "status_revision": 1, "timestamp": 10},
+                {"status": "invalid"},
+                {"serial": "S2", "timestamp": 20},
+                {"serial": "S1", "status_revision": 2, "timestamp": 5},
+                {"serial": "S2", "timestamp": 19},
+            ]:
+                station_runtime._buffer_device_update(update)
+            self.assertEqual(len(buffer), 2)
+            self.assertEqual(station_runtime.buffer_metrics["total_duplicates_deduped"], before + 2)
+            batch = await station_runtime._take_device_update_snapshot()
+        self.assertCountEqual(batch, [
             {"serial": "S1", "status_revision": 2, "timestamp": 5},
             {"serial": "S2", "timestamp": 20},
         ])
         self.assertFalse(buffer)
-        self.assertIsNone(await station_runtime._take_device_update_snapshot())
+        self.assertEqual(await station_runtime._take_device_update_snapshot(), [])
+
+    async def test_device_update_buffer_evicts_oldest_pending_station_at_capacity(self):
+        buffer = station_runtime.device_update_buffer
+        buffer.clear()
+        self.addCleanup(buffer.clear)
+        with patch.object(station_runtime, "DEVICE_UPDATE_BUFFER_MAXSIZE", 2), patch.dict(station_runtime.buffer_metrics):
+            before = station_runtime.buffer_metrics["device_buffer_drop_count"]
+            for serial, timestamp in [("S1", 1), ("S2", 2), ("S1", 3), ("S3", 4)]:
+                station_runtime._buffer_device_update({"serial": serial, "timestamp": timestamp})
+            self.assertEqual(list(buffer), ["S1", "S3"])
+            self.assertEqual(station_runtime.buffer_metrics["device_buffer_drop_count"], before + 1)
 
     async def test_device_update_persistence_filters_deleted_devices_under_write_lock(self):
         db = SimpleNamespace()
@@ -114,19 +128,19 @@ class StationStatusBufferTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_device_buffer_flush_records_success_and_swallows_database_failure(self):
         batch = [{"serial": "S1"}]
-        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=(3, batch))), \
+        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=batch)), \
              patch.object(station_runtime, "_persist_device_update_batch", AsyncMock(return_value=batch)), \
              patch.object(station_runtime, "_record_device_buffer_flush") as record:
             await station_runtime.flush_device_buffer(SimpleNamespace())
-        record.assert_called_once_with(3, 1, 2)
+        record.assert_called_once_with(1, 1)
 
-        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=(3, batch))), \
+        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=batch)), \
              patch.object(station_runtime, "_persist_device_update_batch", AsyncMock(side_effect=RuntimeError("db"))), \
              patch.object(station_runtime.logger, "exception") as log:
             await station_runtime.flush_device_buffer(SimpleNamespace())
         log.assert_called_once()
 
-        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=(1, []))), \
+        with patch.object(station_runtime, "_take_device_update_snapshot", AsyncMock(return_value=[])), \
              patch.object(station_runtime, "_persist_device_update_batch", AsyncMock()) as persist:
             await station_runtime.flush_device_buffer(SimpleNamespace())
         persist.assert_not_awaited()
