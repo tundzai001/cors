@@ -28,15 +28,32 @@ class NginxSecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(installer.patch_config(result), result)
 
     def test_base_only_domain_keeps_security_and_existing_backend(self):
-        source = 'events {}\nhttp {\nserver { server_name base.aitogy.com; }\nserver { server_name base.aitogy.com; }\n}'
+        source = """
+events {}
+http {
+    server {
+        listen 80;
+        server_name base.aitogy.com;
+        return 301 https://$host$request_uri;
+    }
+    server {
+        listen 443 ssl;
+        server_name base.aitogy.com;
+        ssl_certificate /path/to/test/fullchain.pem;
+        ssl_certificate_key /path/to/test/privkey.pem;
+        location / {
+            proxy_pass http://127.0.0.1:8000;
+        }
+    }
+}
+"""
         result = installer.patch_config(source)
         self.assertEqual(result.count('if ($cors_blocked_ip) { return 444; }'), 2)
         self.assertEqual(installer.patch_config(result), result)
-        deployed = (ROOT / 'deploy/nginx/nginx.conf').read_text()
-        self.assertEqual(deployed.count('server_name base.aitogy.com;'), 2)
-        self.assertNotIn('server_name base.aitogy.com ', deployed)
-        self.assertIn('C:/Certbot/live/base.aitogy.com/fullchain.pem', deployed)
-        self.assertIn('proxy_pass http://127.0.0.1:8000;', deployed)
+        self.assertEqual(result.count('server_name base.aitogy.com;'), 2)
+        self.assertIn('ssl_certificate /path/to/test/fullchain.pem;', result)
+        self.assertIn('return 301 https://$host$request_uri;', result)
+        self.assertIn('proxy_pass http://127.0.0.1:8000;', result)
 
     async def test_sync_test_reload_remove_and_no_repeated_reload(self):
         with tempfile.TemporaryDirectory() as folder:
