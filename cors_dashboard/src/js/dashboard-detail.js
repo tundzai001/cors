@@ -768,7 +768,7 @@ const StationOperationsPanel = memo(function StationOperationsPanel({ device, ca
             <div className="station-ops-card mt-3">
                 <div className="station-ops-title"><i className="bi bi-sliders me-2"></i>Template and quick actions</div>
                 <div className="d-flex flex-wrap gap-2 align-items-center">
-                    <select className="form-select form-select-sm bg-dark text-light border-secondary" value={templateId} onChange={e => setTemplateId(e.target.value)} style={{ maxWidth: '280px' }}>
+                    <select className="form-select form-select-sm" value={templateId} onChange={e => setTemplateId(e.target.value)} style={{ maxWidth: '280px' }}>
                         <option value="">Select config template</option>
                         {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </select>
@@ -781,7 +781,7 @@ const StationOperationsPanel = memo(function StationOperationsPanel({ device, ca
                     <button className="btn btn-sm btn-outline-danger" disabled={!canRunDeviceActions} onClick={() => onReset(device.serial)}>
                         <i className="bi bi-power me-1"></i>Khởi động lại
                     </button>
-                    <button className="btn btn-sm btn-outline-light" onClick={loadOps}>
+                    <button className="btn btn-sm btn-outline-secondary" onClick={loadOps}>
                         <i className="bi bi-arrow-clockwise me-1"></i>Refresh
                     </button>
                 </div>

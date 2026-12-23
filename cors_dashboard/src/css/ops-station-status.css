@@ -5,11 +5,11 @@
 }
 
 .station-ops-alert.critical {
-    color: #fecaca;
+    color: var(--app-danger, #fecaca);
 }
 
 .station-ops-alert.warning {
-    color: #fde68a;
+    color: var(--app-warning, #fde68a);
 }
 
 .device-ops-alert-badge {
