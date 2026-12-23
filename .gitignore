@@ -42,6 +42,7 @@ license*.key
 
 # Locally extracted package
 python_zalo_bot-0.1.9/
+/deploy/nginx/nginx.conf
 /node_modules/
 /coverage/
 /cors_dashboard/backend/.coverage
