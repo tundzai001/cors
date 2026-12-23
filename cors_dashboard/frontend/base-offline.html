@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Hệ thống đang bảo trì | Aitogy Base</title>
+    <style>
+        :root { color-scheme: light; font-family: system-ui, sans-serif; color: #22211d; background: #f1ebdf; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100svh; }
+        .preview { position: fixed; inset: 0; overflow: hidden; background: #f1ebdf; }
+        .brand { padding: 22px max(5vw, 18px); background: #22211d; color: #fff8ec; font-weight: 700; }
+        .hero { width: min(90%, 1440px); margin: auto; padding-block: clamp(48px, 10vh, 112px); display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: clamp(24px, 6vw, 90px); }
+        .hero p { max-width: 46ch; line-height: 1.6; }
+        .hero-title { margin: 0; font-size: clamp(2.4rem, 6vw, 6rem); line-height: 1.02; letter-spacing: -.055em; }
+        .hero-title strong { color: #a43d17; }
+        .hero img { width: 100%; height: auto; background: #28231f; }
+        .overlay { position: relative; min-height: 100svh; display: grid; place-items: center; padding: 20px; background: #231a14a8; backdrop-filter: blur(8px); }
+        .notice { width: min(100%, 448px); padding: clamp(24px, 6vw, 40px); border: 1px solid #d7c9b9; border-radius: 20px; text-align: center; background: #fffaf3; box-shadow: 0 22px 68px #20140d52; }
+        .icon { display: inline-grid; place-items: center; width: 52px; height: 52px; margin-bottom: 15px; border-radius: 14px; color: #943514; background: #f5e1d3; }
+        h1 { margin: 0; font-size: clamp(1.45rem, 5vw, 2rem); line-height: 1.18; letter-spacing: -.025em; }
+        .notice p { margin: 12px 0 24px; color: #60564e; line-height: 1.6; }
+        .retry { display: inline-flex; min-height: 44px; align-items: center; padding: 10px 22px; border-radius: 8px; background: #973615; color: #fff; font-weight: 700; text-decoration: none; transition: background-color .18s ease; }
+        .retry:hover { background: #74290f; }
+        .retry:active { background: #5d200a; }
+        .retry:focus-visible { outline: 2px solid #74290f; outline-offset: 4px; }
+        @media (max-width: 720px) { .hero { grid-template-columns: 1fr; padding-block: 44px; } }
+        @media (prefers-reduced-motion: reduce) { .retry { transition: none; } }
+    </style>
+</head>
+<body>
+    <div class="preview" inert aria-hidden="true">
+        <div class="brand">Aitogy Base</div>
+        <div class="hero">
+            <div>
+                <p>Aitogy Base · Mạng lưới CORS</p>
+                <p class="hero-title"><b>Từ trạm gốc<br><strong>đến điểm đo.</strong></b></p>
+                <p>Tìm trạm CORS gần khu đo và nhận hiệu chỉnh GNSS để khảo sát, bố trí điểm và quan trắc bằng RTK.</p>
+            </div>
+            <img src="/assets/img/landing-terrain.svg?base-offline=1" alt="" width="760" height="510">
+        </div>
+    </div>
+    <main class="overlay" aria-labelledby="maintenance-title">
+        <div class="notice">
+            <div class="icon" aria-hidden="true">
+                <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                    <path d="M12 8v4l2.5 1.5"/><circle cx="12" cy="12" r="8.5"/>
+                </svg>
+            </div>
+            <h1 id="maintenance-title">Hệ thống đang bảo trì</h1>
+            <p>Dịch vụ Aitogy Base đang tạm gián đoạn. Bạn vui lòng thử lại sau ít phút.</p>
+            <a class="retry" href="/">Thử lại</a>
+        </div>
+    </main>
+</body>
+</html>

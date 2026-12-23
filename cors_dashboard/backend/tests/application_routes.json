@@ -1452,6 +1452,22 @@
     },
     {
       "type": "APIRoute",
+      "path": "/base-offline-worker.js",
+      "methods": [
+        "GET"
+      ],
+      "name": "serve_base_offline_worker"
+    },
+    {
+      "type": "APIRoute",
+      "path": "/base-offline",
+      "methods": [
+        "GET"
+      ],
+      "name": "serve_base_offline"
+    },
+    {
+      "type": "APIRoute",
       "path": "/index.html",
       "methods": [
         "GET"

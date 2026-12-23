@@ -97,6 +97,24 @@ async def serve_index():
     return FileResponse(SPA_INDEX_PATH)
 
 
+@router.get("/base-offline-worker.js", include_in_schema=False)
+async def serve_base_offline_worker():
+    return FileResponse("../frontend/base-offline-worker.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/base-offline", include_in_schema=False)
+async def serve_base_offline():
+    return FileResponse("../frontend/base-offline.html", headers={
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+        "Content-Security-Policy": (
+            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
+            "base-uri 'none'; frame-ancestors 'none'"
+        ),
+    })
+
+
 @router.get("/index.html", include_in_schema=False)
 async def redirect_index(request: Request):
     query = f"?{request.url.query}" if request.url.query else ""

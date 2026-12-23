@@ -92,6 +92,10 @@
             route === '/' ? currentPath === '/' : currentPath.startsWith(route)
         );
 
+        if (currentPath === '/' && 'serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/base-offline-worker.js').catch(() => {});
+        }
+
         if (currentPath === '/login') {
             for (const href of ['/assets/img/base-landing-satellite.webp', '/assets/img/vietnam-map.svg']) {
                 const image = document.createElement('link');

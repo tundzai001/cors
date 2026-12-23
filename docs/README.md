@@ -27,6 +27,7 @@ owners. Start with the system overview in the [repository README](../README.md).
 
 ## Security and maintenance
 
+- [Trang bảo trì Aitogy Base](base-maintenance.md)
 - [Security monitoring](security-monitoring.md)
 - [Dependency security and CI](dependency-security.md)
 - [Device-token migration](device-token-rotation.md)
