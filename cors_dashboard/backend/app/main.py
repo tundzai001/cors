@@ -1913,14 +1913,14 @@ async def recent_errors(
 @app.get("/api/health")
 async def simple_health_check():
     """Simple health check cho load balancer"""
-    status = health_monitor.get_health_status()
+    health = health_monitor.get_health_status()
 
-    if status['status'] == 'healthy':
+    if health['status'] == 'healthy':
         return {"status": "ok"}
 
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"status": "degraded", "details": status}
+        content={"status": "degraded", "details": health}
     )
 
 # === ADMIN SERVER LOGS VIEWER ===
