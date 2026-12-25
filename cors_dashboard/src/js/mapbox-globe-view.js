@@ -218,13 +218,25 @@
         }
 
         _bindGnssPointClicks(map) {
-            for (const id of ['cors-gnss-points', 'cors-gnss-ipp']) map.on('click', id, event => {
-                const properties = event.features?.[0]?.properties;
-                if (!properties || this.measureEnabled) return;
-                const isIpp = properties.kind === 'ipp';
-                this._textPopup(event.lngLat, properties.code,
-                    gnssPointDescription(properties), gnssPointSource(isIpp));
-            });
+            const gnssLayers = ['cors-gnss-points', 'cors-gnss-labels', 'cors-gnss-ipp'];
+            for (const id of gnssLayers) {
+                map.on('mouseenter', id, () => {
+                    map.getCanvas().style.cursor = this.measureEnabled ? 'crosshair' : 'pointer';
+                });
+                map.on('mouseleave', id, () => {
+                    map.getCanvas().style.cursor = this.measureEnabled ? 'crosshair' : '';
+                });
+                map.on('click', id, event => {
+                    const properties = event.features?.[0]?.properties;
+                    if (!properties || this.measureEnabled) return;
+                    if (properties.kind === 'ipp') {
+                        this._textPopup(event.lngLat, properties.code,
+                            gnssPointDescription(properties), gnssPointSource(true));
+                        return;
+                    }
+                    this._satellitePopup(event.lngLat, properties);
+                });
+            }
         }
 
         _fail(reason) {
@@ -354,7 +366,7 @@
             layer('cors-measure-point', 'circle', 'cors-measure', { 'circle-color': '#38bdf8', 'circle-radius': 5 }, ['==', ['geometry-type'], 'Point']);
             layer('cors-gnss-orbits', 'line', 'cors-gnss', { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.45, 'line-dasharray': [3, 2] }, ['==', ['get', 'kind'], 'orbit']);
             layer('cors-gnss-rays', 'line', 'cors-gnss', { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.65 }, ['==', ['get', 'kind'], 'ray']);
-            layer('cors-gnss-points', 'circle', 'cors-gnss', { 'circle-color': ['get', 'color'], 'circle-radius': ['case', ['get', 'tracked'], 6, 3], 'circle-stroke-width': 1, 'circle-stroke-color': '#0f172a' }, ['==', ['get', 'kind'], 'satellite']);
+            layer('cors-gnss-points', 'circle', 'cors-gnss', { 'circle-color': ['get', 'color'], 'circle-radius': ['case', ['get', 'tracked'], 6, 4.5], 'circle-stroke-width': 1, 'circle-stroke-color': '#0f172a' }, ['==', ['get', 'kind'], 'satellite']);
             map.addLayer({ id: 'cors-gnss-labels', type: 'symbol', source: 'cors-gnss', filter: ['==', ['get', 'kind'], 'satellite'], layout: { 'text-field': ['get', 'code'], 'text-size': 12, 'text-offset': [0, 1.2] }, paint: { 'text-color': '#f8fafc', 'text-halo-color': '#0f172a', 'text-halo-width': 1.5 } });
             map.addLayer({ id: 'cors-island-labels', type: 'symbol', source: 'cors-islands', minzoom: 2, layout: { 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 2, 12, 7, 16], 'text-offset': [0, 0], 'text-anchor': 'center', 'text-line-height': 1.35, 'text-max-width': 16, 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#075985', 'text-halo-width': 2.5 } });
             layer('cors-vngeonet-pins', 'circle', 'cors-vngeonet', {
@@ -484,6 +496,76 @@
             this.interacting = true; this.map.stop(); this.interacting = false; this.flying = true;
             this.map.fitBounds(bounds, { padding: 60, maxZoom, duration: reducedMotion() ? 0 : 900 }, { corsFlight: true });
         }
+        _satellitePopup(lngLat, properties) {
+            const content = document.createElement('div');
+            content.className = 'station-map-popup gnss-sat-popup';
+            const header = document.createElement('div');
+            header.className = 'd-flex justify-content-between align-items-center gap-2 mb-1';
+            const title = document.createElement('span');
+            title.className = 'fw-bold';
+            title.style.color = properties.color || '#38bdf8';
+            title.textContent = properties.code || 'GNSS';
+            header.append(title);
+            if (properties.constellationCode) {
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.style.background = properties.color || '#38bdf8';
+                badge.style.color = '#fff';
+                badge.textContent = properties.constellationCode;
+                header.append(badge);
+            }
+            content.append(header);
+            if (properties.name) {
+                const subtitle = document.createElement('div');
+                subtitle.className = 'small text-muted mb-1';
+                subtitle.textContent = properties.name;
+                content.append(subtitle);
+            }
+            const grid = document.createElement('div');
+            grid.className = 'station-map-popup-grid';
+            const addRow = (label, value, color) => {
+                const lEl = document.createElement('span');
+                lEl.className = 'station-map-popup-label';
+                lEl.textContent = label;
+                const vEl = document.createElement('span');
+                vEl.className = 'station-map-popup-value';
+                if (color) {
+                    vEl.style.color = color;
+                    vEl.style.fontWeight = '700';
+                }
+                vEl.textContent = value;
+                grid.append(lEl, vEl);
+            };
+            if (Number.isFinite(properties.lat) && Number.isFinite(properties.lon)) {
+                addRow('Vĩ độ / Kinh độ', `${properties.lat.toFixed(2)}°, ${properties.lon.toFixed(2)}°`);
+            }
+            if (Number.isFinite(properties.altKm)) {
+                addRow('Độ cao quỹ đạo', `${Math.round(properties.altKm).toLocaleString()} km`);
+            }
+            if (properties.constellationName) {
+                addRow('Chòm vệ tinh', properties.constellationName);
+            }
+            if (properties.noradId) {
+                addRow('NORAD ID', String(properties.noradId));
+            }
+            if (Number.isFinite(properties.elDeg) && Number.isFinite(properties.azDeg)) {
+                const horizonColor = properties.isAboveHorizon ? '#22c55e' : '#f87171';
+                const horizonLabel = properties.isAboveHorizon ? 'Trên đường chân trời' : 'Dưới đường chân trời';
+                addRow('Góc ngẩng (El)', `${properties.elDeg.toFixed(1)}° (${horizonLabel})`, horizonColor);
+                addRow('Phương vị (Az)', `${properties.azDeg.toFixed(1)}°`);
+            }
+            if (properties.hasStation || properties.tracked || properties.identityStatus === 'retired' || properties.identityKnown === false) {
+                addRow('Trạng thái RTCM', gnssPointStatus(properties), properties.tracked ? '#22c55e' : '#94a3b8');
+            }
+            content.append(grid);
+            const credit = document.createElement('div');
+            credit.className = 'sat-popup-credit mt-1 pt-1 border-top border-secondary border-opacity-25';
+            credit.style.fontSize = '0.72rem';
+            credit.style.color = '#94a3b8';
+            credit.innerHTML = gnssPointSource(false);
+            content.append(credit);
+            this._popup(content, lngLat);
+        }
         _textPopup(lngLat, title, description, linkHtml) {
             this.popup?.remove();
             const content = document.createElement('div'); content.className = 'mapbox-station-card';
@@ -514,10 +596,10 @@
             if (this.map) this.map.getCanvas().style.cursor = enabled ? 'crosshair' : '';
         }
         _hasPointFeature(event) {
-            return this.map.queryRenderedFeatures(event.point, { layers: ['cors-vngeonet-pins', 'cors-vngeonet-labels', 'cors-station-pins', 'cors-4g-pins', 'cors-rover-pins', 'cors-gnss-points', 'cors-gnss-ipp', 'cors-island-labels'].filter(id => this.map.getLayer(id)) }).length > 0;
+            return this.map.queryRenderedFeatures(event.point, { layers: ['cors-vngeonet-pins', 'cors-vngeonet-labels', 'cors-station-pins', 'cors-4g-pins', 'cors-rover-pins', 'cors-gnss-points', 'cors-gnss-labels', 'cors-gnss-ipp', 'cors-island-labels'].filter(id => this.map.getLayer(id)) }).length > 0;
         }
         _mapClick(event) {
-            if (!this.measureEnabled && this.map.queryRenderedFeatures(event.point, { layers: ['cors-vngeonet-pins', 'cors-vngeonet-labels', 'cors-station-pins', 'cors-4g-pins', 'cors-rover-pins', 'cors-gnss-points', 'cors-gnss-ipp', 'cors-provinces-fill', 'cors-island-labels'].filter(id => this.map.getLayer(id)) }).length) return;
+            if (!this.measureEnabled && this.map.queryRenderedFeatures(event.point, { layers: ['cors-vngeonet-pins', 'cors-vngeonet-labels', 'cors-station-pins', 'cors-4g-pins', 'cors-rover-pins', 'cors-gnss-points', 'cors-gnss-labels', 'cors-gnss-ipp', 'cors-provinces-fill', 'cors-island-labels'].filter(id => this.map.getLayer(id)) }).length) return;
             if (this.measureEnabled) {
                 const point = [event.lngLat.lng, event.lngLat.lat];
                 this.measurePoints.push(point);

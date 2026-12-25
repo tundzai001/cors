@@ -346,6 +346,9 @@
             const { frameFeatures } = context;
             frameFeatures.push({ type: 'Feature', properties: {
                 kind: 'satellite', code: this.getSatelliteLabel(satObj), name: satObj.name, noradId: satObj.norad_id,
+                constellationName: cfg.name, constellationCode: cfg.code,
+                lat: state.lat, lon: state.lon, elDeg: state.elDeg, azDeg: state.azDeg,
+                isAboveHorizon: state.isAboveHorizon, hasStation: Boolean(context.obsGd),
                 identityStatus: satObj.identity_status || 'unconfirmed', identityKnown: /^[GRECJI]\d{2,3}$/.test(satObj.code || ''),
                 altKm: state.altKm, tracked: state.isTrackedByRtcm, color: cfg.color,
             }, geometry: { type: 'Point', coordinates: [state.lon, state.lat] } });

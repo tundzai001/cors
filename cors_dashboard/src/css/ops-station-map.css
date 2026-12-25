@@ -200,8 +200,9 @@
 
 .station-map-popup-grid {
     display: grid;
-    gap: 4px;
-    grid-template-columns: 76px 1fr;
+    gap: 5px 10px;
+    grid-template-columns: 96px 1fr;
+    align-items: baseline;
     margin: 8px 0 10px;
 }
 
@@ -217,11 +218,13 @@
 }
 
 .station-map-drawer {
+    --ops-text: #f8fafc;
+    --ops-muted: #94a3b8;
     background: rgba(13, 20, 32, 0.98);
     border-left: 1px solid var(--ops-border-soft);
     bottom: 0;
     box-shadow: var(--ops-shadow);
-    color: var(--ops-text);
+    color: #f8fafc;
     padding: 16px;
     position: absolute;
     right: 0;
@@ -249,10 +252,12 @@
 }
 
 .station-map-measure-label {
+    --ops-text: #f8fafc;
+    --ops-muted: #94a3b8;
     background: rgba(13, 20, 32, 0.96);
     border: 1px solid var(--ops-border-soft);
     border-radius: var(--ops-radius-sm);
-    color: var(--ops-text);
+    color: #f8fafc;
     padding: 6px 8px;
 }
 
@@ -577,6 +582,8 @@
 
 /* Satellite Floating HUD */
 .station-map-satellite-hud {
+    --ops-text: #f8fafc;
+    --ops-muted: #94a3b8;
     position: absolute;
     top: 60px;
     right: 14px;
@@ -594,6 +601,7 @@
     font-size: 0.8rem;
     animation: fadeIn 200ms ease-out;
 }
+.station-map-satellite-hud .text-muted { color: #94a3b8 !important; }
 
 .sat-hud-header {
     display: flex;
@@ -678,12 +686,12 @@
     padding-top: 6px;
     border-top: 1px dashed rgba(148, 163, 184, 0.2);
     font-size: 0.65rem;
-    color: #64748b;
+    color: #94a3b8;
     text-align: center;
     line-height: 1.35;
 }
 .sat-hud-source-credit b {
-    color: #94a3b8;
+    color: #cbd5e1;
 }
 
 /* 3D Earth Globe Mode Styles */
@@ -1136,12 +1144,28 @@
 .mapbox-globe-map .mapboxgl-ctrl-icon { filter: invert(1); }
 .mapbox-globe-map .mapboxgl-ctrl-group button:hover { background: rgba(14, 165, 233, 0.18); }
 .mapbox-globe-map .mapboxgl-ctrl-group button:focus-visible { outline: 2px solid #38bdf8; outline-offset: -3px; }
-.mapbox-globe-map .mapboxgl-popup-content { background: #0d1420; color: #f8fafc; border-radius: 12px; padding: 18px; }
+.mapbox-globe-map .mapboxgl-popup-content {
+    --ops-text: #f8fafc;
+    --ops-muted: #94a3b8;
+    background: #0d1420;
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.65);
+    border-radius: 12px;
+    padding: 18px;
+}
 .mapbox-globe-map .mapboxgl-popup-tip { border-top-color: #0d1420; border-bottom-color: #0d1420; }
-.mapbox-globe-map .mapboxgl-popup-close-button { min-width: 44px; min-height: 44px; color: #cbd5e1; }
-.mapbox-station-card { min-width: 190px; padding-right: 16px; }
-.mapbox-station-card strong { font-size: 0.95rem; }
-.mapbox-station-card p { color: #94a3b8; margin: 8px 0 12px; font-variant-numeric: tabular-nums; }
+.mapbox-globe-map .mapboxgl-popup-close-button {
+    min-width: 44px;
+    min-height: 44px;
+    color: #cbd5e1;
+    border-radius: 8px;
+}
+.mapbox-globe-map .mapboxgl-popup-close-button:hover { background: rgba(148, 163, 184, 0.16); color: #f8fafc; }
+.mapbox-globe-map .mapboxgl-popup-close-button:focus-visible { outline: 2px solid #38bdf8; outline-offset: -3px; }
+.mapbox-station-card { min-width: 190px; padding-right: 18px; color: #f8fafc; }
+.mapbox-station-card strong { font-size: 0.95rem; color: #f8fafc; }
+.mapbox-station-card p { color: #cbd5e1; margin: 8px 0 12px; font-variant-numeric: tabular-nums; }
 .mapbox-station-card button { min-height: 44px; }
 
 /* Reserve a separate lane for each renderer's zoom controls. */
@@ -1177,10 +1201,11 @@
 .station-map-container .station-map-satellite-hud .form-check-label { font-size: 12px !important; line-height: 1.4; }
 .station-map-container .station-map-satellite-hud .form-check-input { min-height: 0; }
 .station-map-container .sat-hud-source-credit { font-size: 11px; line-height: 1.5; }
-.station-map-engine-mapbox .mapboxgl-popup .station-map-popup { color: var(--ops-text); }
-.station-map-engine-mapbox .mapboxgl-popup .station-map-popup-label { color: var(--ops-muted); }
-.station-map-engine-mapbox .mapboxgl-popup .station-map-popup-value { color: var(--ops-text); }
-.station-map-engine-mapbox .mapboxgl-popup .text-muted { color: var(--ops-muted) !important; }
+.station-map-engine-mapbox .mapboxgl-popup .station-map-popup { color: #f8fafc; padding-right: 18px; }
+.station-map-engine-mapbox .mapboxgl-popup .station-map-popup-title { color: #f8fafc; }
+.station-map-engine-mapbox .mapboxgl-popup .station-map-popup-label { color: #94a3b8; }
+.station-map-engine-mapbox .mapboxgl-popup .station-map-popup-value { color: #f8fafc; }
+.station-map-engine-mapbox .mapboxgl-popup .text-muted { color: #94a3b8 !important; }
 @media (pointer: coarse) {
     .station-map-container .station-map-filter-panel .form-check,
     .station-map-container .station-map-filter-panel .form-check-label,

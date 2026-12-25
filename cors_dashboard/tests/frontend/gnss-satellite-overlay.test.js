@@ -74,7 +74,15 @@ test('renderer emits satellite, orbit, IPP, and RTCM status features for the sel
     overlay.attachToRenderer(collection => frame.push(collection));
 
     const features = frame.at(-1).features;
-    assert.ok(features.some(feature => feature.properties.kind === 'satellite'));
+    const satFeature = features.find(feature => feature.properties.kind === 'satellite');
+    assert.ok(satFeature);
+    assert.equal(satFeature.properties.constellationName, 'GPS (USA)');
+    assert.equal(satFeature.properties.constellationCode, 'GPS');
+    assert.equal(typeof satFeature.properties.lat, 'number');
+    assert.equal(typeof satFeature.properties.lon, 'number');
+    assert.equal(typeof satFeature.properties.elDeg, 'number');
+    assert.equal(typeof satFeature.properties.azDeg, 'number');
+    assert.equal(satFeature.properties.hasStation, true);
     assert.ok(features.some(feature => feature.properties.kind === 'ipp' && feature.properties.vtec === 42));
     assert.ok(features.some(feature => feature.properties.kind === 'ray'));
     assert.ok(features.some(feature => feature.properties.kind === 'orbit'));
